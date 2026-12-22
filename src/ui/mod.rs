@@ -8,6 +8,7 @@ mod keymap;
 mod letters;
 mod menus;
 mod symbols;
+mod trade;
 use crate::{game::*, math::*, render::Camera, save::Settings, world::*};
 pub use draw::Canvas;
 use draw::*;
@@ -25,6 +26,8 @@ pub enum Page {
     Pause,
     Map,
     Arsenal,
+    Trade(usize),
+    Outfit,
     Bench,
     Skills,
     Journal,
@@ -41,6 +44,9 @@ enum Action {
     ResumeCampaign,
     Restart(bool),
     Inspect,
+    StockTab(bool),
+    Checkout,
+    FindShop(Option<usize>),
     Fit,
     NextGun(i32),
     Keymap,
@@ -92,6 +98,7 @@ pub struct Ui {
     pub page: Page,
     pub touch: bool,
     forge: forge::Workbench,
+    shop: trade::Display,
     pub selected: usize,
     pub campaigns: crate::save::Campaigns,
     restart: campaigns::Restart,
@@ -121,6 +128,7 @@ impl Ui {
             page: Title,
             touch: false,
             forge: Default::default(),
+            shop: Default::default(),
             selected: 0,
             campaigns,
             restart: Default::default(),
@@ -166,6 +174,8 @@ impl Ui {
                 _ => (0..4).find(|&r| !g.run.trophy(r)).unwrap_or(0),
             },
             Arsenal => g.run.weapon(),
+            Outfit => g.run.armour.worn as usize,
+            Trade(_) => trade::initial_row(&g.run, false),
             Help => self.guide_tab,
             Skills => (0..SKILL_COUNT).find(|&i| g.run.can_learn(i)).unwrap_or(0),
             _ => 0,
@@ -173,7 +183,10 @@ impl Ui {
         self.feedback = None;
         self.hovered = None;
         self.hot.clear();
-        if page == Arsenal {
+        if matches!(page, Trade(_) | Outfit) {
+            self.shop = trade::Display { suits: page == Outfit, ..Default::default() };
+        }
+        if matches!(page, Arsenal | Trade(_)) {
             self.equipped = g.run.selected;
         }
         if page == Map {
@@ -193,6 +206,7 @@ impl Ui {
     pub fn signal(&mut self, g: &mut Game) {
         match g.signal {
             Signal::Cook => self.open(Cook, g),
+            Signal::Shop(i) => self.open(Trade(i), g),
             Signal::Death => self.open(Dead, g),
             Signal::Victory => self.open(Won, g),
             Signal::None => return,
@@ -218,6 +232,7 @@ impl Ui {
             }
             Campaigns => Title,
             Hunts => Journal,
+            Outfit => Arsenal,
             Help | Settings => self.previous,
             _ => Play,
         };
@@ -266,6 +281,13 @@ impl Ui {
             Skills => SKILL_COUNT,
             Bench => OPTIONS,
             Arsenal => WEAPON_COUNT,
+            Trade(_) | Outfit => {
+                if self.shop.suits {
+                    SUITS.len()
+                } else {
+                    SHOP_GUNS.len()
+                }
+            }
             Settings if self.keys_open => keymap::KEY_ROWS,
             Settings => 13,
             Cook => RECIPES.len(),
@@ -300,7 +322,7 @@ impl Ui {
             return;
         }
         let p = &input.pointer;
-        if matches!(self.page, Play | Map | Arsenal | Bench | Skills | Journal | Hunts | Pause) {
+        if matches!(self.page, Play | Map | Arsenal | Bench | Outfit | Skills | Journal | Hunts | Pause) {
             for (k, page) in [
                 (Key::KeyM, Map),
                 (Key::KeyI, Arsenal),
@@ -324,7 +346,7 @@ impl Ui {
             self.hovered = self.hot.iter().rev().find(|b| b.contains(p.pos)).map(|b| b.action);
             // The cost button is below the kit list. Moving the pointer to it
             // must not replace the chosen preview with the last row.
-            if !matches!(self.page, Bench | Campaigns | Hunts)
+            if !matches!(self.page, Bench | Trade(_) | Outfit | Campaigns | Hunts)
                 && let Some(Action::Choice(i) | Action::Option(i, _)) = self.hovered
             {
                 self.selected = i;
@@ -406,7 +428,22 @@ impl Ui {
                     action = Some(a);
                 }
             }
+            Trade(_) | Outfit => {
+                // Direction and confirm arriving in the same frame should
+                // only preview the new row, never buy it unseen.
+                if let Some(a) = self.shop_input(input, dx, confirm && dy == 0 && !p.click) {
+                    action = Some(a);
+                } else if dy != 0 && action == Some(Action::Checkout) {
+                    action = None;
+                }
+            }
             Arsenal => {
+                if key(Key::KeyR) {
+                    action = Some(Action::Page(Outfit));
+                }
+                if key(Key::KeyF) {
+                    action = Some(Action::FindShop(None));
+                }
                 if key(Key::Tab) {
                     action = Some(Action::Inspect);
                 }
@@ -457,7 +494,7 @@ impl Ui {
             }
             _ => (),
         }
-        if confirm && !matches!(self.page, Map | Journal | Bench | Campaigns | Hunts) {
+        if confirm && !matches!(self.page, Map | Journal | Bench | Trade(_) | Outfit | Campaigns | Hunts) {
             action = Some(Action::Choice(self.selected));
         }
         if let Some(a) = action {
@@ -469,6 +506,16 @@ impl Ui {
             Action::ResumeCampaign => self.resume_campaign(w, g),
             Action::Restart(plus) => self.request_restart(g, plus),
             Action::Inspect => self.inspect(g, self.selected),
+            Action::StockTab(suits) => {
+                if suits != self.shop.suits && matches!(self.page, Trade(_)) {
+                    self.shop = trade::Display { suits, ..Default::default() };
+                    self.selected = trade::initial_row(&g.run, suits);
+                    self.feedback = None;
+                    g.cue(Sound::Page);
+                }
+            }
+            Action::Checkout => self.checkout(w, g),
+            Action::FindShop(site) => self.find_shop(w, g, site),
             Action::Fit => self.install(g),
             Action::NextGun(delta) => {
                 let id = (self.forge.id as i32 + delta).rem_euclid(WEAPON_COUNT as i32) as usize;
@@ -607,7 +654,7 @@ impl Ui {
                         } else if i >= FIRST_RELIC {
                             self.hint(format!("Defeat {} to claim this weapon", WARDENS[i - FIRST_RELIC]));
                         } else {
-                            self.hint("You need more scrap");
+                            self.hint("Buy guns at a town shop    /    F to mark the nearest counter");
                         }
                     }
                     Skills => {
@@ -653,6 +700,7 @@ impl Ui {
         }
         match self.page {
             Bench => self.draw_bench(c, g),
+            Trade(_) | Outfit => self.draw_stock(c, w, g),
             Hunts => self.draw_hunts(c, g, &settings.bindings),
             Play => self.hud(c, w, g, settings, cam),
             Title | Pause | Dead | Won => self.main_menu(c, g),

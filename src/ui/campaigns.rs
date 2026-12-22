@@ -82,7 +82,7 @@ impl Ui {
             c.center(
                 800.,
                 464.,
-                &format!("Carry over weapons, upgrades, XP and skills from slot {}.", source + 1),
+                &format!("Carry over weapons, armour, upgrades, XP and skills from slot {}.", source + 1),
                 22.,
                 SILVER,
             );

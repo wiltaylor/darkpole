@@ -13,29 +13,69 @@ const GLOVE: Paint = 0x0c302626;
 const BLUE: Paint = 0x0333414b;
 const SLATE: Paint = 0x03202630;
 const WALNUT: Paint = 0x02683b25;
-const CUFF: Paint = 0x06473030;
+
+#[derive(Default)]
+pub(super) struct Held {
+    aim: f32,
+    kick: f32,
+    load: f32,
+    suit: Armour,
+}
 
 fn along(m: &mut Mesh, p: Vec3, length: f32, width: f32, color: Paint) {
     m.tube(p + Z * length * 0.5, p - Z * length * 0.5, width, width, 12, color);
 }
-fn grip(m: &mut Mesh, p: Vec3, right: bool, bent: f32) {
+fn grip(m: &mut Mesh, suit: Armour, p: Vec3, right: bool, bent: f32) {
     let s = if right { 1. } else { -1. };
     let wrist = p + v(0.043 * s, -0.044, 0.071);
     let elbow = if right { wrist + v(0.167, -0.231, 0.156) } else { v(-0.37, -0.298, 0.182) };
-    m.tube(elbow, wrist, 0.117, 0.061, 9, 0x0633363b);
+    let (cloth, metal, trim) = super::outfitter::colours(suit);
+    m.tube(elbow, wrist, 0.117, 0.061, 9, cloth);
     for j in 0..5 {
         let t = j as f32 * 0.116 + 0.286;
         let r = 0.117 - 0.042 * t;
-        m.tube(
-            elbow.lerp(wrist, t),
-            elbow.lerp(wrist, t + 0.081),
-            r * 1.021,
-            r,
-            9,
-            if j == 4 { CUFF } else { GLOVE },
-        );
+        let shell = match suit {
+            Armour::Watch if j == 4 => 0x06473030,
+            Armour::Watch => GLOVE,
+            Armour::Veil if j % 2 == 0 => cloth,
+            Armour::Gunner => LEATHER,
+            Armour::Warden if j != 4 => cloth,
+            _ => metal,
+        };
+        let start = elbow.lerp(wrist, t);
+        m.tube(start, elbow.lerp(wrist, t + 0.081), r * 1.021, r, 9, shell);
+        if matches!(suit, Armour::Bastion | Armour::Courier) {
+            m.tube(elbow.lerp(wrist, t - 0.004), elbow.lerp(wrist, t + 0.016), r * 1.034, r * 1.03, 9, trim);
+        }
     }
-    m.tube(elbow.lerp(wrist, 0.81), elbow.lerp(wrist, 0.91), 0.082, 0.081, 10, BRASS);
+    // Detailing on the bracer stays aligned to the moving forearm, even
+    // when the support hand lets go to change magazines.
+    let axis = (wrist - elbow).normalize();
+    let side = axis.cross(Y).normalize_or_zero();
+    let top = side.cross(axis);
+    let bracer = elbow.lerp(wrist, 0.609) + top * 0.092;
+    match suit {
+        Armour::Bastion => {
+            for j in 0..3 {
+                let q = bracer - axis * (j as f32 * 0.058) + top * (0.009 * j as f32);
+                m.tube(q, q + top * 0.058 - axis * 0.027, 0.022, 0.002, 6, STEEL);
+                m.orb(q, Vec3::splat(0.024), 7, trim);
+            }
+        }
+        Armour::Gunner => {
+            for j in -2..=2 {
+                let q = bracer + side * (0.025 * j as f32) - top * (0.003 * (j * j) as f32);
+                m.tube(q - axis * 0.044, q + axis * 0.034, 0.012, 0.011, 7, BRASS);
+                m.tube(q + axis * 0.034, q + axis * 0.058, 0.009, 0.002, 7, STEEL);
+            }
+        }
+        Armour::Warden => {
+            m.beam(bracer - axis * 0.051, bracer + axis * 0.042, 0.022, 0.024, trim);
+            m.beam(bracer - side * 0.042, bracer + side * 0.042, 0.023, 0.024, trim);
+        }
+        _ => (),
+    }
+    m.tube(elbow.lerp(wrist, 0.81), elbow.lerp(wrist, 0.91), 0.082, 0.081, 10, trim);
     m.tube(elbow.lerp(wrist, 0.85), elbow.lerp(wrist, 0.88), 0.084, 0.084, 10, IRON);
     m.orb(wrist, v(0.061, 0.056, 0.072), 9, GLOVE);
     m.at(p, Quat::from_rotation_x(bent), |m| {
@@ -52,7 +92,7 @@ fn grip(m: &mut Mesh, p: Vec3, right: bool, bent: f32) {
         m.orb(thumb, Vec3::splat(0.026), 8, GLOVE);
     });
 }
-fn pistol(m: &mut Mesh, style: Style, kick: f32, load: f32, held: bool) {
+fn pistol(m: &mut Mesh, style: Style, kick: f32, load: f32, held: Option<Armour>) {
     let wheel = style == Revolver;
     let plate = if wheel { STEEL } else { IRON };
     m.at(Z * 0.069, Quat::from_rotation_x(-0.3), |m| {
@@ -91,11 +131,9 @@ fn pistol(m: &mut Mesh, style: Style, kick: f32, load: f32, held: bool) {
     });
     m.rect(v(0., 0.107, if wheel { -0.29 } else { -0.113 }), 0.013, 0.037, 0.016, BLACK);
     m.orb(v(0., 0.12, if wheel { -0.28 } else { -0.101 }), Vec3::splat(0.005), 6, EVIL);
-    if !held {
-        return;
-    }
-    grip(m, v(0., -0.114, 0.092), true, 0.);
-    grip(m, v(-0.068, -0.107, 0.054 + load * 0.094), false, 0.91);
+    let Some(suit) = held else { return };
+    grip(m, suit, v(0., -0.114, 0.092), true, 0.);
+    grip(m, suit, v(-0.068, -0.107, 0.054 + load * 0.094), false, 0.91);
 }
 fn optic(m: &mut Mesh, scope: bool, accent: Paint, z: f32) {
     if scope {
@@ -140,7 +178,7 @@ fn magazine(m: &mut Mesh, style: Style, load: f32) {
         }
     });
 }
-fn rifle(m: &mut Mesh, gun: Weapon, kick: f32, load: f32, rank: u8, held: bool) {
+fn rifle(m: &mut Mesh, gun: Weapon, kick: f32, load: f32, rank: u8, held: Option<Armour>) {
     let style = gun.style;
     let scatter = matches!(style, Scatter | Fire | Auto);
     let coil = matches!(style, Arc | Frost | Fire);
@@ -284,14 +322,12 @@ fn rifle(m: &mut Mesh, gun: Weapon, kick: f32, load: f32, rank: u8, held: bool) 
         m.rect(O, 0.071, 0.155, 0.082, GLOVE);
         m.rect(-Y * 0.085, 0.081, 0.026, 0.089, details);
     });
-    if !held {
-        return;
-    }
-    grip(m, v(0., -0.139, 0.131), true, 0.12);
+    let Some(suit) = held else { return };
+    grip(m, suit, v(0., -0.139, 0.131), true, 0.12);
     let p = v(-0.052, -0.089, if compact { -0.213 } else { -0.315 });
-    grip(m, p.lerp(v(-0.067, -0.36, -0.053), load), false, 1.19);
+    grip(m, suit, p.lerp(v(-0.067, -0.36, -0.053), load), false, 1.19);
 }
-fn bow(m: &mut Mesh, aim: f32, load: f32, held: bool) {
+fn bow(m: &mut Mesh, aim: f32, load: f32, held: Option<Armour>) {
     m.rect(O, 0.043, 0.34, 0.054, LEATHER);
     for s in [-1., 1.] {
         let mid = v(0., s * 0.54, 0.123);
@@ -307,11 +343,11 @@ fn bow(m: &mut Mesh, aim: f32, load: f32, held: bool) {
         m.tube(v(0.036, -0.02, 0.82), v(0.036, -0.02, -0.37), 0.0087, 0.0071, 7, OAK);
         m.tube(v(0.036, -0.02, -0.33), v(0.036, -0.02, -0.445), 0.023, 0., 5, STEEL);
     }
-    if held {
-        grip(m, v(-0.027, -0.114, 0.), false, 0.);
+    if let Some(suit) = held {
+        grip(m, suit, v(-0.027, -0.114, 0.), false, 0.);
     }
 }
-fn knife(m: &mut Mesh, t: f32) {
+fn knife(m: &mut Mesh, suit: Armour, t: f32) {
     let u = t.sin();
     let p = v(0.41 - u * 0.38, -0.31 + u * 0.19, -0.46 - u * 0.143);
     m.at(p, Quat::from_rotation_z(-0.58 + u) * Quat::from_rotation_x(-0.74 - u * 0.73), |m| {
@@ -319,7 +355,7 @@ fn knife(m: &mut Mesh, t: f32) {
         m.rect(Y * 0.112, 0.091, 0.024, 0.15, BRASS);
         m.rect(Y * 0.246, 0.024, 0.26, 0.074, IRON);
         m.tri_n(Y * 0.117 - Z * 0.039, Y * 0.53 + Z * 0.027, Y * 0.132 + Z * 0.041, X, STEEL);
-        grip(m, O, true, 0.);
+        grip(m, suit, O, true, 0.);
     });
 }
 fn bike(m: &mut Mesh, g: &Game) {
@@ -332,7 +368,7 @@ fn bike(m: &mut Mesh, g: &Game) {
             m.tube(v(0., 0.032, 0.12), p, 0.036, 0.026, 8, STEEL);
             m.tube(p - X * s * 0.093, p + X * s * 0.122, 0.042, 0.042, 8, GLOVE);
             m.rect(v(s * 0.22, 0.091, -0.295), 0.018, 0.062, 0.61, GOLD);
-            grip(m, p + Y * 0.012, s > 0., 1.16);
+            grip(m, g.run.armour.worn, p + Y * 0.012, s > 0., 1.16);
         }
         m.at(v(0., 0.172, 0.21), Quat::from_rotation_x(-0.58), |m| {
             along(m, O, 0.081, 0.131, SLATE);
@@ -374,7 +410,7 @@ fn glider(m: &mut Mesh, g: &Game) {
             }
             m.tube(hinge.lerp(top, 0.071), hinge.lerp(top, 0.161), 0.026, 0.026, 8, WINE);
             m.tube(hinge.lerp(top, 0.156), hinge.lerp(top, 0.166), 0.027, 0.027, 8, GOLD);
-            grip(m, hand + v(0., 0.018, 0.028), side > 0., 1.55);
+            grip(m, g.run.armour.worn, hand + v(0., 0.018, 0.028), side > 0., 1.55);
         }
         m.hoop(Z * 0.027, Z, 0.058, 0.008, 14, BRASS);
         along(m, Z * 0.037, 0.025, 0.051, SLATE);
@@ -391,10 +427,10 @@ const EMITTER: Vec3 = v(0., 0.081, -0.241);
 pub(super) fn emitter(g: &Game) -> Vec3 {
     beacon_pose(g).transform_point3(EMITTER)
 }
-fn designator(m: &mut Mesh, ready: bool) {
+fn designator(m: &mut Mesh, suit: Armour, ready: bool) {
     let light = if ready { SOUL } else { EVIL };
     m.rect(v(0., -0.087, 0.02), 0.064, 0.211, 0.113, WALNUT);
-    grip(m, v(0., -0.127, 0.034), true, -0.032);
+    grip(m, suit, v(0., -0.127, 0.034), true, -0.032);
     m.rect(O, 0.154, 0.125, 0.319, SLATE);
     for sign in [-1., 1.] {
         m.rect(v(0.079 * sign, 0., -0.014), 0.012, 0.101, 0.248, BLUE);
@@ -438,27 +474,28 @@ pub fn draw(m: &mut Mesh, g: &Game) {
         return;
     }
     let h = &g.hands;
+    let suit = g.run.armour.worn;
     if g.motion.gliding {
         glider(m, g);
         return;
     }
     if let Some(laser) = h.laser {
-        m.with(beacon_pose(g), |m| designator(m, laser.landing.is_ok()));
+        m.with(beacon_pose(g), |m| designator(m, suit, laser.landing.is_ok()));
         return;
     }
     if h.focus > 0.74 || g.run.gun().scoped() && h.ads > 0.83 {
         return;
     }
     if h.throw > 0. {
-        toss(m, h.throw, h.object);
+        toss(m, suit, h.throw, h.object);
         return;
     }
     if h.heal > 0. {
-        flask(m, h.heal);
+        flask(m, suit, h.heal);
         return;
     }
     if h.melee > 0. {
-        knife(m, PI * h.melee / 0.48);
+        knife(m, suit, PI * h.melee / 0.48);
         return;
     }
     let gun = g.run.gun();
@@ -495,7 +532,7 @@ pub fn draw(m: &mut Mesh, g: &Game) {
         * Quat::from_rotation_x(0.052 * hip + kick * 0.104 + load * 0.45 - low * 0.17)
         * Quat::from_rotation_z(-0.081 * hip - load * 0.71 - low * 0.43 + hip * offset.x * 0.54);
     m.with(Mat4::from_rotation_translation(rot, pos), |m| {
-        assembly(m, gun, g.run.ranks[g.run.weapon()], Some((aim, kick, load)));
+        assembly(m, gun, g.run.ranks[g.run.weapon()], Some(Held { aim, kick, load, suit }));
         if h.flash > 0. && style != Pistol {
             let z = match style {
                 Revolver => -0.36,
@@ -558,7 +595,7 @@ pub fn stone(m: &mut Mesh) {
     m.orb(v(0.006, 0.027, 0.009), v(0.073, 0.047, 0.05), 6, 0x01888883);
     m.orb(v(0.014, 0.043, 0.021), v(0.047, 0.038, 0.031), 5, FROST);
 }
-fn toss(m: &mut Mesh, time: f32, object: Throwable) {
+fn toss(m: &mut Mesh, suit: Armour, time: f32, object: Throwable) {
     use crate::math::smooth;
     let up = smooth(THROW_TIME, PIN, time);
     let swing = smooth(PIN, RELEASE - 0.037, time);
@@ -570,7 +607,7 @@ fn toss(m: &mut Mesh, time: f32, object: Throwable) {
     );
     let turn = Quat::from_rotation_z(-0.27 + up * 0.54 - swing * 0.84) * Quat::from_rotation_x(-swing * 0.64);
     m.at(p, turn, |m| {
-        grip(m, v(0.05, -0.042, 0.067), true, -0.04);
+        grip(m, suit, v(0.05, -0.042, 0.067), true, -0.04);
         if time > RELEASE {
             match object {
                 Throwable::Stone => stone(m),
@@ -580,14 +617,14 @@ fn toss(m: &mut Mesh, time: f32, object: Throwable) {
         }
     });
 }
-fn flask(m: &mut Mesh, time: f32) {
+fn flask(m: &mut Mesh, suit: Armour, time: f32) {
     use crate::math::smooth;
     let a = smooth(0.71, 0.46, time) * smooth(0., 0.23, time);
     let lift = smooth(0.54, 0.31, time) * smooth(0.07, 0.26, time);
     let p = v(0.253 - 0.128 * lift, -0.62 + 0.497 * a + 0.07 * lift, -0.603 + 0.249 * lift);
     let turn = Quat::from_rotation_z(0.27 + lift * 0.451) * Quat::from_rotation_x(lift * 1.41);
     m.at(p, turn, |m| {
-        grip(m, v(0.055, -0.072, 0.04), true, 0.);
+        grip(m, suit, v(0.055, -0.072, 0.04), true, 0.);
         m.cyl(-Y * 0.089, 0.187, 0.086, 12, GREEN);
         m.frustum(Y * 0.097, 0.04, 0.084, 0.053, 12, BRASS);
         m.cyl(Y * 0.13, 0.052, 0.042, 10, BLACK);
@@ -604,9 +641,9 @@ fn flask(m: &mut Mesh, time: f32) {
 
 /// The gunsmith and first-person view share all moving parts. The bench
 /// omits the hands and leaves the action at rest.
-pub(super) fn assembly(m: &mut Mesh, gun: Weapon, rank: u8, pose: Option<(f32, f32, f32)>) {
-    let (aim, kick, load) = pose.unwrap_or_default();
-    let held = pose.is_some();
+pub(super) fn assembly(m: &mut Mesh, gun: Weapon, rank: u8, pose: Option<Held>) {
+    let held = pose.as_ref().map(|hand| hand.suit);
+    let Held { aim, kick, load, .. } = pose.unwrap_or_default();
     let style = gun.style;
     let handgun = matches!(style, Pistol | Revolver);
     let bow = style == Bow;

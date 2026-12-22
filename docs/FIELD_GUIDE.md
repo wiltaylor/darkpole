@@ -13,12 +13,13 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 - **Travel** — Drag the left stick. Push fully forward to sprint, boost the sled or dive while gliding. Swipe the right side to turn. Tap **Sled** to mount or dismount. The crouching elf toggles crouch or the brake. Tap the up arrow to jump and again during a high fall to glide.
 - **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit. For [Frostguard support](#frostguard-snowmobile), tap **Pack → Beacon**, swipe to mark open ground and tap the bullet.
 - **Exploration** — Tap **Use** for a nearby action. Open **Pack** for binoculars, throwables, a scout command, the arsenal, journal and skills. Tap Scan again to lower the binoculars.
+- **Shopping** — Tap **Use** at a counter. Tap **Guns** or **Armour**, then tap a row to inspect the item. Drag the model to turn it. For a gun, tap the slot you want. Tap **Buy and equip** to confirm. **Pack → Arsenal → Armour** lets you change suits later.
 - **Navigation** — Tap the folded map. Drag to pan, pinch to zoom and tap to mark a destination. **You** centres the map on the player. **All** restores the world view. The pause button also saves.
 
 ## First sortie
 
-1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest by the gunsmith.
-2. Open **I**, highlight the Vigil rifle and press **Tab**. The chest and your starting scrap cover a Night shroud. Fit it with **E** for a quiet approach, or keep the scrap toward a new gun.
+1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest beside Ivar's stall. You now have 90 scrap.
+2. Press **E** at the counter. Buy the Icicle for 85 scrap or switch to **Armour** with **Tab** and buy Courier mail for 80. For a quiet approach, you could spend 50 scrap on a Night shroud for the Vigil instead. Open the arsenal with **I**, highlight the Vigil and press **Tab** to visit the gunsmith.
 3. **M** opens the atlas. The gold diamond points to the next objective. The closest town, Briar's End, is about 440 m away as the crow flies. You can start in any region.
 4. Press **V** on the open street, steer through the north gate with the mouse and turn northwest. Keep the gold route on your radar. Dismount with **V** well short of the enemy.
 5. Hold **B** and look at the sentries to mark them. Find the red box on the horn post. Shoot the box or sneak close enough to cut the wire with **E**.
@@ -49,6 +50,8 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | T | Mark the nearest captive before your first rescue. Later, call or dismiss your current ranger outside combat. |
 | L | Raise or cancel the Frostguard laser. Left click to send the team to the marked ground. |
 | M / I / K / J | Atlas / arsenal / skills / journal |
+| I then R / I then F | Change armour / mark the nearest open shop |
+| M then G | Mark the counter in a selected free town |
 | J then H | Browse the four legendary hunts. Select with W/S and press Enter to track one. |
 | H / F1 / F3 | Toggle HUD / field guide / frame counter |
 | F5 / F11 | Save / toggle borderless fullscreen |
@@ -106,7 +109,7 @@ Defeating a warden frees the region, puts living guards on its roads and grants 
 
 Move across the red rails before the Black Sleigh arrives. When Santa drops, turn toward the bell. Shoot the exposed heart or use **E** at the bell within **22 seconds**. If he rises, knock him down again. The heart can be reached from the courtyard.
 
-After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Weapons, upgrades, crafted kits, loadout, XP and skills carry over. Enemies deal 16% more damage, and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
+After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Weapons, armour, upgrades, crafted kits, loadout, XP and skills carry over. Enemies deal 16% more damage, and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
 
 </details>
 
@@ -118,9 +121,34 @@ After the victory screen, return to explore in daylight. For **New Game +**, ope
 - **Garrison record.** An unaware garrison earns you an extra 55 scrap and 75 XP on liberation. If the guards were alerted but reserves never arrived, you get 25 scrap and 35 XP. A full assault still earns the normal liberation reward. The atlas remembers the highest alert reached, including after a retreat.
 - **Specialists.** Thornwald sawyers throw three blades. Aim over the Rimeguard's shield or flank it. Cinder March powder bearers explode shortly after death. In the Spine, follow the violet healing threads back to the cantor.
 
+## Town shops
+
+Ivar keeps the first shop in Last Hearth, to your right as you face the north gate. The other twelve shops are boarded up under Santa's rule. Cut the local soul bell to bring the merchant back. Every open shop carries the same stock.
+
+![Ivar behind his counter in Last Hearth, under two lanterns](shots/counter.jpg)
+
+Open the arsenal with **I** and press **F** for directions to the nearest open counter. To choose a specific shop, open the atlas with **M**, select a free town or Last Hearth and press **G**. Look for a gold stall on your radar. Dismount and press **E** at the counter.
+
+Use **Tab** to switch between guns and armour. **W/S**, the wheel or a click selects a preview. Drag the model to turn it and right click to reset. Check the price and remaining scrap on the right. Select a gun slot with **1–4**. Press **E** or click **Buy and equip** to pay. **Esc** leaves the counter. Gear stays yours even if you change your loadout or die.
+
+## Armour
+
+Every hunter starts in a Watch coat. Open **I** and press **R** to compare suits or change into one you own. Select a suit, then press **E** to wear it for free. The percentage beside your health bar is your worn suit's protection.
+
+| Armour | Scrap | Damage reduction | Other effects |
+|---|---:|---:|---|
+| Watch coat | Issued | 0% | Standard wool coat |
+| Courier mail | 80 | 12% | Sprint 15% faster and spend 30% less stamina |
+| Ash veil | 135 | 16% | On foot, enemies hear you from 35% less distance and spot you from 18% less distance |
+| Gunner's coat | 190 | 20% | Reload time falls by 22% and recoil by 25% |
+| Bloodwarden | 240 | 24% | Medkits restore 20 extra health and passive recovery is 50% faster |
+| Black Bastion | 340 | 35% | +25 maximum health with a 12% speed penalty on foot |
+
+Only the worn suit applies. The Black plate skill and Iron hide trophy each reduce the damage left after the preceding reduction. With both and Black Bastion, a hit worth 100 damage at your difficulty costs about 44 health. Changing suits never heals you. Rest, eat or use a medkit to fill extra health.
+
 ## Guns and skills
 
-You carry four weapons at once. In **I**, select a slot with **1–4**, highlight a weapon and press **E** or **Enter** to buy or equip it. Clicking a weapon also buys or equips it. An equipped weapon moved to a different slot swaps places. **U** spends hides and scrap to raise base damage by 18% per rank, twice.
+You carry four weapons at once. In **I**, select a slot with **1–4**, highlight an owned weapon and press **E** or **Enter** to equip it. You can also click an owned weapon. An equipped weapon moved to a different slot swaps places. **U** spends hides and scrap to raise base damage by 18% per rank, twice.
 
 | Starting slot | Weapon | Use |
 |---|---|---|
@@ -129,7 +157,7 @@ You carry four weapons at once. In **I**, select a slot with **1–4**, highligh
 | 3 | Undertaker | Pump shotgun for close quarters |
 | 4 | Yew | Silent hunting bow with a chance to recover ammunition |
 
-Buy the Icicle machine pistol, Hangman revolver, Black Glass sniper rifle, Knell auto shotgun, Furnace machine gun or Saint's Ruin rocket launcher with scrap. The four wardens account for the other four weapons.
+Town shops sell the Icicle machine pistol (85 scrap), Hangman revolver (110), Black Glass sniper rifle (155), Knell auto shotgun (190), Furnace machine gun (245) and Saint's Ruin rocket launcher (290). Each of the four wardens drops a unique weapon.
 
 **Gunsmith.** Highlight a weapon and press **Tab** in the arsenal. Drag or use A/D to rotate it. Right click resets the view. Q/R cycles weapons. W/S or a click previews a kit. Press E to craft and fit it. Each weapon takes one kit. Switching between kits you own for that weapon is free.
 

@@ -40,9 +40,17 @@ Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first buil
 
 ## First night
 
-Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Visit the supply chest across the street, then call your sled with **V**. The north gate leads out to the first occupied town, Briar's End.
+Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Call your sled with **V** in the street and head through the north gate towards Briar's End.
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
+
+### Town shops
+
+Look for the gold shop icon. **E** at the counter opens the shop. **Tab** switches between guns and armour. Use **W/S** or click a row to preview it, choose a gun slot with **1–4**, then press **E** to buy and equip. On touchscreens, tap **Use** at the counter, then tap the item and **Buy and equip**.
+
+Ivar trades in Last Hearth from the start. Each of the twelve towns reopens its shop when you cut the bell. You can [compare all five suits](docs/FIELD_GUIDE.md#armour) and change owned gear in the field. **I → F** marks the nearest open counter.
+
+![Black Bastion plate on display at Ivar's shop](docs/shots/armour.jpg)
 
 ### Call the Frostguard
 
@@ -64,7 +72,9 @@ Three elves ride in from Last Hearth, dismount and defend the marked position fo
 | Mount or leave sled, jump, glide | V, Space, Space again during a high fall |
 | Climb a lookout, launch, dive | E at the ladder, E on the deck, Shift in flight |
 | Atlas and fast travel | M, right click a haven, visited camp or surveyed lookout outside combat |
-| Arsenal and gunsmith | I, then Tab |
+| Mark a shop | I then F for the closest shop, or M then G over a free town |
+| Open shop, switch guns / armour, buy | E at counter, Tab, E |
+| Change weapons, armour, gunsmith | I, then R for armour or Tab for the gunsmith |
 | Skills, journal, legendary hunts | K, J, J then H |
 | Help, save, fullscreen, pause | F1, F5, F11, Esc |
 
@@ -81,7 +91,7 @@ Ride, walk or glide across **6.4 × 6.4 km** of continuous country. The land and
 | Cinder March | Scoria, Blackflue, Ashen Row | Voss the Bellfounder |
 | The White Spine | Choirfell, Rook Pass, Dirge Vale | The Starved Bishop |
 
-Choose any order or move between provinces. Three freed towns expose a warden. Each warden yields a weapon and breaks one seal on Santa's heart. After the fourth, ride to the Crown of Midnight. You can keep exploring after the ending or carry your arsenal and skills into New Game +.
+Choose any order or move between provinces. Three freed towns expose a warden. Each warden yields a weapon and breaks one seal on Santa's heart. After the fourth, ride to the Crown of Midnight. You can keep exploring after the ending or carry your weapons, armour and skills into New Game +.
 
 ![Flying towards Mother Rime's ice rose at Shard Basilica](docs/shots/basilica.jpg)
 

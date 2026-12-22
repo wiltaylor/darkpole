@@ -51,7 +51,7 @@ impl Atlas {
             Some(Waypoint::Hunt(r, p)) => Target::Hunt(r, p),
             Some(Waypoint::Tithe(r)) => Target::Tithe(r, g.run.tithes[r].pos.flat()),
             Some(Waypoint::Rescue(i, _)) => Target::Prison(i),
-            Some(Waypoint::Site(i)) => Target::Site(i),
+            Some(Waypoint::Site(i) | Waypoint::Shop(i, _)) => Target::Site(i),
             Some(Waypoint::Pin(p)) => Target::Pin(p),
             None => Target::Site(g.run.objective()),
         };
@@ -211,6 +211,12 @@ impl Ui {
         }
         if cmd.key(Key::KeyF) {
             return Some(Action::Travel);
+        }
+        if cmd.key(Key::KeyG)
+            && let Target::Site(i) = a.hover.unwrap_or(a.selected)
+            && w.shop(i).is_some()
+        {
+            return Some(Action::FindShop(Some(i)));
         }
         if cmd.key(Key::Enter) || cmd.key(Key::KeyE) {
             return Some(Action::Mark);
@@ -375,6 +381,11 @@ impl Ui {
             c.diamond(q, r + 2., INK);
             c.rhombus(q, r, 1.65, color);
             c.icon(site_icon(s.kind), q, r * 0.67, color);
+            if g.run.free[i] && w.shop(i).is_some() {
+                let badge = q + v(12., -10.);
+                c.disk(badge, 9., INK);
+                c.icon(Glyph::Shop, badge, 7., GOLD);
+            }
             if !g.run.open(i) {
                 c.disk(q + v(9., -9.), 7.2, DARK);
                 c.icon(Glyph::Lock, q + v(9., -9.), 6., IVORY);
@@ -518,7 +529,25 @@ impl Ui {
             };
             c.bold(x, 501., &line, 21., IVORY);
         }
-        c.label(x, 565., "TRAVEL", 16., GOLD);
+        if let Target::Site(i) = target
+            && w.shop(i).is_some()
+        {
+            if g.run.free[i] {
+                self.command(
+                    c,
+                    v(x, 536.),
+                    386.,
+                    "G",
+                    "Mark guns and armour shop",
+                    Action::FindShop(Some(i)),
+                    true,
+                );
+            } else {
+                c.text(x, 557., "Free the town to reopen its shop.", 19., GREY);
+            }
+        } else {
+            c.label(x, 565., "TRAVEL", 16., GOLD);
+        }
         self.command(c, v(x, 598.), 386., "F", "Fast travel", Action::Travel, allowed && !g.danger());
         self.command(c, v(x, 652.), 386., "DEL", "Clear waypoint", Action::Clear, g.run.waypoint.is_some());
         if self.touch {

@@ -83,6 +83,7 @@ fn real_shots_use_the_selected_kit() {
     aim(&mut g, p);
     fire(&mut g);
     assert!(g.actors[0].burn > 1.99 && g.actors[0].hp > 0.);
+    g.run.ranks[9] = 1;
     assert!(g.run.equip(9, 1));
     g.run.fit(9, Kit::Shrapnel).unwrap();
     fire(&mut g);

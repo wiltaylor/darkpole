@@ -48,6 +48,7 @@ pub struct Statistics {
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
 pub enum Waypoint {
     Site(usize),
+    Shop(usize, Vec2),
     Tithe(usize),
     Pin(Vec2),
     Rescue(usize, Vec2),
@@ -81,6 +82,8 @@ pub struct Run {
     pub skills: [bool; SKILL_COUNT],
     #[serde(default)]
     pub fittings: [super::Fittings; WEAPON_COUNT],
+    #[serde(default)]
+    pub armour: super::Wardrobe,
     pub slots: [usize; 4],
     pub selected: usize,
     pub ranks: [u8; WEAPON_COUNT],
@@ -146,6 +149,7 @@ impl Run {
             camps: BTreeSet::new(),
             discovered: BTreeSet::new(),
             fittings: Default::default(),
+            armour: Default::default(),
             xp: 0,
             skills: [false; SKILL_COUNT],
             slots: [0, 1, 2, 3],
@@ -173,7 +177,7 @@ impl Run {
         };
         run.free[HOME] = true;
         run.visited[HOME] = true;
-        run.ranks[..4].fill(1);
+        run.ranks[..SHOP_GUNS.start].fill(1);
         run
     }
     pub fn reprise(&self, w: &World) -> Self {
@@ -181,6 +185,7 @@ impl Run {
         run.veteran = true;
         run.ranks = self.ranks;
         run.fittings = self.fittings;
+        run.armour = self.armour;
         run.skills = self.skills;
         run.xp = self.xp;
         run.slots = self.slots;
@@ -194,6 +199,7 @@ impl Run {
         let resources = [self.scrap, self.meat, self.herbs, self.hides, self.kits, self.grenades];
         let timers = [self.tea, self.broth, self.stew, self.seconds, self.stats.metres];
         self.version == 1
+            && self.armour.valid()
             && self.pos.is_finite()
             && self.pos.flat().abs().max_element() <= LIMIT + 1.
             && self.pos.y.abs() < 4_000.
@@ -243,6 +249,9 @@ impl Run {
                 .all(|id| self.used.contains(id) && matches!(world.points[*id].kind, PointKind::Alarm(_)))
             && match self.waypoint {
                 Some(Waypoint::Site(i)) => i < SITE_COUNT,
+                Some(Waypoint::Shop(i, p)) => {
+                    world.shop(i).is_some_and(|s| self.free[i] && p.distance_squared(s.counter().flat()) < 0.01)
+                }
                 Some(Waypoint::Hunt(r, p)) => {
                     r < 4 && self.hunts[r].target(world, r).is_some_and(|q| q.distance_squared(p) < 0.25)
                 }
@@ -290,7 +299,7 @@ impl Run {
         match self.waypoint {
             Some(Waypoint::Tithe(r)) => self.tithes[r].pos.flat(),
             Some(Waypoint::Site(i)) => SITES[i].pos,
-            Some(Waypoint::Pin(p) | Waypoint::Rescue(_, p) | Waypoint::Hunt(_, p)) => p,
+            Some(Waypoint::Pin(p) | Waypoint::Rescue(_, p) | Waypoint::Hunt(_, p) | Waypoint::Shop(_, p)) => p,
             None => SITES[self.objective()].pos,
         }
     }
@@ -298,6 +307,7 @@ impl Run {
         match self.waypoint {
             Some(Waypoint::Tithe(r)) => super::FLAMES[r],
             Some(Waypoint::Site(i)) => SITES[i].name,
+            Some(Waypoint::Shop(i, _)) => SITES[i].name,
             Some(Waypoint::Hunt(r, _)) => super::LEGENDS[r].name,
             Some(Waypoint::Pin(_)) => "Waypoint",
             Some(Waypoint::Rescue(n, _)) => SCOUTS[n],
@@ -338,7 +348,8 @@ impl Run {
         self.tithes.iter().filter(|s| s.recovered).count()
     }
     pub fn max_hp(&self) -> f32 {
-        100. + 5. * self.flames() as f32
+        100. + self.suit().health
+            + 5. * self.flames() as f32
             + if self.has(Skill::Toughness) { 35. } else { 0. }
             + if self.broth > 0. { 40. } else { 0. }
     }
@@ -374,12 +385,8 @@ impl Run {
         (65 * rank, rank)
     }
     pub fn equip(&mut self, id: usize, slot: usize) -> bool {
-        if self.ranks[id] == 0 {
-            if id >= FIRST_RELIC || self.scrap < WEAPONS[id].price {
-                return false;
-            }
-            self.scrap -= WEAPONS[id].price;
-            self.ranks[id] = 1;
+        if slot >= self.slots.len() || id >= WEAPON_COUNT || self.ranks[id] == 0 {
+            return false;
         }
         if let Some(old) = self.slots.iter().position(|&k| k == id) {
             self.slots.swap(old, slot);

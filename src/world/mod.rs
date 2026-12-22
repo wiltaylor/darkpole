@@ -196,6 +196,26 @@ pub struct Ally {
     pub name: &'static str,
     pub line: &'static str,
 }
+
+/// A tradesman's stall faces local +Z. The counter is outside the solid
+/// base so the same line-of-sight check works as for a chest or survivor.
+#[derive(Debug, Clone, Copy)]
+pub struct Shop {
+    pub site: usize,
+    pub pos: Vec3,
+    pub yaw: f32,
+}
+impl Shop {
+    pub fn counter(self) -> Vec3 {
+        self.pos - heading(self.yaw).at(0.) * 0.88
+    }
+    pub fn merchant(self) -> &'static str {
+        sites::shopkeeper(self.site).0
+    }
+    pub fn greeting(self) -> &'static str {
+        sites::shopkeeper(self.site).1
+    }
+}
 impl Ally {
     pub fn given_name(&self) -> &'static str {
         self.name.split_whitespace().next().unwrap_or("Scout")
@@ -213,10 +233,14 @@ pub struct World {
     pub prisons: [usize; TOWNS],
     pub letters: [usize; TOWNS],
     pub allies: Vec<Ally>,
+    pub shops: Vec<Shop>,
     pub hunt_tracks: [[Vec<Vec2>; 2]; 4],
     pub hunt_paths: [[Vec2; 4]; 4],
 }
 impl World {
+    pub fn shop(&self, site: usize) -> Option<&Shop> {
+        self.shops.iter().find(|s| s.site == site)
+    }
     pub fn ground(&self, p: Vec2) -> Vec3 {
         self.terrain.ground(p)
     }

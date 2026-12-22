@@ -62,8 +62,9 @@ impl Game {
             && raw.y > 0.1
             && (m.stamina > if m.sprint { 0.2 } else { 14. } || mounted || self.run.tea > 0.);
         let runner = self.run.has(Skill::Runner);
+        let suit = self.run.suit();
         if m.sprint && !mounted && !m.gliding && self.run.tea <= 0. {
-            m.stamina = (m.stamina - dt * if runner { 5.4 } else { 10.8 }).max(0.);
+            m.stamina = (m.stamina - dt * suit.stamina_cost * if runner { 5.4 } else { 10.8 }).max(0.);
         } else {
             m.stamina = (m.stamina + dt * 16.1).min(100.);
         }
@@ -87,7 +88,7 @@ impl Game {
         } else if m.gliding {
             if m.sprint { 41. } else { 22. }
         } else if m.sprint {
-            if runner { 11.8 } else { 9.62 }
+            (if runner { 11.8 } else { 9.62 }) * suit.sprint
         } else if crouching {
             if self.run.has(Skill::Prowler) { 4.86 } else { 3.02 }
         } else if input.aim || input.scope {
@@ -96,6 +97,7 @@ impl Game {
             5.62
         };
         let speed = speed * if self.run.trophy(0) && !mounted && (m.sprint || m.gliding) { 1.12 } else { 1. };
+        let speed = speed * if mounted || m.gliding { 1. } else { suit.foot_speed };
         let speed = speed * if m.slowing > 0. { 0.54 } else { 1. };
         let mut target = wish * speed;
         if mounted {

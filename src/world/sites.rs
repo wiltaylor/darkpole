@@ -253,6 +253,25 @@ pub const LINKS: &[(usize, usize)] = &[
 ];
 
 /// The person keeping the hearth at each reclaimed town.
+pub(super) fn shopkeeper(i: usize) -> (&'static str, &'static str) {
+    match i {
+        HOME => ("Ivar", "I file their names off the steel. Sometimes the letters grow back."),
+        1 => ("Halla", "I still hear the mill at dawn. We took the wheel off yesterday."),
+        2 => ("Bodil", "The wolves brought me this coat. It was still buttoned up."),
+        3 => ("Gunnar", "Three winters in the pines taught me the worth of a quiet gun."),
+        5 => ("Ragna", "Hold a shell to your ear. You can hear the fleet burning."),
+        6 => ("Idun", "Wash the salt from your seams. It draws the dead like blood."),
+        7 => ("Ketil", "Every sale keeps a candle lit for someone lost at sea."),
+        9 => ("Aslak", "I used to stamp little tin soldiers. Now I melt them down for buckles."),
+        10 => ("Synn", "All our steel bears the mark of a bell we never meant to cast."),
+        11 => ("Ulf", "I keep the children's letters in the lining. The fire has had enough."),
+        13 => ("Brynja", "If the choir sings your name, keep walking."),
+        14 => ("Einar", "They stood so still the frost took their boots. I kept their rifles."),
+        15 => ("Aud", "There is room for one last name in the ice. Make it his."),
+        _ => unreachable!("only towns and Last Hearth have shops"),
+    }
+}
+
 pub(super) fn survivor(i: usize) -> (&'static str, &'static str) {
     match i {
         1 => (

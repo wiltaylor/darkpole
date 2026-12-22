@@ -354,6 +354,16 @@ impl Ui {
     pub(super) fn arsenal(&mut self, c: &mut Canvas, g: &Game) {
         let run = &g.run;
         c.label(79., 164., "FIELD LOADOUT", 17., GOLD);
+        self.command(
+            c,
+            v(346., 142.),
+            316.,
+            "R",
+            &format!("Armour    /    {}", run.suit().name),
+            Action::Page(Outfit),
+            true,
+        );
+        self.command(c, v(675., 142.), 291., "F", "Mark nearest shop", Action::FindShop(None), true);
         c.right(1519., 165., &format!("{} scrap     /     {} hides", run.scrap, run.hides), 22., GOLD);
         for i in 0..4 {
             let p = v(78. + i as f32 * 226., 201.);
@@ -443,21 +453,20 @@ impl Ui {
                 384.,
                 SILVER,
             );
-        } else {
-            let text = if rank == 0 {
-                format!("Buy and equip    /    {} scrap", gun.price)
-            } else {
-                format!("Equip in slot {}", self.equipped + 1)
-            };
-            self.command(
-                c,
-                v(x, 621.),
-                448.,
-                "E",
-                &text,
-                Action::Choice(i),
-                rank > 0 || gun.price <= run.scrap,
+        } else if rank == 0 {
+            c.icon(Glyph::Shop, v(x + 18., 638.), 16., GOLD);
+            c.label(x + 51., 639., "SOLD AT TOWN SHOPS", 16., GOLD);
+            c.wrapped(
+                x,
+                686.,
+                &format!("Bring {} scrap to the counter at Last Hearth or a liberated town.", gun.price),
+                22.,
+                442.,
+                SILVER,
             );
+        } else {
+            let text = format!("Equip in slot {}", self.equipped + 1);
+            self.command(c, v(x, 621.), 448., "E", &text, Action::Choice(i), true);
             if rank > 0 && rank < 3 {
                 let (cost, hides) = run.upgrade_price(i);
                 self.command(
@@ -480,7 +489,11 @@ impl Ui {
         c.right(
             1512.,
             867.,
-            "1 – 4   Select slot      /      Enter   Equip      /      U   Improve",
+            if self.touch {
+                "Tap a slot, then tap an owned weapon to equip it"
+            } else {
+                "1 – 4   Select slot      /      Enter   Equip      /      U   Improve"
+            },
             18.,
             SILVER,
         );
@@ -553,7 +566,7 @@ impl Ui {
         );
         if g.run.free[CITADEL] {
             c.wrapped(91.,300.,"The heart of the lich has shattered. Living elves keep the roads. Search the halls for lost letters, free the remaining prisoners and hunt under the sun.",23.,587.,SILVER);
-            c.wrapped(91.,435.,"Choose Campaigns on the title screen. Start New Game + in an empty slot to keep this world and carry over weapons, upgrades and skills.",22.,586.,SILVER);
+            c.wrapped(91.,435.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over weapons, armour and skills.",22.,586.,SILVER);
         } else {
             c.wrapped(91.,300.,"Santa returned as a lich and bound the elves of the North Pole to twelve soul bells. His four wardens guard the road to the Crown of Midnight.",23.,587.,SILVER);
             c.wrapped(91.,435.,"Cut each alarm before the horn sounds. Kill the garrison, then sever the bell at the centre. Three freed towns expose a warden.",22.,586.,SILVER);
@@ -731,7 +744,7 @@ impl Ui {
                     ("Laser / call Frostguard", "{beacon}, then left click"),
                     ("Find / call / dismiss scout", "{scout}"),
                     ("Atlas / waypoint", "M"),
-                    ("Arsenal / gunsmith", "I, then Tab"),
+                    ("Arsenal / gunsmith / armour", "I, then Tab or R"),
                     ("Skills", "K"),
                     ("Contracts / journal", "J"),
                     ("Bait / distraction stone", "{bait}  /  {distract} or middle mouse"),
@@ -797,8 +810,8 @@ impl Ui {
                         "Gather redwort berries by the roads. Press {use} at a cooking fire to use a recipe. Prepared food takes effect immediately.",
                     ),
                     (
-                        "Iron and hides",
-                        "Buy weapons and improve them twice with hides and scrap. In the arsenal press Tab to craft a field kit. You can swap crafted kits for free.",
+                        "Guns and armour",
+                        "Use {use} at the gold shop marker in Last Hearth or a free town. Buy guns and armour with scrap. Open the arsenal to change gear or fit kits.",
                     ),
                     (
                         "The iron sled",

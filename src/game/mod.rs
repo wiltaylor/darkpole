@@ -1,6 +1,10 @@
 //! Fixed-step single-player simulation. A Run is the persistent campaign.
 //! Actors, transients, and presentation cues are rebuilt around it on load.
 mod actor;
+mod armour;
+pub use armour::*;
+mod trade;
+pub use trade::*;
 mod workshop;
 pub use workshop::*;
 mod tithe;
@@ -115,10 +119,11 @@ pub struct Cue {
     pub gain: f32,
     pub pan: f32,
 }
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Signal {
     None,
     Cook,
+    Shop(usize),
     Death,
     Victory,
 }
@@ -524,7 +529,7 @@ impl Game {
         } else if self.timesince_hit > 6. && self.combat <= 0. {
             let limit = if self.run.has(Skill::SecondWind) || self.home() { hp } else { hp * 0.48 };
             if self.run.hp < limit {
-                self.run.hp = (self.run.hp + dt * 6.).min(limit);
+                self.run.hp = (self.run.hp + dt * 6. * self.run.suit().recovery).min(limit);
             }
         }
         self.run.hp = self.run.hp.min(hp);
@@ -586,7 +591,8 @@ impl Game {
         }
         self.site = inside.then_some(id);
         if self.run.waypoint.is_some_and(|wp| !matches!(wp, Waypoint::Tithe(_) | Waypoint::Hunt(..)))
-            && self.run.target().distance(p) < 15.
+            && self.run.target().distance(p)
+                < if matches!(self.run.waypoint, Some(Waypoint::Shop(..))) { 3. } else { 15. }
             && above < 15.
         {
             self.run.waypoint = None;

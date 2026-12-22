@@ -104,6 +104,8 @@ impl Run {
     /// Both the gunsmith preview and the simulation use these stats.
     pub fn fitted(&self, id: usize, kit: Kit) -> Weapon {
         let mut gun = WEAPONS[id];
+        gun.load *= self.suit().reload;
+        gun.kick *= self.suit().recoil;
         gun.kit = kit;
         match kit {
             Kit::Hush => gun.damage *= 0.88,

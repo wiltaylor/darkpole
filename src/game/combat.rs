@@ -13,9 +13,8 @@ impl Game {
         if self.motion.shield > 0. || self.run.hp <= 0. || self.signal == Signal::Victory {
             return;
         }
-        let armor = if self.run.has(Skill::Grit) { 0.76 } else { 1. };
         let veteran = if self.run.veteran { 1.16 } else { 1. };
-        let damage = amount * armor * self.difficulty * veteran * if self.run.trophy(3) { 0.9 } else { 1. };
+        let damage = amount * self.run.damage_taken(self.run.armour.worn) * self.difficulty * veteran;
         self.run.hp -= damage;
         self.timesince_hit = 0.;
         self.note = source.to_owned();
@@ -193,7 +192,7 @@ impl Game {
         }
         self.run.kits -= 1;
         let amount = if self.run.has(Skill::Medicine) { 90. } else { 55. };
-        self.run.hp = (self.run.hp + amount).min(self.run.max_hp());
+        self.run.hp = (self.run.hp + amount + self.run.suit().healing).min(self.run.max_hp());
         self.hands.heal = 0.71;
         self.hands.cooldown = 0.67;
         self.hurt = 0.;

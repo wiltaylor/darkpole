@@ -11,6 +11,7 @@ const playwright = require(require.resolve("playwright", {
 const args = process.argv.slice(2);
 const url = args.find(arg => !arg.startsWith("--")) || "http://127.0.0.1:8000/";
 const touch = args.includes("--touch");
+const shop = args.includes("--shop");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
@@ -77,6 +78,97 @@ async function desktopTest(page) {
   assert.deepEqual(await read(page, "darkpole/campaign.bak"), walked);
 }
 
+// Walk to the first cache and trade the proceeds at Ivar's stall. F5
+// checkpoints let the driver correct for different rendering speeds.
+async function shopTest(page) {
+  const pad = action => page.locator('[data-pad="' + action + '"]');
+  const screen = name => page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
+  const interact = () => touch ? pad("use").tap() : page.keyboard.press("e");
+  const tap = (x, y) => page.touchscreen.tap(422 + (x - 800) * 390 / 900, y * 390 / 900);
+  if (touch) {
+    await page.touchscreen.tap(195, 198);
+    await screen("Play");
+  } else {
+    await resume(page);
+  }
+  const initial = await read(page);
+  assert.equal(initial.scrap, 30);
+  assert.equal(initial.armour.worn, "Watch");
+  async function walk(axis, goal, tolerance) {
+    let run = await read(page);
+    for (let i = 0; i < 10; ++i) {
+      const step = goal - run.pos[axis];
+      if (Math.abs(step) < tolerance) return;
+      const button = axis === 0 ? step < 0 ? "a" : "d" : step < 0 ? "w" : "s";
+      await page.keyboard.down(button);
+      await page.waitForTimeout(Math.max(55, 1000 * Math.abs(step) / 5.62));
+      await page.keyboard.up(button);
+      await page.waitForTimeout(320);
+      await page.keyboard.press("F5");
+      await page.waitForFunction(seconds =>
+        JSON.parse(localStorage.getItem("darkpole/campaign.json")).seconds > seconds, run.seconds, {timeout});
+      run = await read(page);
+    }
+    assert.fail("Missed approach to the counter at " + run.pos);
+  }
+  await walk(0, 5.04, 0.32);
+  await walk(2, 2168.9, 0.43);
+  await interact();
+  await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).scrap === 90);
+  await walk(2, 2171.8, 0.42);
+  await interact();
+  if (touch) {
+    await screen("Trade(0)");
+    await tap(850, 756); // slot three
+    await page.waitForTimeout(250);
+    await tap(1300, 749); // Icicle
+    await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).ranks[4] === 1);
+    const sale = await read(page);
+    assert.equal(sale.slots[2], 4);
+    assert.equal(sale.scrap, 5);
+    await tap(910, 76); // armour
+    await page.waitForTimeout(250);
+    await tap(1300, 749); // insufficient funds
+    await page.waitForTimeout(250);
+    await tap(170, 861);
+    await screen("Play");
+    await pad("pause").tap();
+    await screen("Pause");
+    assert.deepEqual((await read(page)).armour, initial.armour);
+    assert.equal((await read(page)).scrap, 5);
+  } else {
+    await wait(page, () => !document.pointerLockElement);
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(250);
+    await page.mouse.click(176, 351); // preview Ash veil
+    await page.waitForTimeout(210);
+    assert.equal((await read(page)).scrap, 90);
+    await page.keyboard.press("w");
+    await page.waitForTimeout(210);
+    await page.keyboard.press("e");
+    await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).armour.worn === "Courier");
+    assert.equal((await read(page)).scrap, 10);
+    await page.keyboard.press("Escape");
+    await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
+    if (await page.isVisible("#grab")) await page.click("#resume");
+    await wait(page, () => document.pointerLockElement);
+    await page.keyboard.press("i");
+    await wait(page, () => !document.pointerLockElement);
+    for (const key of ["r", "w", "e", "s", "e"]) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(220);
+      if (key === "e") assert.equal((await read(page)).scrap, 10);
+    }
+    assert.equal((await read(page)).armour.worn, "Courier");
+  }
+  const saved = await read(page);
+  await page.reload();
+  await ready(page);
+  for (const field of ["armour", "scrap", "ranks", "slots"]) {
+    assert.deepEqual((await read(page))[field], saved[field]);
+  }
+}
+
 // Follow a complete rotation in real gameplay time, including an attempted
 // duplicate call, checkpoint restoration and the two-minute cooldown.
 async function beaconTest(page) {
@@ -87,8 +179,12 @@ async function beaconTest(page) {
   await page.mouse.up();
   await page.waitForTimeout(280);
   assert.equal((await read(page)).squad, null, "Cannot mark the skyline");
-  // From the title click, look down at the road ten metres ahead.
-  await page.mouse.move(200, 476, {steps: 6});
+  // Playwright's Firefox sends every locked move relative to the viewport
+  // centre. Chromium sends the displacement from the title-screen click.
+  // Send one downward movement to mark the road ten metres ahead.
+  const {width, height} = page.viewportSize();
+  const [x, y] = firefox ? [width / 2, height / 2] : [200, 367];
+  await page.mouse.move(x, y + 109);
   await page.mouse.down();
   await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
   await page.waitForTimeout(550);
@@ -196,7 +292,7 @@ async function main() {
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
-    const test = touch ? touchTest : beacon ? beaconTest : desktopTest;
+    const test = shop ? shopTest : touch ? touchTest : beacon ? beaconTest : desktopTest;
     await test(page);
     assert.deepEqual(errors, []);
     console.log("Passed", engine.name(), renderer, test.name, url);

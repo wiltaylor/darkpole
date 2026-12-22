@@ -135,6 +135,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     {
         s.object(Prop::new(Model::Sled, pos, yaw, 1.));
     }
+    super::outfitter::shops(&mut s, w, g);
     for (i, ally) in w.allies.iter().enumerate() {
         if g.run.free[ally.site] {
             friendly(&mut s, w.ground(ally.pos), i);

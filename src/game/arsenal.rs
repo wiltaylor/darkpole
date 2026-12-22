@@ -37,6 +37,8 @@ pub struct Weapon {
 use Style::*;
 pub const WEAPON_COUNT: usize = 14;
 pub const FIRST_RELIC: usize = 10;
+/// The first four weapons are issued. The wardens guard everything after the shop stock.
+pub const SHOP_GUNS: std::ops::Range<usize> = 4..FIRST_RELIC;
 
 macro_rules! gun {
     ($name:literal,$class:literal,$text:literal,$style:ident,$damage:literal,$pellets:literal,$rate:literal,$mag:literal,$reserve:literal,$reload:literal,$spread:literal,$kick:literal,$zoom:literal,$price:literal) => {

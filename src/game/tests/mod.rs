@@ -6,6 +6,7 @@ mod fittings;
 mod legends;
 mod stealth;
 mod support;
+mod trade;
 use crate::world::test_world as world;
 fn fresh() -> Game {
     Game::new(world(), Run::fresh(world()))
@@ -168,6 +169,11 @@ fn buying_slot_swaps_skill_gates_upgrades_and_recipes() {
     run.skills[1] = true;
     assert_eq!(run.points(), 0);
     run.scrap = 500;
+    assert!(!run.equip(7, 1));
+    let mut g = Game::new(w, run);
+    trade::visit(&mut g, HOME);
+    assert_eq!(g.purchase(w, HOME, Stock::Gun(7)), Ok(WEAPONS[7].price));
+    let mut run = g.run;
     assert!(run.equip(7, 1));
     let price = WEAPONS[7].price;
     assert_eq!(run.scrap, 500 - price);

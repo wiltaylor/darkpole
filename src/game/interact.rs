@@ -7,6 +7,7 @@ pub enum Interaction {
     Meat(usize),
     Tithe(usize),
     Talk(usize),
+    Shop(usize),
     Loot(usize),
     Sign(usize),
     Point(usize),
@@ -22,6 +23,10 @@ impl Interaction {
             Self::Tithe(r) if g.run.tithes[r].remaining() > 0 => "Slay the escort first".into(),
             Self::Tithe(r) => format!("Reclaim {}    /    +5 max health", FLAMES[r]),
             Self::Talk(id) => format!("Talk to {}", w.allies[id].given_name()),
+            Self::Shop(site) if !g.run.free[site] => "Shop closed    /    liberate the town".into(),
+            Self::Shop(site) => {
+                format!("Trade with {}    /    guns and armour", w.shop(site).unwrap().merchant())
+            }
             Self::Sign(r) => format!("Inspect {}", g.run.hunts[r].action(r).to_lowercase()),
             Self::Loot(id) if g.actors[id].quarry().is_some() => {
                 format!("Dress {}    /    take trophy", g.actors[id].name())
@@ -65,6 +70,9 @@ impl Interaction {
         }
     }
     pub fn usable(self, g: &Game, w: &World) -> bool {
+        if let Self::Shop(site) = self {
+            return g.run.free[site] && !g.motion.air;
+        }
         if let Self::Tithe(r) = self {
             return g.run.tithes[r].remaining() == 0;
         }
@@ -144,6 +152,9 @@ impl Game {
             let priority = if matches!(pt.kind, PointKind::Prisoner(_)) { 0.43 } else { 1. };
             consider(Interaction::Point(i), pt.pos, r, priority);
         }
+        for shop in &w.shops {
+            consider(Interaction::Shop(shop.site), shop.counter(), 3.65, 0.86);
+        }
         for (i, a) in w.allies.iter().enumerate() {
             if self.run.free[a.site] && a.pos.distance_squared(p.flat()) < 19. {
                 consider(Interaction::Talk(i), w.ground(a.pos), 4.25, 1.03);
@@ -192,6 +203,10 @@ impl Game {
             }
             Interaction::Tithe(r) => self.take_flame(r),
             Interaction::Sign(r) => self.examine(w, r),
+            Interaction::Shop(site) => {
+                self.hands.laser = None;
+                self.signal = Signal::Shop(site);
+            }
             Interaction::Talk(i) => {
                 let ally = &w.allies[i];
                 let line = if ally.site == HOME { self.hearth_line(w, ally) } else { ally.line };
@@ -283,13 +298,20 @@ impl Game {
                                 self.message("+2 redwort    /    cook at a fire");
                             }
                             PointKind::Cache => {
-                                self.run.scrap += 38;
+                                // Enough for either the first gun or the first
+                                // suit when combined with the starting purse.
+                                let scrap = if pt.pos.flat().distance_squared(SITES[HOME].pos) < 12. * 12. {
+                                    60
+                                } else {
+                                    38
+                                };
+                                self.run.scrap += scrap;
                                 self.run.ammo(0.57);
                                 self.run.kits = (self.run.kits + 1).min(self.run.max_kits());
                                 self.run.grenades = (self.run.grenades + 1).min(self.run.max_grenades());
                                 self.run.stats.caches += 1;
                                 self.xp(25);
-                                self.message("+38 scrap    /    ammunition and supplies");
+                                self.message(format!("+{scrap} scrap    /    ammunition and supplies"));
                                 if let Some(letter) = w.letters.iter().position(|&k| k == id) {
                                     self.run.last_letter = Some(letter);
                                     self.cue(Sound::Secret);
@@ -333,9 +355,6 @@ impl Game {
             "Yrsa" if letter => "I know this hand. Find Hal by the mill. He'd want me to ask you to be quick.",
             "Yrsa" if r.free[1] => {
                 "I went to Briar's End. His grave was open. If he left a letter, the last post will be in a hall chest."
-            }
-            "Ivar" if r.seals() > 0 => {
-                "A keeper's iron has a voice of its own. Look at the last four weapons in your arsenal. Use hides and scrap to hone them."
             }
             "Edda" if r.hunts.iter().all(|h| *h == HuntStage::Taken) => {
                 "All four trophies by the fire. I thought the old hunters made up the ninth hare to scare me into bed."
@@ -432,6 +451,7 @@ impl Game {
         self.motion.shield = 4.5;
         match s.kind {
             SiteKind::Town => {
+                self.message("Shop open    /    guns and armour for sale");
                 let outcome = self.run.resistance[i];
                 let (scrap, xp) = outcome.bounty();
                 self.run.scrap += scrap;

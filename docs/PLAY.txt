@@ -19,9 +19,15 @@ a graphics driver with 3D acceleration. All game assets are in the executable.
 YOUR FIRST SORTIE
 
 Press Enter to begin. Move with W A S D and look with the mouse. The captain
-beside the fire is Yrsa. Press E to talk to her. Loot the supply chest to
-the right, then press V in the street to call the iron sled. Head north
-through the gate. The first town, Briar's End, lies to the northwest.
+beside the fire is Yrsa. Press E to talk to her. The chest beside Ivar's
+shop on your right brings you to 90 scrap. Try Courier mail for 80 scrap
+or an Icicle machine pistol for 85. Press V in the street to call the iron
+sled. Head north through the gate. Briar's End lies to the northwest.
+
+Buy guns and armour at Last Hearth or any town you free. Look for the gold
+shop marker, dismount and press E at the counter. Tab switches between guns
+and armour. W and S browse. Choose a gun slot with 1 to 4. E confirms the
+price and equips the purchase. Change owned gear for free in the arsenal.
 
 Hold B to tag sentries. Cut or shoot the red alarm box before reinforcements
 arrive. Take out the garrison. Press E at the soul bell in the centre of town.
@@ -54,6 +60,9 @@ QUICK KEYS
   T               Find your first captive, then call or dismiss your ranger
   L               Aim or put away the laser beacon. Left click to call backup.
   M               Atlas. Click to mark. Right click on a friendly site to travel.
+  M then G        Mark the shop in a selected free town or Last Hearth
+  I then F        Mark the nearest open shop
+  I then R        Compare armour and wear an owned suit
   I then Tab      Arsenal, then gunsmith
   K / J           Skills / journal. Press Tab in the journal to read letters.
   J then H        The Old Hunt. Select a legendary animal and press Enter.

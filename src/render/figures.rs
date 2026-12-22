@@ -26,6 +26,8 @@ pub struct Pose {
     pub hurt: f32,
     pub fallen: f32,
     pub ally: bool,
+    /// Horizontal head turn for the merchant at a stall.
+    pub merchant_glance: Option<f32>,
     pub guard: bool,
     pub riding: f32,
     pub duck: f32,
@@ -50,6 +52,7 @@ impl Pose {
             hurt: 0.,
             fallen: 0.,
             ally: false,
+            merchant_glance: None,
             guard: false,
             riding: 0.,
             duck: 0.,
@@ -299,13 +302,16 @@ fn trim_guard(i: usize) -> Paint {
     [GOLD, STEEL, BRASS][i % 3]
 }
 fn humanoid(m: &mut Mesh, p: &Pose) {
+    let merchant = p.merchant_glance.is_some();
     let kind = p.kind;
     let boss = kind.boss();
     let santa = kind == Santa;
     let heavy = matches!(kind, Brute | Founder | Santa | Huntsman | Rimeguard);
     let robe = matches!(kind, Hexer | Bishop | Matron | Santa | Cantor);
     let ranged = kind.ranged() || p.ally;
-    let cloth = if p.guard {
+    let cloth = if merchant {
+        [0x0655161d, 0x0618544e, 0x06343e54, 0x06432842][p.seed % 4]
+    } else if p.guard {
         [0x06175c61, 0x06264256, 0x06174141][p.seed % 3]
     } else if p.ally {
         [GREEN, 0x06285449, 0x06263e4d, 0x06364535][p.seed % 4]
@@ -391,7 +397,14 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
         m.cyl(Y * 0.031, 0.123, width * 0.99, 9, LEATHER);
         m.rect(v(0., 0.089, -width), 0.116, 0.101, 0.036, trim);
         m.cyl(Y * 0.53, 0.19, 0.098, 6, if p.ally { SKIN } else { SINEW });
-        if !p.far {
+        if merchant && !p.far {
+            m.rect(v(0., 0.327, -0.218), 0.294, 0.377, 0.052, LEATHER);
+            for s in [-1., 1.] {
+                m.beam(v(s * 0.12, 0.453, -0.232), v(s * 0.156, 0.59, -0.102), 0.048, 0.038, TIMBER);
+                m.orb(v(s * 0.113, 0.453, -0.247), Vec3::splat(0.019), 6, BRASS);
+            }
+            rune(m, v(0., 0.349, -0.254), 0.079, GOLD);
+        } else if !p.far {
             for s in [-1., 1.] {
                 let strap = v(s * 0.179, 0.56, -0.135);
                 m.beam(strap, v(-s * 0.157, 0.113, -width * 0.73), 0.064, 0.087, LEATHER);
@@ -432,6 +445,9 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                 m.tube(hand, hand + X * s * 0.71, 0.036, 0.033, 5, IRON);
                 m.hoop(hand, X, 0.112, 0.029, 7, BLACK);
                 hand
+            } else if merchant {
+                // Hands on either side of the open ledger.
+                v(s * 0.294, 0.278, -0.342)
             } else if p.ally || kind == Musketeer {
                 v(s * 0.101, 0.282 + cast * 0.245, -0.34 - 0.13 * s)
             } else if robe {
@@ -477,7 +493,7 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                     );
                 }
             }
-            if s > 0. && !p.bound && p.riding < 0.5 {
+            if s > 0. && !p.bound && !merchant && p.riding < 0.5 {
                 if kind == Musketeer || p.ally {
                     m.at(hand, Quat::from_rotation_x(-0.44 + cast * (0.44 + p.elevation)), |m| {
                         m.rect(O, 0.091, 0.129, 0.66, PLANK);
@@ -551,13 +567,22 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                 );
             }
         }
-        m.at(Y * 0.77 - Z * 0.046, Quat::from_rotation_x(-tilt + 0.032 * breathe), |m| {
-            skull(m, p.ally, santa, boss, p.far);
-            hood(m, p, cloth);
-            if boss {
-                super::regalia::head(m, p);
-            }
-        });
+        let glance = p.merchant_glance.unwrap_or_default();
+        m.at(
+            Y * 0.77 - Z * 0.046,
+            Quat::from_rotation_y(glance) * Quat::from_rotation_x(-tilt + 0.032 * breathe),
+            |m| {
+                skull(m, p.ally, santa, boss, p.far);
+                hood(m, p, cloth);
+                if merchant && !p.far {
+                    m.hoop(v(0.069, 0.009, -0.164), Z, 0.057, 0.009, 11, GOLD);
+                    m.beam(v(0.119, 0.01, -0.169), v(0.169, 0., -0.036), 0.01, 0.011, GOLD);
+                }
+                if boss {
+                    super::regalia::head(m, p);
+                }
+            },
+        );
     });
 }
 fn animal(m: &mut Mesh, p: &Pose) {

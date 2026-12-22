@@ -126,6 +126,7 @@ impl Game {
         let player = self.run.pos;
         let eye = self.eye();
         let crouch = self.motion.crouch;
+        let suit = self.run.suit();
         let sense =
             (1. - crouch * if self.run.has(Skill::Prowler) { 0.68 } else { 0.47 }) * (1. - self.storm * 0.26);
         let protected = self
@@ -260,6 +261,9 @@ impl Game {
             } else {
                 48.
             };
+            let sneaking = ally.is_none() && !self.motion.mounted && !self.motion.gliding;
+            let hearing = if sneaking { hearing * suit.noise } else { hearing };
+            let sense = if sneaking { sense * suit.visibility } else { sense };
             let detects = dist < hearing
                 || (a.can_see
                     && dist < vision * sense

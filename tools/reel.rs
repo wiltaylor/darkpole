@@ -31,9 +31,13 @@ const CUTS: &[(&str, u32)] = &[
     ("Cookfire", 139),
     ("Ambush", 176),
     ("Scout", 189),
-    ("Arsenal", 115),
+    ("Stall", 90),
+    ("Ivar", 115),
+    ("Armour", 114),
     ("Gunsmith", 156),
     ("Powder", 162),
+    ("Beacon", 72),
+    ("Frostguard", 204),
     ("Briar", 199),
     ("Bell", 187),
     ("Garran", 139),
@@ -197,6 +201,21 @@ impl Shot {
         g.run.seconds = 7.;
         g.place_tithes(w, false, 0.);
         g.banner = None;
+        if matches!(name, "Stall" | "Ivar" | "Armour" | "Gunsmith" | "Powder") {
+            g.run.scrap = 578;
+            g.run.hides = 5;
+            g.run.xp = 1460;
+            g.run.pos = w.ground(vec2(6.25, 2171.5));
+            (g.run.yaw, g.run.pitch) = aim(&g, w.shop(HOME).unwrap().counter() + Vec3::Y);
+            if matches!(name, "Armour" | "Gunsmith" | "Powder") {
+                g.purchase(w, HOME, Stock::Gun(6)).unwrap();
+                assert!(g.run.equip(6, 0));
+            }
+            if matches!(name, "Gunsmith" | "Powder") {
+                g.purchase(w, HOME, Stock::Suit(Armour::Gunner)).unwrap();
+                assert!(g.change_armour(Armour::Gunner));
+            }
+        }
         match name {
             "Title" | "End" => page = Title,
             "Last Hearth" => {}
@@ -295,7 +314,36 @@ impl Shot {
                 g.run.herbs = 4;
                 page = Cook;
             }
-            "Arsenal" | "Gunsmith" => page = Arsenal,
+            "Stall" => {
+                let s = w.shop(HOME).unwrap();
+                let f = heading(s.yaw);
+                g.run.pos = w.ground(s.pos.flat() - f * 5.3 - f.perp() * 2.66);
+                (g.run.yaw, g.run.pitch) = aim(&g, s.counter() + Vec3::Y * 1.56);
+                g.run.yaw += 0.12;
+            }
+            "Ivar" | "Armour" => page = Trade(HOME),
+            "Gunsmith" => page = Arsenal,
+            "Beacon" | "Frostguard" => {
+                let (_, seal) = w.near_points(SITES[1].pos, 1.).next().unwrap();
+                let f = heading(seal.yaw);
+                g.run.pos = w.ground(SITES[1].pos - f * 28.);
+                g.run.yaw = seal.yaw;
+                g.run.pitch = -1.72_f32.atan2(11.);
+                g.scan(w);
+                g.weapons(w, Controls { beacon: true, ..Default::default() }, 0.01);
+                if name == "Frostguard" {
+                    g.weapons(w, Controls { shot: true, ..Default::default() }, 0.01);
+                    let team = g.run.squad.as_mut().unwrap();
+                    team.elapsed = 2.59;
+                    let side = heading(team.yaw()).perp();
+                    let offset = if side.dot(f.perp()) < 0. { -1. } else { 1. };
+                    let camera = team.vehicle() + side * offset * 4.9 + heading(team.yaw()) * 4.42;
+                    g.run.pos = w.ground(w.safe_pos(camera, 0.45));
+                    team.elapsed = 1.86;
+                    g.run.yaw = bearing(team.vehicle() - g.run.pos.flat());
+                    g.run.pitch = -0.09;
+                }
+            }
             "Briar" | "Bell" => {
                 let center = SITES[1].pos;
                 let seal = w.near_points(center, 1.).find(|(_, p)| p.kind == PointKind::Seal(1)).unwrap().1;
@@ -396,20 +444,16 @@ impl Shot {
         if name == "Cookfire" {
             ui.selected = 2;
         }
-        if matches!(name, "Arsenal" | "Gunsmith" | "Powder") {
-            g.run.scrap = 388;
-            g.run.hides = 5;
-            g.run.xp = 1460;
-            if name == "Arsenal" {
-                ui.selected = 6;
-            } else {
-                assert!(g.run.equip(6, 0));
-                if name == "Gunsmith" {
-                    ui.inspect(&mut g, 6);
-                } else {
-                    g.run.fit(6, Kit::Hush).unwrap();
-                }
-            }
+        if name == "Gunsmith" {
+            ui.inspect(&mut g, 6);
+        }
+        if name == "Powder" {
+            g.run.fit(6, Kit::Hush).unwrap();
+        }
+        if name == "Armour" {
+            let mut cmd = crate::ui::Commands::default();
+            cmd.keys.insert(winit::keyboard::KeyCode::Tab);
+            ui.input(w, &mut g, &mut crate::save::Settings::default(), &cmd, 0.);
         }
         ui.time = 4.;
         let yaw = g.run.yaw;
@@ -437,8 +481,11 @@ impl Shot {
                 ui.input(w, g, &mut Settings::default(), &cmd, 1. / RATE as f32);
                 return;
             }
-            "Cookfire" | "Arsenal" => {
+            "Cookfire" | "Ivar" | "Armour" => {
                 let mut cmd = crate::ui::Commands::default();
+                if self.name != "Cookfire" && matches!(frame, 12 | 24) {
+                    cmd.keys.insert(winit::keyboard::KeyCode::ArrowDown);
+                }
                 if frame == 65 {
                     cmd.keys.insert(winit::keyboard::KeyCode::Enter);
                 }
@@ -452,6 +499,24 @@ impl Shot {
                     input.movement = Vec2::Y;
                 }
                 input.interact = frame == 94;
+            }
+            "Stall" => {
+                let (y, p) = aim(g, w.shop(HOME).unwrap().counter() + Vec3::Y * 1.35);
+                yaw += wrap(y - yaw) * smooth(0., 1.23, t);
+                pitch += (p - pitch) * smooth(0., 1.24, t);
+                if t < 0.9 {
+                    input.movement = Vec2::Y * 0.66;
+                }
+                input.interact = frame == 89;
+            }
+            "Beacon" => {
+                yaw -= 0.119 * (1. - smooth(0.07, 0.76, t));
+                input.shot = frame == 62;
+            }
+            "Frostguard" => {
+                let team = g.run.squad.as_ref().unwrap();
+                yaw = bearing(team.vehicle() - g.run.pos.flat()) + 0.22 * smooth(0.1, 1.1, t);
+                pitch += 0.056 * smooth(1.5, 3.35, t);
             }
             "North gate" => {
                 input.movement = Vec2::Y;
@@ -586,6 +651,9 @@ impl Shot {
             g.update(w, input, 0.5 / RATE as f32);
             input = input.held();
         }
+        if self.name == "Stall" {
+            ui.signal(g);
+        }
         assert!(g.signal == Signal::None);
     }
 }
@@ -617,10 +685,18 @@ fn recorded_inputs_reach_their_targets() {
                 assert_eq!(g.run.fittings[6].installed, Kit::Hush);
                 assert_eq!(g.run.scrap, 183);
             }
-            "Arsenal" => {
+            "Stall" => assert_eq!(shot.ui.page, Page::Trade(HOME)),
+            "Ivar" => {
+                assert_eq!(g.run.weapon(), 6);
+                assert_eq!(g.run.scrap, 423);
+            }
+            "Armour" => {
+                assert_eq!(g.run.armour.worn, Armour::Gunner);
                 assert_eq!(g.run.weapon(), 6);
                 assert_eq!(g.run.scrap, 233);
             }
+            "Beacon" => assert!(g.run.squad.is_some()),
+            "Frostguard" => assert!(g.run.squad.as_ref().unwrap().phase() == Phase::Covering),
             "Powder" => assert!(
                 g.run.stats.slain >= 2 && g.run.used.iter().any(|&i| w.points[i].kind == PointKind::Barrel),
                 "Powder shot killed {}. Interactions {:?}",

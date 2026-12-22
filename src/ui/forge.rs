@@ -16,6 +16,8 @@ impl Ui {
         use crate::render;
         if self.page == Hunts {
             render::hunt_portrait(cam.aspect, self.time, self.selected)
+        } else if matches!(self.page, Trade(_) | Outfit) {
+            render::stock_preview(cam.aspect, self.time, &g.run, self.stock(), self.shop.angle(self.time))
         } else if self.page == Bench {
             let state = &self.forge;
             let gun = g.run.fitted(state.id, self.preview_kit());
@@ -193,7 +195,7 @@ impl Ui {
         c.wrapped(1081., 626., kit.description(), 22., 431., SILVER);
         let (scrap, hides) = kit.cost();
         let word = if rank == 0 {
-            "Unlock in arsenal first".into()
+            if id >= FIRST_RELIC { "Defeat the warden first".into() } else { "Buy at a town shop first".into() }
         } else if kit == set.installed {
             "Currently fitted".into()
         } else if set.has(kit) {

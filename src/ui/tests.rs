@@ -25,6 +25,15 @@ impl Harness {
         let pointer = Pointer { pos, click, held, right, moved: true, ..Default::default() };
         self.input(Commands { pointer, ..Default::default() });
     }
+    fn visit_ivar(&mut self) {
+        let w = test_world();
+        let shop = w.shop(HOME).unwrap();
+        self.game.travel(w, v(6.25, 2171.5), false);
+        self.game.run.yaw = bearing(shop.counter().flat() - self.game.run.pos.flat());
+        self.game.update_interactions(w, true);
+        self.ui.signal(&mut self.game);
+        assert_eq!(self.ui.page, Trade(HOME));
+    }
 }
 
 #[test]
@@ -101,6 +110,13 @@ fn settings_pause_and_hotkeys() {
     h.game.run.hides = 2;
     h.game.run.xp = 260;
     for key in [Key::KeyI, Key::Digit3, Key::KeyS, Key::KeyS, Key::Enter, Key::KeyU] {
+        h.press(key);
+    }
+    assert_eq!(h.game.run.scrap, 200);
+    assert_eq!(h.game.run.ranks[4], 0);
+    h.press(Key::Escape);
+    h.visit_ivar();
+    for key in [Key::Digit3, Key::Enter, Key::Escape, Key::KeyI, Key::KeyU] {
         h.press(key);
     }
     assert_eq!(h.game.run.weapon(), 4);
@@ -477,4 +493,123 @@ fn lookout_atlas_travel_requires_a_climb_and_returns_to_the_launch_deck() {
     assert!(h.game.run.pos.distance(top) < 0.01);
     assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(5)));
     assert_eq!(h.game.interaction(w), Some(Interaction::Launch));
+}
+
+#[test]
+fn trade_requires_confirmation_and_the_armour_menu_only_changes_owned_suits() {
+    let mut h = Harness::new();
+    h.press(Key::Enter);
+    h.game.run.scrap = 950;
+    h.visit_ivar();
+    let w = test_world();
+    let preview = |h: &Harness| {
+        let scene = h.ui.scene(w, &h.game, Camera::new(glam::Vec3::ZERO, 16. / 9.));
+        assert!(scene.moving.v.len() > 1400);
+        assert!(scene.moving.v.iter().all(|v| v.pos.is_finite()));
+    };
+    for i in 4..FIRST_RELIC {
+        assert_eq!(h.ui.stock(), Stock::Gun(i));
+        preview(&h);
+        h.press(Key::KeyS);
+    }
+    h.press(Key::Tab);
+    for i in 1..=SUITS.len() {
+        assert_eq!(h.ui.stock(), Stock::Suit(SUITS[i % SUITS.len()]));
+        preview(&h);
+        h.press(Key::KeyS);
+    }
+    h.ui.button(v(61., 488.), v(427., 88.), Action::Choice(3));
+    h.ui.button(v(61., 582.), v(427., 88.), Action::Choice(4));
+    h.ui.button(v(1125., 727.), v(387., 45.), Action::Checkout);
+    h.point(v(139., 510.), true, false, false);
+    h.point(v(203., 605.), false, false, false);
+    h.point(v(714., 407.), true, true, false);
+    h.point(v(850., 456.), false, false, false);
+    assert_eq!(h.ui.stock(), Stock::Suit(Armour::Gunner));
+    assert!(h.ui.shop.yaw.is_some());
+    assert_eq!(h.game.run.scrap, 950);
+    assert_eq!(h.game.run.armour, Wardrobe::default());
+    h.game.hands.reload = h.game.run.load_time() * 0.5;
+    h.point(v(1291., 749.), true, false, false);
+    assert_eq!(h.game.run.armour.worn, Armour::Gunner);
+    assert_eq!(h.game.hands.reload, h.game.run.load_time() * 0.5);
+    assert!(h.game.save_due);
+    h.press(Key::Enter);
+    let wallet = 950 - Armour::Gunner.stats().price;
+    assert_eq!(h.game.run.scrap, wallet);
+    h.press(Key::Escape);
+    h.game.travel(w, SITES[HOME].pos, false);
+    for key in [Key::KeyI, Key::KeyR, Key::KeyS, Key::KeyE] {
+        h.press(key);
+    }
+    assert_eq!(h.ui.page, Outfit);
+    assert!(!h.game.run.armour.has(Armour::Warden));
+    assert_eq!(h.game.run.armour.worn, Armour::Gunner);
+    for key in [Key::KeyS, Key::KeyS, Key::Enter] {
+        h.press(key);
+    }
+    assert_eq!(h.game.run.armour.worn, Armour::Watch);
+    for key in [Key::KeyS, Key::KeyS, Key::KeyS, Key::Enter] {
+        h.press(key);
+    }
+    assert_eq!(h.game.run.armour.worn, Armour::Gunner);
+    assert_eq!(h.game.run.scrap, wallet);
+    h.press(Key::Escape);
+    assert_eq!(h.ui.page, Arsenal);
+}
+
+#[test]
+fn locating_a_shop_marks_a_free_counter_without_travelling_or_buying() {
+    let mut h = Harness::new();
+    let w = test_world();
+    let marker = |site| Some(Waypoint::Shop(site, w.shop(site).unwrap().counter().flat()));
+    h.press(Key::Enter);
+    let origin = h.game.run.pos;
+    for key in [Key::KeyI, Key::KeyF] {
+        h.press(key);
+    }
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.waypoint, marker(HOME));
+    h.game.run.waypoint = Some(Waypoint::Site(1));
+    h.press(Key::KeyM);
+    h.press(Key::KeyG);
+    assert_eq!(h.ui.page, Map);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(1)));
+    h.game.run.free[1] = true;
+    h.press(Key::KeyG);
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.waypoint, marker(1));
+    assert_eq!(h.game.run.pos, origin);
+    assert_eq!(h.game.run.scrap, 30);
+    assert!(h.game.run.valid(w));
+    h.game.travel(w, SITES[1].pos, false);
+    for key in [Key::KeyI, Key::KeyR, Key::KeyF] {
+        h.press(key);
+    }
+    assert_eq!(h.game.run.waypoint, marker(1));
+    let shop = w.shop(1).unwrap();
+    h.game.run.pos = w.ground(shop.counter().flat() - heading(shop.yaw) * 1.9);
+    h.game.scan(w);
+    assert_eq!(h.game.run.waypoint, None);
+}
+
+#[test]
+fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
+    let mut h = Harness::new();
+    h.press(Key::Enter);
+    h.game.run.scrap = 950;
+    h.visit_ivar();
+    let keys = [Key::KeyS, Key::KeyE].into_iter().collect();
+    h.input(Commands { keys, ..Default::default() });
+    assert_eq!(h.ui.stock(), Stock::Gun(5));
+    assert_eq!(h.game.run.scrap, 950);
+    h.press(Key::Tab);
+    h.ui.button(v(1125., 727.), v(387., 45.), Action::Checkout);
+    let pointer = Pointer { pos: v(1265., 750.), click: true, scroll: 1, ..Default::default() };
+    h.input(Commands { pointer, ..Default::default() });
+    assert_eq!(h.ui.stock(), Stock::Suit(Armour::Veil));
+    assert_eq!(h.game.run.scrap, 950);
+    h.press(Key::KeyE);
+    assert_eq!(h.game.run.armour.worn, Armour::Veil);
+    assert_eq!(h.game.run.scrap, 950 - Armour::Veil.stats().price);
 }

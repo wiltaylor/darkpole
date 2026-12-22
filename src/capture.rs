@@ -35,6 +35,22 @@ pub fn capture(
         ("spoor", Page::Play),
         ("quarry_map", Page::Map),
         ("fortress", Page::Play),
+        ("stall", Page::Play),
+        ("counter", Page::Play),
+        ("courier_field", Page::Play),
+        ("veil_field", Page::Play),
+        ("medic_field", Page::Play),
+        ("bastion_field", Page::Play),
+        ("trader", Page::Play),
+        ("shut", Page::Play),
+        ("shop", Page::Trade(HOME)),
+        ("courier", Page::Trade(HOME)),
+        ("veil", Page::Trade(HOME)),
+        ("gunner", Page::Trade(HOME)),
+        ("warden_mail", Page::Trade(HOME)),
+        ("armour", Page::Trade(HOME)),
+        ("outfit", Page::Outfit),
+        ("trade_map", Page::Map),
         ("beacon", Page::Play),
         ("blocked", Page::Play),
         ("snowmobile", Page::Play),
@@ -177,6 +193,44 @@ pub fn capture(
             g.run.equip(id, 0);
         }
         match name {
+            "stall" | "trader" | "shut" | "counter" | "shop" | "courier" | "veil" | "gunner"
+            | "warden_mail" | "armour" | "outfit" | "courier_field" | "veil_field" | "medic_field"
+            | "bastion_field" => {
+                let site = usize::from(matches!(name, "trader" | "shut"));
+                let shop = world.shop(site).unwrap();
+                g.run.free[site] = name != "shut";
+                let near = !matches!(name, "stall" | "trader" | "shut");
+                let f = heading(shop.yaw);
+                let p = if near {
+                    shop.counter().flat() - f * 1.36 - f.perp() * 1.27
+                } else {
+                    shop.pos.flat() - f * 5.3 - f.perp() * if site == HOME { 2.66 } else { 0.9 }
+                };
+                g.run.pos = world.ground(p);
+                g.run.yaw = bearing(shop.pos.flat() - p) + if near { 0. } else { 0.12 };
+                g.run.pitch = if near { -0.18 } else { -0.03 };
+                g.run.scrap = 395;
+                let suit = match name {
+                    "outfit" | "counter" => Armour::Gunner,
+                    "courier_field" => Armour::Courier,
+                    "veil_field" => Armour::Veil,
+                    "medic_field" => Armour::Warden,
+                    "bastion_field" => Armour::Bastion,
+                    _ => Armour::Watch,
+                };
+                if suit != Armour::Watch {
+                    g.purchase(&world, HOME, Stock::Suit(suit))?;
+                    g.change_armour(suit);
+                    if name.ends_with("_field") {
+                        g.travel(&world, SITES[HOME].pos + Vec2::Y * 15., true);
+                        g.run.yaw = -0.33;
+                    }
+                }
+            }
+            "trade_map" => {
+                g.run.free[1] = true;
+                g.run.waypoint = Some(Waypoint::Site(1));
+            }
             "beacon" | "blocked" | "snowmobile" | "dismount" | "frostguard" | "withdraw" | "cooldown" => {
                 let (_, seal) = world.near_points(SITES[1].pos, 1.).next().unwrap();
                 let forward = heading(seal.yaw);
@@ -679,12 +733,31 @@ pub fn capture(
             _ => (),
         }
         g.scan(&world);
+        if name == "counter" {
+            g.update_interactions(&world, false);
+        }
         if name == "scouts" {
             let pos = world.points[world.prisons[0]].pos.flat();
             g.run.waypoint = Some(Waypoint::Rescue(0, pos));
         }
         g.banner = None;
         ui.open(page, &mut g);
+        if page == Page::Trade(HOME) {
+            if name == "shop" {
+                ui.selected = 2;
+            } else {
+                let mut cmd = Commands::default();
+                cmd.keys.insert(winit::keyboard::KeyCode::Tab);
+                ui.input(&world, &mut g, &mut settings.clone(), &cmd, 0.);
+                ui.selected = match name {
+                    "courier" => 1,
+                    "veil" => 2,
+                    "gunner" => 3,
+                    "warden_mail" => 4,
+                    _ => 5,
+                };
+            }
+        }
         if name == "plus" {
             ui.open(Page::Campaigns, &mut g);
             ui.selected = 2;

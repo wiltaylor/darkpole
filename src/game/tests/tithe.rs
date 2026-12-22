@@ -87,7 +87,7 @@ fn boosted_iron_sled_and_rocket_can_each_break_the_carriage() {
         g.travel(w, haul.pos.flat() - f * 6.3, false);
         let mut input = Controls::default();
         if rocket {
-            g.run.scrap = 300;
+            g.run.ranks[9] = 1;
             assert!(g.run.equip(9, 0));
             aim(&mut g, haul.pos + Vec3::Y * 1.24);
             input.shot = true;

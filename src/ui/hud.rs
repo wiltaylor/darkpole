@@ -531,6 +531,8 @@ impl Ui {
                 format!("{}    /    {} to reclaim", distance(sled.pos.distance(r.pos)), b.name(Bind::Use))
             };
             ("TITHE SLED", FLAMES[j], hint, GOLD)
+        } else if let Some(Waypoint::Shop(site, _)) = r.waypoint {
+            ("GUNS AND ARMOUR", SITES[site].name, format!("{}    /    Shop", distance(delta.length())), GOLD)
         } else if let Some(Waypoint::Hunt(id, _)) = r.waypoint {
             (
                 "THE OLD HUNT",
@@ -591,6 +593,7 @@ impl Ui {
         let d = target.distance(p);
         let mut pin = None;
         if d > 22.
+            && !(d < 95. && matches!(g.run.waypoint, Some(Waypoint::Shop(..))))
             && !(d < 110. && matches!(g.run.waypoint, Some(Waypoint::Tithe(_))))
             && g.combat <= 0.
             && g.hands.throw <= 0.
@@ -610,6 +613,22 @@ impl Ui {
                 c.fade(v(x + half, y + 15.), v(8., 24.), dark, alpha(INK, 0.), true);
                 c.center(x, y + 27., &label, 18., IVORY);
                 pin = Some((p, half));
+            }
+        }
+        for stall in &w.shops {
+            let d = stall.counter().flat().distance(p);
+            if g.run.free[stall.site]
+                && (3.4..95.).contains(&d)
+                && let Some(q) = xy(stall.pos + Vec3::Y * 3.78)
+                && (130.0..1470.).contains(&q.x)
+                && (145.0..762.).contains(&q.y)
+            {
+                let text = format!("Shop    /    {}", distance(d));
+                let width = c.width(&text, Face::Bold, 18., 0.) + 53.;
+                let x = q.x - width * 0.5;
+                c.rect(x, q.y - 15., width, 30., alpha(INK, 0.87));
+                c.icon(Glyph::Shop, v(x + 19., q.y), 10., GOLD);
+                c.bold(x + 39., q.y, &text, 18., IVORY);
             }
         }
         for &id in &g.markers {
@@ -800,6 +819,15 @@ impl Ui {
             c.right(476., 674., &b.explain(status), 15., IVORY);
             bar(c, v(241., 691.), v(236., 4.), a.hp / r.scout_health(w), color);
         }
+        for stall in &w.shops {
+            let q = at(stall.counter().flat());
+            if r.free[stall.site] && q.distance(radar) < 77. {
+                let offset = q - radar;
+                let q = radar + offset.try_normalize().unwrap_or(-Vec2::Y) * offset.length().max(16.);
+                c.disk(q, 8.7, INK);
+                c.icon(Glyph::Shop, q, 7., GOLD);
+            }
+        }
         if let Some(team) = &r.squad {
             let q = radar + (at(team.vehicle()) - radar).clamp_length_max(78.);
             c.disk(q, 8., INK);
@@ -813,6 +841,10 @@ impl Ui {
         c.icon(Glyph::Cross, v(251., 764.), 12., col);
         c.bold(272., 764., &format!("{:.0}", r.hp.ceil()), 29., col);
         c.text(327., 765., &format!("/ {:.0}", r.max_hp()), 20., SILVER);
+        if r.suit().reduction > 0 {
+            c.icon(Glyph::Shield, v(417., 765.), 10., TEAL);
+            c.bold(437., 765., &format!("{}%", r.suit().reduction), 20., TEAL);
+        }
         bar(c, v(241., 791.), v(242., 10.), r.hp / r.max_hp(), 0xc03131ff);
         bar(c, v(241., 811.), v(242., 4.), g.motion.stamina / 100., if r.tea > 0. { GOLD } else { TEAL });
         let kit = if self.touch { 0. } else { c.key(241., 841., b.name(Bind::Heal), SILVER) };

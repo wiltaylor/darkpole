@@ -55,7 +55,7 @@ fn atlas() -> (GlyphMap, Vec<u8>) {
     ] {
         let font =
             fontdue::Font::from_bytes(data, fontdue::FontSettings::default()).expect("Bundled UI typeface");
-        for c in (' '..='~').chain("•·–—×÷…°∞←→↑↓’".chars()) {
+        for c in (' '..='~').chain("•·–—×÷…°∞←→↑↓’“”−".chars()) {
             if face == Display && !c.is_ascii_uppercase() && c != ' ' {
                 continue;
             }

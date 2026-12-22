@@ -1,5 +1,6 @@
 mod bench;
 mod heart;
+mod outfitter;
 mod quarry;
 pub use quarry::hunt_portrait;
 mod hearth;
@@ -12,7 +13,7 @@ mod support;
 mod tithe;
 mod tracking;
 mod weapon;
-pub use bench::workbench;
+pub use bench::{stock_preview, workbench};
 mod figures;
 mod play;
 mod regalia;

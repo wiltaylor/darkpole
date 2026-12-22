@@ -75,6 +75,8 @@ The shared game loop limits a frame's simulated duration to 120 ms, then divides
 
 `Run` is the checkpoint. `Game` carries active actors, effects, sounds and movement state. Opening a menu stops simulation. Some save fields refer to world point or actor indices. When editing generation order, preserve those identifiers or provide a save migration. New optional fields use Serde defaults. The first campaign slot is the original root data folder. Other slots have independent temporary files and backups.
 
+`World::shops` uses the settlement index for each counter and preserves point and actor ordering. `Game::purchase` checks the live interaction again before spending scrap. `Run::equip` and `Run::wear` can only select owned gear. Old campaigns start with the Watch coat. Armour modifiers used by the shop, arsenal, HUD and simulation share the data in `src/game/armour.rs`.
+
 ## Verification
 
 Run `just test` to run the release tests and type-check the WebAssembly build. The Rust target must be installed first. Use the commands below for individual checks.
@@ -88,6 +90,7 @@ cargo test --release --locked
 cargo test --release --locked journey_from_the_fortress_to_the_throne -- --nocapture
 cargo test --release --locked from_first_tracks_to_a_trophy -- --nocapture
 cargo test --release --locked lookout
+cargo test --release --locked trade
 ```
 
 The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The separate journey test uses an automated navigator with knowledge of the world. It uses the game's movement, combat and interaction controls from spawn through victory. It can die and respawn. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest. These tests do not predict human completion times.
@@ -103,11 +106,15 @@ node tools/browser-check.cjs --headed
 node tools/browser-check.cjs --headed --firefox
 node tools/browser-check.cjs --headed --touch
 node tools/browser-check.cjs --headed --beacon
+node tools/browser-check.cjs --headed --shop
+node tools/browser-check.cjs --headed --shop --touch
 ```
 
 Pass a full URL as an additional argument to exercise a deployed build. Each run creates its own temporary browser profile. The desktop check moves, turns, shoots, opens the atlas, saves and reloads. It then damages its own primary checkpoint and verifies recovery of the previous one. The touch check uses Chromium's two-finger input emulation, opens the atlas and checks that rotating to portrait pauses play. Run without `--headed` on a machine that supports 3D rendering in a headless browser. Set `BROWSER_EXE` to select a compatible browser binary.
 
 The touch check also opens the pack, cancels the beacon and calls the Frostguard. The optional `--beacon` check runs a complete deployment in real time. It reloads the game during both the deployment and the cooldown, then calls a second team when the beacon recharges. Keep the browser focused for about three minutes.
+
+`--shop` walks from spawn to the chest, collects the scrap and trades with Ivar. The desktop version previews a suit, buys Courier mail and changes armour in the field. With `--touch`, it walks with keyboard input, taps Use, buys the Icicle for slot three and attempts an unaffordable second purchase. Both check the checkpoint after a reload.
 
 ### Graphics verification
 
@@ -117,12 +124,13 @@ To exercise graphics and shaders on a machine with a GPU backend, run the follow
 cargo run --release --locked -- --capture captures/check --size 1920x1080 --scene title,fortress,legion,bench,atlas,kilnjaw,spoor,king
 cargo run --release --locked -- --capture captures/flight --scene wind,wind_map,launch,dive,court,basilica,vespers,choir,crown
 cargo run --release --locked -- --capture captures/frostguard --scene beacon,blocked,snowmobile,dismount,frostguard,withdraw,cooldown
+cargo run --release --locked -- --capture captures/shops --scene stall,counter,shut,trader,shop,courier,veil,gunner,warden_mail,armour,outfit,trade_map
 cargo run --release --locked -- --benchmark --size 1920x1080 --scale 70
 ```
 
 The benchmark draws a repeatable scene without desktop presentation, AI simulation, frame limiting or framebuffer readback. For the frame rate during play, press **F3**.
 
-To regenerate the optional one-minute preview, install FFmpeg with H.264 and AAC encoding support, then run the ignored test explicitly.
+To regenerate the optional 68-second preview, install FFmpeg with H.264 and AAC encoding support, then run the ignored test explicitly.
 
 ```sh
 cargo test --release --locked gameplay_reel -- --ignored --nocapture

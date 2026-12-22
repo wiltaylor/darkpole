@@ -19,6 +19,7 @@ impl World {
             letters: [0; TOWNS],
             prisons: [0; TOWNS],
             allies: vec![],
+            shops: vec![],
         };
         let mut rng = Rng::new(SEED);
         world.fortress();
@@ -128,6 +129,14 @@ impl World {
         self.points.push(Point { pos, kind, yaw });
         self.tiles[tile_idx(p)].points.push(id);
     }
+    // Repurpose a stack of crates. Preserve the exact footprint, all
+    // collectible IDs and the procedural layout used by old checkpoints.
+    fn counter(&mut self, site: usize, p: Vec2, yaw: f32, size: f32) {
+        let pos = self.ground(p);
+        let (half, _) = Boxes.bounds().unwrap();
+        self.solid(pos, yaw, half * size, 2.55);
+        self.shops.push(Shop { site, pos, yaw });
+    }
     fn fortress(&mut self) {
         let c = SITES[HOME].pos;
         for side in 0..4 {
@@ -166,7 +175,6 @@ impl World {
             (Anvil, 7., -9., -0.3, 1.),
             (Market, 12., 11., RIGHT, 1.33),
             (Market, -13., 12., -RIGHT, 1.35),
-            (Boxes, 6.8, 9.2, -0.3, 0.84),
             (Boxes, 8.6, 12., 0.4, 0.7),
             (Wagon, -19., 7., 1., 1.),
             (Barricade, -9., -17., 0.33, 1.),
@@ -198,6 +206,7 @@ impl World {
         ] {
             self.prop(kind, c + vec2(x, y), a, size);
         }
+        self.counter(HOME, c + vec2(6.8, 9.2), -0.3, 0.84);
         self.point(PointKind::Fire, c + vec2(-4.2, 5.), 0.);
         self.point(PointKind::Cache, c + vec2(4.6, 7.), -0.45);
         for (x, z, name, line) in [
@@ -206,12 +215,6 @@ impl World {
                 9.5,
                 "Yrsa  /  Captain",
                 "My brother stands watch at Briar's End. I buried him last spring. Kill the garrison, then cut the rope on the soul bell.",
-            ),
-            (
-                4.7,
-                9.,
-                "Ivar  /  Gunsmith",
-                "Scrap buys you iron. Take what's in that chest and open your arsenal with I. The wardens carry pieces I can't forge.",
             ),
             (
                 -5.9,
@@ -339,7 +342,11 @@ impl World {
                 self.prop(Stakes, local(7.7 * side, 36.), angle, 1.);
                 self.prop(Torch, local(5.7 * side, 33.), angle, 1.);
                 self.prop(Barricade, local(side * 7., 12. * side), angle + side * 0.35, 1.);
-                self.prop(Boxes, local(-side * 9., 13. * side), angle, 0.89);
+                if side > 0. {
+                    self.counter(i, local(-9., 13.), angle, 0.89);
+                } else {
+                    self.prop(Boxes, local(9., -13.), angle, 0.89);
+                }
                 self.prop(Lamp, local(side * 11., -3.1), angle, 1.);
                 self.prop(Grave, local(side * 5., -6.), angle, 1.1);
                 let object = match i {

@@ -3,13 +3,26 @@
 //! pixels used by the interface so the layout holds on ultrawide and 4:3.
 use super::{Camera, Scene, mesh::*, weapon};
 use crate::{
-    game::{Kit, Style::*, Weapon},
+    game::{Kit, Run, Stock, Style::*, Weapon},
     math::Rng,
 };
 use glam::{Mat4, Quat, Vec2, Vec3, vec2, vec3 as v};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 pub fn workbench(aspect: f32, time: f32, gun: Weapon, rank: u8, angle: Vec2) -> Scene {
+    studio(aspect, time, vec2(-259., -5.), |m, center| display_gun(m, center, gun, rank, angle, 1.))
+}
+
+pub fn stock_preview(aspect: f32, time: f32, r: &Run, stock: Stock, turn: f32) -> Scene {
+    studio(aspect, time, vec2(0., -6.), |m, center| match stock {
+        Stock::Gun(i) => display_gun(m, center, r.configured(i), r.ranks[i].max(1), vec2(turn, -0.06), 0.588),
+        Stock::Suit(s) => m.at(center, Quat::from_rotation_x(0.115) * Quat::from_rotation_y(turn), |m| {
+            super::outfitter::armour(m, s)
+        }),
+    })
+}
+
+fn studio(aspect: f32, time: f32, offset: Vec2, draw: impl FnOnce(&mut Mesh, Vec3)) -> Scene {
     let mut camera = Camera::new(Vec3::ZERO, aspect);
     let screen = 900f32.max(1600. / aspect);
     let units = 0.00232;
@@ -18,7 +31,7 @@ pub fn workbench(aspect: f32, time: f32, gun: Weapon, rank: u8, angle: Vec2) -> 
     camera.time = time;
     camera.exposure = 1.14;
     let mut s = Scene::new(camera);
-    let center = v(-259. * units, -5. * units, -distance);
+    let center = (offset * units).extend(-distance);
     // A blackened iron face, etched with a chart of the polar night.
     let behind = center * 1.36;
     let mut rng = Rng::new(44912);
@@ -38,20 +51,38 @@ pub fn workbench(aspect: f32, time: f32, gun: Weapon, rank: u8, angle: Vec2) -> 
             m.orb(hub + u * 0.811, v(0.014, 0.014, 0.009), 6, BRASS);
         }
     }
+    draw(m, center);
+    // Three point lighting. The coals to the right give a warm rim light.
+    s.light(center + v(-1.18, 1.37, 1.84), 3.93, v(4.34, 5.68, 7.24));
+    s.light(center + v(1.1, 0.89, -0.36), 2.5, v(7.74, 3.13, 0.94));
+    s.light(center + v(0.53, -1.68, 1.16), 3.55, v(2.04, 1.01, 0.62));
+    s.light(center + v(-0.4, 0.78, -0.97), 2.34, v(0.92, 1.41, 1.85));
+    for _ in 0..64 {
+        let y = (rng.unit() + time * rng.range(0.027, 0.075)).fract() * 4. - 2.;
+        let size = rng.range(0.005, 0.023);
+        let p = behind + v(rng.range(-2.6, 1.98) + 0.11 * (time + y).sin(), y, rng.range(0.19, 0.69));
+        let c = v(1.31, 0.31, 0.052) * rng.range(0.06, 0.79);
+        s.sprite(p, vec2(size, size * 1.4), c.extend(0.85), 1.41, 0.29, true);
+    }
+    s
+}
+
+fn display_gun(m: &mut Mesh, center: Vec3, gun: Weapon, rank: u8, angle: Vec2, scale: f32) {
     let handgun = matches!(gun.style, Pistol | Revolver);
     let long = gun.style == Long;
     let bow = gun.style == Bow;
     let brace = gun.kit == Kit::Brace;
     let shroud = gun.kit == Kit::Hush;
-    let mut size = match gun.style {
-        Bow => 0.69,
-        Pistol | Revolver => 3.13,
-        Long => 1.57,
-        Smg => 2.13,
-        Launcher => 1.55,
-        Heavy => 1.77,
-        _ => 1.89,
-    };
+    let mut size = scale
+        * match gun.style {
+            Bow => 0.69,
+            Pistol | Revolver => 3.13,
+            Long => 1.57,
+            Smg => 2.13,
+            Launcher => 1.55,
+            Heavy => 1.77,
+            _ => 1.89,
+        };
     if shroud {
         size *= if handgun { 0.762 } else { 0.847 };
     }
@@ -81,17 +112,4 @@ pub fn workbench(aspect: f32, time: f32, gun: Weapon, rank: u8, angle: Vec2) -> 
     let matrix = Mat4::from_scale_rotation_translation(Vec3::splat(size), rotation, center)
         * Mat4::from_translation(-pivot);
     m.with(matrix, |m| weapon::assembly(m, gun, rank, None));
-    // Three point lighting. The coals to the right give a warm rim light.
-    s.light(center + v(-1.18, 1.37, 1.84), 3.93, v(4.34, 5.68, 7.24));
-    s.light(center + v(1.1, 0.89, -0.36), 2.5, v(7.74, 3.13, 0.94));
-    s.light(center + v(0.53, -1.68, 1.16), 3.55, v(2.04, 1.01, 0.62));
-    s.light(center + v(-0.4, 0.78, -0.97), 2.34, v(0.92, 1.41, 1.85));
-    for _ in 0..64 {
-        let y = (rng.unit() + time * rng.range(0.027, 0.075)).fract() * 4. - 2.;
-        let size = rng.range(0.005, 0.023);
-        let p = behind + v(rng.range(-2.6, 1.98) + 0.11 * (time + y).sin(), y, rng.range(0.19, 0.69));
-        let c = v(1.31, 0.31, 0.052) * rng.range(0.06, 0.79);
-        s.sprite(p, vec2(size, size * 1.4), c.extend(0.85), 1.41, 0.29, true);
-    }
-    s
 }
