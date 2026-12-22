@@ -332,6 +332,13 @@ impl Ui {
         }
         let mut action = if p.click { self.hovered } else { None };
         let confirm = key(Key::Enter) || key(Key::NumpadEnter) || key(Key::Space) || key(Key::KeyE);
+        // A movement key can arrive with Enter while the first frame is
+        // rendering. Confirm the visible choice before processing movement
+        // so W cannot wrap Begin or Resume around to Quit.
+        if confirm && matches!(self.page, Title | Pause) {
+            self.execute(w, g, settings, Action::Choice(self.selected));
+            return;
+        }
         let dx =
             (key(Key::ArrowRight) || key(Key::KeyD)) as i32 - (key(Key::ArrowLeft) || key(Key::KeyA)) as i32;
         let mut dy =

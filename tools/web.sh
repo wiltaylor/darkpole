@@ -32,7 +32,10 @@ fi
 
 stage="$(mktemp -d "$PWD/target/web.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-"$tool" --target web --no-typescript --remove-name-section --out-name darkpole --out-dir "$stage" \
+# The prebuilt and Cargo-installed CLIs have different producer metadata.
+# Omit it so a tool installation method alone cannot trigger a redeploy.
+"$tool" --target web --no-typescript --remove-name-section --remove-producers-section \
+    --out-name darkpole --out-dir "$stage" \
     "target/$triple/release/darkpole.wasm"
 cp web/{index.html,play.js,touch.js,style.css,hearth.webp,crest.png} "$stage/"
 cp assets/fonts/{Cinzel,FiraSansCondensed-Medium}.ttf "$stage/"

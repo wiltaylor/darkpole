@@ -28,6 +28,19 @@ impl Harness {
 }
 
 #[test]
+fn start_and_move_in_one_frame_cannot_wrap_to_quit() {
+    let mut h = Harness::new();
+    for expected in [Title, Pause] {
+        assert_eq!(h.ui.page, expected);
+        let keys = [Key::Enter, Key::KeyW].into_iter().collect();
+        h.input(Commands { keys, ..Commands::default() });
+        assert!(!h.ui.quit);
+        assert_eq!(h.ui.page, Play);
+        h.press(Key::Escape);
+    }
+}
+
+#[test]
 fn title_help_controls_and_campaign_confirmation() {
     let mut h = Harness::new();
     h.press(Key::KeyS);
