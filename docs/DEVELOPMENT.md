@@ -46,12 +46,13 @@ The site uses relative URLs, includes fonts and third-party notices, and needs n
 
 `just publish` builds the site and pushes **only the generated files** to the `gh-pages` branch of `origin`. It uses a separate Git index, keeps the previous deployment as its parent and skips an identical build. It leaves your current branch and staged files in place. The source branch is pushed separately. Run this command only when you intend to deploy.
 
-To set up a new fork, push its source, run `just publish`, then choose **Settings → Pages → Deploy from a branch → gh-pages → / (root)** in the GitHub repository. The equivalent one-time setup with an authenticated GitHub CLI is below.
+To set up a new fork, push its source and run `just publish`. Check the Pages source and deployment status with the authenticated GitHub CLI.
 
 ```sh
-gh api --method POST 'repos/{owner}/{repo}/pages' -f 'source[branch]=gh-pages' -f 'source[path]=/'
-gh api 'repos/{owner}/{repo}/pages' --jq '.html_url'
+gh api 'repos/{owner}/{repo}/pages' --jq '[.html_url, .source, .status]'
 ```
+
+If Pages is disabled, choose **Settings → Pages → Deploy from a branch → gh-pages → / (root)** in the GitHub repository. GitHub enabled the site on the first push of this project's `gh-pages` branch.
 
 ## Architecture
 
@@ -76,6 +77,8 @@ The shared game loop limits a frame's simulated duration to 120 ms, then divides
 
 ## Verification
 
+Run `just test` to run the release tests and type-check the WebAssembly build. The Rust target must be installed first. Use the commands below for individual checks.
+
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
@@ -88,6 +91,22 @@ cargo test --release --locked lookout
 ```
 
 The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The separate journey test uses an automated navigator with knowledge of the world. It uses the game's movement, combat and interaction controls from spawn through victory. It can die and respawn. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest. These tests do not predict human completion times.
+
+### Browser verification
+
+Start `just web` in another terminal. The following optional tests use Node.js and Playwright. Install them under the ignored target directory. Normal builds and gameplay need neither.
+
+```sh
+npm install --no-save --prefix target/browser-check playwright
+target/browser-check/node_modules/.bin/playwright install chromium firefox
+node tools/browser-check.cjs --headed
+node tools/browser-check.cjs --headed --firefox
+node tools/browser-check.cjs --headed --touch
+```
+
+Pass a full URL as an additional argument to exercise a deployed build. Each run creates its own temporary browser profile. The desktop check moves, turns, shoots, opens the atlas, saves and reloads. It then damages its own primary checkpoint and verifies recovery of the previous one. The touch check uses Chromium's two-finger input emulation, opens the atlas and checks that rotating to portrait pauses play. Run without `--headed` on a machine that supports 3D rendering in a headless browser. Set `BROWSER_EXE` to select a compatible browser binary.
+
+### Graphics verification
 
 To exercise graphics and shaders on a machine with a GPU backend, run the following.
 
