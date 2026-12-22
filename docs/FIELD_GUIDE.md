@@ -6,6 +6,15 @@
 
 Santa has become a lich. The twelve soul bells call the dead back to their posts. Four wardens hold the seals on his heart. You start behind the walls of Last Hearth, the only city still held by living elves.
 
+## Touch controls
+
+Play the web version in landscape on a device with a modern 3D graphics driver. On hybrid devices, [force touch controls on](https://wiltaylor.github.io/darkpole/?touch=1) or [switch to mouse and keyboard](https://wiltaylor.github.io/darkpole/?touch=0).
+
+- **Travel** — Drag the left stick. Push fully forward to sprint, boost the sled or dive while gliding. Swipe the right side to turn. Tap **Sled** to mount or dismount. The crouching elf toggles crouch or the brake. Tap the up arrow to jump and again during a high fall to glide.
+- **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit.
+- **Exploration** — Tap **Use** for a nearby action. Open **Pack** for binoculars, throwables, a scout command, the arsenal, journal and skills. Tap Scan again to lower the binoculars.
+- **Navigation** — Tap the folded map. Drag to pan, pinch to zoom and tap to mark a destination. **You** centres the map on the player. **All** restores the world view. The pause button also saves.
+
 ## First sortie
 
 1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest by the gunsmith.

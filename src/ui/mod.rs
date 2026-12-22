@@ -90,6 +90,7 @@ impl Commands {
 }
 pub struct Ui {
     pub page: Page,
+    pub touch: bool,
     forge: forge::Workbench,
     pub selected: usize,
     pub campaigns: crate::save::Campaigns,
@@ -118,6 +119,7 @@ impl Ui {
     pub fn new(campaigns: crate::save::Campaigns) -> Self {
         Self {
             page: Title,
+            touch: false,
             forge: Default::default(),
             selected: 0,
             campaigns,

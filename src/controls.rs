@@ -90,6 +90,10 @@ const TOKENS: [&str; 17] = [
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default)]
 pub struct Bindings {
+    // Only affects the labels used to explain prompts. The saved physical
+    // keys stay available when switching between touch and keyboard.
+    #[serde(skip)]
+    pub touch: bool,
     #[serde(deserialize_with = "read_keys")]
     keys: [Key; 17],
     pub toggle_aim: bool,
@@ -98,7 +102,7 @@ pub struct Bindings {
 }
 impl Default for Bindings {
     fn default() -> Self {
-        Self { keys: DEFAULTS, toggle_aim: false, toggle_crouch: false, toggle_sprint: false }
+        Self { touch: false, keys: DEFAULTS, toggle_aim: false, toggle_crouch: false, toggle_sprint: false }
     }
 }
 /// Preserve existing layouts as actions are added. Never bind a new
@@ -204,6 +208,10 @@ pub fn label(key: Key) -> Option<&'static str> {
     })
 }
 impl Bindings {
+    #[cfg(target_arch = "wasm32")]
+    pub fn key_for(&self, bind: Bind) -> Key {
+        self.keys[bind as usize]
+    }
     pub fn sanitize(&mut self) {
         self.keys = self.keys.map(canonical);
         if self.keys.iter().enumerate().any(|(i, k)| label(*k).is_none() || self.keys[..i].contains(k)) {
@@ -223,6 +231,15 @@ impl Bindings {
         true
     }
     pub fn name(&self, bind: Bind) -> &'static str {
+        if self.touch {
+            return [
+                "Forward", "Left", "Back", "Right", "Stick up", "Crouch", "Jump", "Use", "Sled", "Bait",
+                "Reload", "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone",
+            ][bind as usize];
+        }
+        self.key_name(bind)
+    }
+    pub fn key_name(&self, bind: Bind) -> &'static str {
         label(self.keys[bind as usize]).unwrap_or("?")
     }
     pub fn alt_crouch(&self) -> bool {
@@ -241,7 +258,7 @@ impl Bindings {
         if !line.contains('{') {
             return Cow::Borrowed(line);
         }
-        let mut line = line.to_owned();
+        let mut line = line.replace("{look}", if self.touch { "Swipe" } else { "Mouse" });
         for (bind, token) in BINDS.into_iter().zip(TOKENS) {
             if line.contains(token) {
                 line = line.replace(token, self.name(bind));

@@ -3,10 +3,12 @@ D A R K P O L E     /     THE HOLLOW KING
 North Pole, the hundredth year of winter.
 Last Hearth is the only city of living elves.
 
-Play online at https://wiltaylor.github.io/darkpole/ in a desktop browser.
+Play online at https://wiltaylor.github.io/darkpole/ in a web browser.
 Click Begin campaign and allow mouse capture. Esc releases it. C crouches.
 The web game saves in this browser's site data. Clearing that data removes
 your web saves. The desktop game has separate saves.
+On a touchscreen, turn to landscape. Move with the stick, swipe to look,
+drag the bullet to fire, and tap Pack for equipment and skills.
 
 From source, use just run for desktop or just web for a local web server.
 

@@ -34,7 +34,7 @@ stage="$(mktemp -d "$PWD/target/web.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 "$tool" --target web --no-typescript --remove-name-section --out-name darkpole --out-dir "$stage" \
     "target/$triple/release/darkpole.wasm"
-cp web/{index.html,play.js,style.css,hearth.webp,crest.png} "$stage/"
+cp web/{index.html,play.js,touch.js,style.css,hearth.webp,crest.png} "$stage/"
 cp assets/fonts/{Cinzel,FiraSansCondensed-Medium}.ttf "$stage/"
 mkdir "$stage/notices"
 cp assets/fonts/*-OFL.txt "$stage/notices/"

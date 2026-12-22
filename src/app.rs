@@ -26,6 +26,7 @@ struct Input {
     held: HashSet<Key>,
     mouse: Vec2,
     motion: Vec2,
+    stick: Vec2,
     primary: bool,
     secondary: bool,
     middle: bool,
@@ -100,12 +101,12 @@ impl Input {
             }
         }
         Controls {
-            movement: vec2(axis(Right, Left), axis(Forward, Back)),
+            movement: vec2(axis(Right, Left), axis(Forward, Back)) + self.stick,
             look,
             fire: self.primary,
             shot: self.commands.pointer.click,
             aim: self.aiming,
-            sprint: self.sprinting,
+            sprint: self.sprinting || self.stick.y > 0.84,
             crouch: self.crouching,
             jump: pressed(Jump),
             heal: pressed(Heal),
@@ -269,6 +270,7 @@ impl State {
         cam.quality = self.settings.quality();
         let mut scene = self.ui.scene(&self.world, &self.game, cam);
         if self.ui.page != Page::Play || !self.hide_hud {
+            self.settings.bindings.touch = self.ui.touch;
             self.ui.draw(&mut self.canvas, &self.world, &self.game, &self.settings, cam);
         }
         self.gpu.render(&mut scene, None, |e, v, d, q| self.canvas.flush(e, v, d, q))

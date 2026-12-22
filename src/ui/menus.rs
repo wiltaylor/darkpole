@@ -179,7 +179,9 @@ impl Ui {
                 if self.page == Pause { 58. } else { 70. },
             );
         }
-        let actions = if cfg!(target_arch = "wasm32") {
+        let actions = if self.touch {
+            "Tap a choice to continue"
+        } else if cfg!(target_arch = "wasm32") {
             "W / S    Select       Enter    Confirm       F11    Fullscreen"
         } else {
             "W / S    Select       Enter    Confirm"
@@ -678,35 +680,67 @@ impl Ui {
             c.rect(p.x, p.y + 59., 270., if selected { 3. } else { 1. }, if selected { GOLD } else { FAINT });
         }
         if self.guide_tab == 0 {
-            let rows = [
-                ("Move", "{forward} {left} {back} {right}"),
-                ("Look", "Mouse"),
-                ("Sprint / sled boost", "{sprint}"),
-                ("Crouch / slide from sprint", if b.alt_crouch() { "Ctrl or C" } else { "{crouch}" }),
-                ("Jump / deploy glider in a fall", "{jump}"),
-                ("Mount / leave iron sled", "{ride}"),
-                ("Interact / harvest / takedown", "{use}"),
-                ("Heal with medkit", "{heal}"),
-                ("Pause / back", "Esc"),
-                ("Fire", "Left mouse"),
-                ("Aim / use optic", "Right mouse"),
-                ("Reload", "{reload}"),
-                ("Weapon slots", "1 – 4  /  Wheel"),
-                ("Throw / aim grenade", "Tap / hold {grenade}"),
-                ("Melee", "{knife}"),
-                ("Binoculars / tag targets", "Hold {scope}"),
-                ("Steer / brake sled", "Mouse  /  {crouch}"),
-                ("Find / call / dismiss scout", "{scout}"),
-                ("Atlas / waypoint", "M"),
-                ("Arsenal / gunsmith", "I, then Tab"),
-                ("Skills", "K"),
-                ("Contracts / journal", "J"),
-                ("Bait / distraction stone", "{bait}  /  {distract} or middle mouse"),
-                ("Guide", "F1"),
-                ("Quick save", "F5"),
-                ("FPS / fullscreen", "F3 / F11"),
-                ("Hide HUD", "H"),
-            ];
+            let rows = if self.touch {
+                [
+                    ("Move", "Left stick"),
+                    ("Look / steer", "Swipe right side"),
+                    ("Sprint / boost", "Full forward"),
+                    ("Crouch / brake", "Kneeling elf"),
+                    ("Jump / glide", "Up arrow"),
+                    ("Mount / leave", "Sled"),
+                    ("Interact / harvest", "Use"),
+                    ("Heal", "Cross"),
+                    ("Pause and save", "Pause"),
+                    ("Fire and aim", "Drag bullet"),
+                    ("Toggle optic", "Crosshair"),
+                    ("Reload", "Circular arrow"),
+                    ("Switch weapon", "Opposite arrows"),
+                    ("Throw", "Pack / Grenade"),
+                    ("Melee", "Pack / Knife"),
+                    ("Tag targets", "Pack / Scan"),
+                    ("Lure animals", "Pack / Bait"),
+                    ("Call scout", "Pack / Scout"),
+                    ("Atlas", "Folded map"),
+                    ("Zoom / pan", "Pinch / drag"),
+                    ("Mark a destination", "Tap map"),
+                    ("Arsenal", "Pack / Arsenal"),
+                    ("Skills", "Pack / Skills"),
+                    ("Contracts", "Pack / Journal"),
+                    ("Distract", "Pack / Stone"),
+                    ("Guide", "Pause / Field guide"),
+                    ("Fullscreen", "Settings"),
+                ]
+            } else {
+                [
+                    ("Move", "{forward} {left} {back} {right}"),
+                    ("Look", "Mouse"),
+                    ("Sprint / sled boost", "{sprint}"),
+                    ("Crouch / slide from sprint", if b.alt_crouch() { "Ctrl or C" } else { "{crouch}" }),
+                    ("Jump / deploy glider in a fall", "{jump}"),
+                    ("Mount / leave iron sled", "{ride}"),
+                    ("Interact / harvest / takedown", "{use}"),
+                    ("Heal with medkit", "{heal}"),
+                    ("Pause / back", "Esc"),
+                    ("Fire", "Left mouse"),
+                    ("Aim / use optic", "Right mouse"),
+                    ("Reload", "{reload}"),
+                    ("Weapon slots", "1 – 4  /  Wheel"),
+                    ("Throw / aim grenade", "Tap / hold {grenade}"),
+                    ("Melee", "{knife}"),
+                    ("Binoculars / tag targets", "Hold {scope}"),
+                    ("Steer / brake sled", "Mouse  /  {crouch}"),
+                    ("Find / call / dismiss scout", "{scout}"),
+                    ("Atlas / waypoint", "M"),
+                    ("Arsenal / gunsmith", "I, then Tab"),
+                    ("Skills", "K"),
+                    ("Contracts / journal", "J"),
+                    ("Bait / distraction stone", "{bait}  /  {distract} or middle mouse"),
+                    ("Guide", "F1"),
+                    ("Quick save", "F5"),
+                    ("FPS / fullscreen", "F3 / F11"),
+                    ("Hide HUD", "H"),
+                ]
+            };
             for (i, (name, key)) in rows.iter().enumerate() {
                 let x = 88. + (i / 9) as f32 * 483.;
                 let y = 285. + (i % 9) as f32 * 58.;

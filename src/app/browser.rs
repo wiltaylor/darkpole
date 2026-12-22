@@ -17,7 +17,7 @@ pub struct BrowserGame {
 }
 
 #[wasm_bindgen]
-pub async fn launch(canvas: HtmlCanvasElement, force_gl: bool) -> Result<BrowserGame, JsValue> {
+pub async fn launch(canvas: HtmlCanvasElement, force_gl: bool, touch: bool) -> Result<BrowserGame, JsValue> {
     std::panic::set_hook(Box::new(|info| web_sys::console::error_1(&info.to_string().into())));
     let dir = save::location();
     let mut settings = save::read_settings(&dir);
@@ -43,7 +43,9 @@ pub async fn launch(canvas: HtmlCanvasElement, force_gl: bool) -> Result<Browser
             *error.lock().unwrap() = Some(e.to_string());
         }));
     }
-    Ok(BrowserGame { state: State::new(world, gpu, settings, dir, None), pending: Arc::default(), fault })
+    let mut state = State::new(world, gpu, settings, dir, None);
+    state.ui.touch = touch;
+    Ok(BrowserGame { state, pending: Arc::default(), fault })
 }
 
 #[wasm_bindgen]
@@ -61,6 +63,11 @@ impl BrowserGame {
     #[wasm_bindgen(getter)]
     pub fn playing(&self) -> bool {
         self.state.ui.page == Page::Play
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn screen(&self) -> String {
+        format!("{:?}", self.state.ui.page)
     }
 
     #[wasm_bindgen(getter)]
@@ -114,6 +121,42 @@ impl BrowserGame {
         if let PhysicalKey::Code(key) = PhysicalKey::from_key_code_attribute_value(code) {
             self.state.input.key(key, down, repeat);
         }
+    }
+
+    pub fn stick(&mut self, x: f32, y: f32) {
+        self.state.input.stick = vec2(x, y).clamp_length_max(1.);
+    }
+
+    // Touch buttons follow rebindings. The two latched buttons already
+    // carry their desired state, regardless of the keyboard toggle modes.
+    pub fn touch_action(&mut self, action: &str, active: bool) {
+        let input = &mut self.state.input;
+        let bindings = &self.state.settings.bindings;
+        let bind = match action {
+            "aim" => {
+                input.aiming = active;
+                input.secondary = active;
+                return;
+            }
+            "crouch" if bindings.toggle_crouch => {
+                input.crouching = active;
+                return;
+            }
+            "crouch" => Crouch,
+            "use" => Use,
+            "jump" => Jump,
+            "reload" => Reload,
+            "sled" => Ride,
+            "scan" => Scope,
+            "knife" => Knife,
+            "heal" => Heal,
+            "scout" => Scout,
+            "grenade" => Grenade,
+            "bait" => Bait,
+            "stone" => Distract,
+            _ => return,
+        };
+        input.key(bindings.key_for(bind), active, false);
     }
 
     pub fn button(&mut self, button: i16, down: bool) {

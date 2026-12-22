@@ -16,7 +16,9 @@ A single-player, open-world first-person shooter built in Rust. Santa has become
 
 ### Browser
 
-Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a desktop browser with hardware acceleration. Click **Begin campaign** and allow mouse capture. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
+Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a browser with hardware acceleration. Click **Begin campaign** and allow mouse capture. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
+
+**Touchscreen** — Turn the device sideways. Move with the left stick and swipe on the right to look. Drag the bullet to fire and aim together. Tap **Use** to interact, **Sled** to ride, and **Pack** for equipment, skills and the journal. Touch controls are experimental. A physical keyboard and mouse give the most precise control.
 
 The browser runs the Rust campaign as WebAssembly with WebGPU or WebGL 2. All three save slots and their backups live in this browser’s site data. Clearing that data removes them. Desktop saves are separate. If your browser has trouble with WebGPU, [use WebGL 2 directly](https://wiltaylor.github.io/darkpole/?renderer=webgl).
 

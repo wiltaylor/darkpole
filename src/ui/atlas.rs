@@ -521,9 +521,13 @@ impl Ui {
         c.label(x, 565., "TRAVEL", 16., GOLD);
         self.command(c, v(x, 598.), 386., "F", "Fast travel", Action::Travel, allowed && !g.danger());
         self.command(c, v(x, 652.), 386., "DEL", "Clear waypoint", Action::Clear, g.run.waypoint.is_some());
-        c.text(x, 734., "Left click to mark   /   Right click to travel", 19., SILVER);
-        c.text(x, 763., "Scroll to zoom   /   Drag to pan", 19., SILVER);
-        c.text(x, 792., "C to centre   /   R to reset   /   Tab to cycle", 19., SILVER);
+        if self.touch {
+            c.text(x, 724., "Tap to mark   /   Pinch to zoom   /   Drag to pan", 18., SILVER);
+        } else {
+            c.text(x, 734., "Left click to mark   /   Right click to travel", 19., SILVER);
+            c.text(x, 763., "Scroll to zoom   /   Drag to pan", 19., SILVER);
+            c.text(x, 792., "C to centre   /   R to reset   /   Tab to cycle", 19., SILVER);
+        }
     }
 }
 pub fn cursor(c: &mut Canvas, p: Vec2, yaw: f32, r: f32, col: Color) {

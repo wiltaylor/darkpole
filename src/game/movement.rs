@@ -26,7 +26,7 @@ impl Game {
             self.motion.mounted = true;
             self.motion.parked = None;
             self.hands = Hands::default();
-            self.message("Iron sled    /    Mouse to steer    /    {crouch} to brake");
+            self.message("Iron sled    /    {look} to steer    /    {crouch} to brake");
         }
         self.cue(Sound::Click);
     }

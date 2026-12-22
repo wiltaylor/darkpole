@@ -225,12 +225,16 @@ impl Ui {
                 && !g.motion.mounted
                 && g.site == Some(HOME)
             {
-                let items = [
-                    (b.name(Bind::Use), "Interact"),
-                    (b.name(Bind::Ride), "Iron sled"),
-                    ("M", "Atlas"),
-                    ("F1", "Field guide"),
-                ];
+                let items = if self.touch {
+                    [("Left", "Move"), ("Right", "Look"), ("Use", "Interact"), ("Pack", "Tools")]
+                } else {
+                    [
+                        (b.name(Bind::Use), "Interact"),
+                        (b.name(Bind::Ride), "Iron sled"),
+                        ("M", "Atlas"),
+                        ("F1", "Field guide"),
+                    ]
+                };
                 let mut x = 545.;
                 c.fade(v(488., 811.), v(328., 52.), alpha(INK, 0.), alpha(INK, 0.58), true);
                 c.fade(v(816., 811.), v(303., 52.), alpha(INK, 0.58), alpha(INK, 0.), true);
@@ -243,8 +247,15 @@ impl Ui {
             for (i, t) in g.toast.iter().rev().enumerate() {
                 let y = if g.dialogue.is_some() { 547. } else { 675. } - i as f32 * 31.;
                 let k = t.time.min(0.5) * 2.;
-                c.fade(v(1150., y - 15.), v(408., 30.), alpha(INK, 0.), alpha(INK, 0.68 * k), true);
-                c.right(1542., y, &b.explain(&t.text), 19., alpha(IVORY, k));
+                if self.touch {
+                    let message = b.explain(&t.text);
+                    let width = c.width(&message, Face::Bold, 22., 0.) + 28.;
+                    c.rect(800. - width * 0.5, y - 15., width, 30., alpha(INK, 0.77 * k));
+                    c.center(800., y, &message, 22., alpha(IVORY, k));
+                } else {
+                    c.fade(v(1150., y - 15.), v(408., 30.), alpha(INK, 0.), alpha(INK, 0.68 * k), true);
+                    c.right(1542., y, &b.explain(&t.text), 19., alpha(IVORY, k));
+                }
             }
         }
         // An attack can start behind the player or below the scope. Only
@@ -689,10 +700,10 @@ impl Ui {
         c.text(327., 765., &format!("/ {:.0}", r.max_hp()), 20., SILVER);
         bar(c, v(241., 791.), v(242., 10.), r.hp / r.max_hp(), 0xc03131ff);
         bar(c, v(241., 811.), v(242., 4.), g.motion.stamina / 100., if r.tea > 0. { GOLD } else { TEAL });
-        let kit = c.key(241., 841., b.name(Bind::Heal), SILVER);
+        let kit = if self.touch { 0. } else { c.key(241., 841., b.name(Bind::Heal), SILVER) };
         c.icon(Glyph::Cross, v(259. + kit, 841.), 9., IVORY);
         c.bold(276. + kit, 841., &r.kits.to_string(), 20., IVORY);
-        let nade = c.key(362., 841., b.name(Bind::Grenade), SILVER);
+        let nade = if self.touch { 0. } else { c.key(362., 841., b.name(Bind::Grenade), SILVER) };
         c.icon(Glyph::Grenade, v(380. + nade, 841.), 10., IVORY);
         c.bold(398. + nade, 841., &r.grenades.to_string(), 20., IVORY);
         let mut x = 244.;
@@ -704,7 +715,11 @@ impl Ui {
             }
         }
         if r.points() > 0 {
-            c.right(1541., 57., &format!("K    /    {} skill points", r.points()), 18., GOLD);
+            if self.touch {
+                c.center(800., 783., &format!("Pack    /    {} skill points", r.points()), 22., GOLD);
+            } else {
+                c.right(1541., 57., &format!("K    /    {} skill points", r.points()), 18., GOLD);
+            }
         }
         if g.motion.mounted || g.motion.gliding {
             if g.motion.gliding {

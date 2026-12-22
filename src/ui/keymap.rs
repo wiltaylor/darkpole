@@ -37,7 +37,7 @@ impl Ui {
                 self.listening = None;
                 self.settings_due = true;
                 g.cue(Sound::Click);
-                self.hint(format!("{}    /    {}", CAPTIONS[i], settings.bindings.name(BINDS[i])));
+                self.hint(format!("{}    /    {}", CAPTIONS[i], settings.bindings.key_name(BINDS[i])));
             } else {
                 self.hint("Reserved or unavailable    /    choose another key");
             }
@@ -53,7 +53,7 @@ impl Ui {
                 17 => ("Aim with right mouse", mode(b.toggle_aim)),
                 18 => ("Sprint mode", mode(b.toggle_sprint)),
                 19 => ("Crouch mode", mode(b.toggle_crouch)),
-                _ => (CAPTIONS[i], b.name(BINDS[i])),
+                _ => (CAPTIONS[i], b.key_name(BINDS[i])),
             };
             let p = v(112. + (i / 10) as f32 * 733., 217. + (i % 10) as f32 * 49.);
             let active = self.selected == i;
