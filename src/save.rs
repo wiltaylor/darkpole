@@ -73,6 +73,14 @@ impl Settings {
         [0.48, 0.72, 1.][self.detail]
     }
 }
+
+/// Rotate only a validated campaign. Pausing and then closing the tab or
+/// window can write the same checkpoint twice. In that case keep an older
+/// good backup, but still repair a missing or unreadable one.
+fn should_back_up(path: &Path, previous: &[u8], next: &[u8], world: &World) -> bool {
+    let valid = |data: &[u8]| serde_json::from_slice::<Run>(data).is_ok_and(|run| run.valid(world));
+    valid(previous) && (previous != next || !read(path.with_extension("bak")).is_ok_and(|bytes| valid(&bytes)))
+}
 #[cfg(not(target_arch = "wasm32"))]
 use fs::read;
 #[cfg(not(target_arch = "wasm32"))]
@@ -88,14 +96,14 @@ fn replace(dir: &Path, name: &str, data: &impl Serialize, world: Option<&World>)
     fs::create_dir_all(dir)?;
     let target = dir.join(name);
     let temp = target.with_extension("tmp");
+    let value = serde_json::to_vec_pretty(data)?;
     let mut file = File::create(&temp)?;
-    file.write_all(&serde_json::to_vec_pretty(data)?)?;
+    file.write_all(&value)?;
     file.sync_all()?;
     drop(file);
     if let Some(w) = world
         && let Ok(bytes) = read(&target)
-        && let Ok(previous) = serde_json::from_slice::<Run>(&bytes)
-        && previous.valid(w)
+        && should_back_up(&target, &bytes, &value, w)
     {
         let temp_backup = target.with_extension("bak.tmp");
         let mut backup = File::create(&temp_backup)?;
@@ -159,8 +167,7 @@ mod browser {
         };
         if let Some(w) = world
             && let Ok(Some(previous)) = storage.get_item(&target.to_string_lossy())
-            && let Ok(run) = serde_json::from_str::<Run>(&previous)
-            && run.valid(w)
+            && should_back_up(&target, previous.as_bytes(), value.as_bytes(), w)
         {
             put(&target.with_extension("bak"), &previous)?;
         }
@@ -287,6 +294,9 @@ mod tests {
             run.scrap = 100 + i as u32;
             campaigns.save(&root, &run, w).unwrap();
             run.scrap += 50;
+            campaigns.save(&root, &run, w).unwrap();
+            // Pause followed by a window close or pagehide saves the exact
+            // same state twice. The previous distinct checkpoint must survive.
             campaigns.save(&root, &run, w).unwrap();
         }
         let mut restored = Campaigns::read(&root, w);
