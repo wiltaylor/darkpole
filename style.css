@@ -169,3 +169,163 @@ button:hover, button:focus-visible { background: #911d1d; color: #fff; outline-c
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, body[data-state="ready"] #cover { transition: none; }
 }
+
+/* Landscape touch HUD. Buttons sit around the Rust HUD, keeping the
+   sight, radar, status bars and dialogue strip clear. */
+#pad, #rotate {
+  position: absolute;
+  inset: 0;
+  --right: max(env(safe-area-inset-right, 0px), 1.5vh);
+  --left: max(env(safe-area-inset-left, 0px), 1.5vh);
+  --tap: clamp(36px, 10.8vh, 72px);
+  pointer-events: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#pad, #field, #rotate, #pad > button { display: none; }
+body[data-state="ready"] #pad,
+#pad[data-screen="Play"] #field { display: block; }
+#pad button {
+  display: flex;
+  position: absolute;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  pointer-events: auto;
+  touch-action: none;
+  padding: 0;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid #f2d7a699;
+  background: #09111b9e;
+  color: var(--bone);
+  text-shadow: 0 1px 2px black;
+  font: 500 clamp(10px, 2.55vh, 16px) Fira, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  -webkit-tap-highlight-color: transparent;
+}
+#pad button svg { width: 51%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+#pad button:active, #pad button.on { border-color: #ffe2a5; color: #fff3ca; background: #8b1b17d4; }
+#pad [data-pad="swap"] { right: calc(var(--right) + 31vh); top: 26%; }
+#pad [data-pad="aim"] { right: calc(var(--right) + 5vh); top: 30%; width: calc(var(--tap) * 1.15); height: calc(var(--tap) * 1.15); }
+#pad [data-pad="fire"] {
+  right: calc(var(--right) + 2.6vh);
+  top: 55%;
+  width: calc(var(--tap) * 1.62);
+  height: calc(var(--tap) * 1.62);
+  border: 1px solid var(--gold);
+  outline: 2px solid #501111bb;
+  outline-offset: -5px;
+  background: #5c1616ab;
+}
+#pad [data-pad="fire"] svg { transform: rotate(38deg); }
+#pad [data-pad="reload"] { right: calc(var(--right) + 23vh); top: 44%; }
+#pad [data-pad="jump"] { right: calc(var(--right) + 24vh); top: 66%; }
+#pad [data-pad="use"] { right: calc(var(--right) + 4vh); top: 75%; }
+#pad [data-pad="sled"] { left: calc(var(--left) + 3vh); top: 28%; }
+#pad [data-pad="heal"] { left: calc(var(--left) + 23vh); top: 33%; }
+#pad [data-pad="crouch"] { left: calc(var(--left) + 32vh); top: 65%; }
+#pad [data-pad="use"], #pad [data-pad="sled"] {
+  border-color: #e5bf83d9;
+  border-radius: 3px;
+  width: calc(var(--tap) * 1.42);
+  gap: 2%;
+}
+#pad :is([data-pad="use"], [data-pad="sled"], [data-pad="pack"]) svg { height: 46%; }
+#pad :is([data-pad="pack"], [data-pad="pause"], [data-pad="map"], [data-pad="full"]) { top: max(7%, 21px); border-radius: 3px; }
+#pad [data-pad="pack"] { right: calc(var(--right) + (var(--tap) + 1.5vh) * 2); }
+#pad [data-pad="map"] { right: calc(var(--right) + var(--tap) + 1.5vh); }
+#pad [data-pad="pause"], #pad [data-pad="full"] { right: var(--right); }
+#pad > button { display: none; }
+#pad:is([data-screen="Title"],[data-screen="Pause"]) [data-pad="full"] { display: flex; }
+/* Follow the same centred 1600 x 900 layout as the Rust atlas. */
+#mapTools {
+  --unit: min(1vh, .5625vw);
+  position: absolute;
+  left: calc(50% + 36.44 * var(--unit));
+  top: calc(50% + 32.2 * var(--unit));
+  width: calc(43 * var(--unit));
+  height: calc(9.6 * var(--unit));
+  display: none;
+  gap: calc(1.2 * var(--unit));
+}
+#pad[data-screen="Map"] #mapTools { display: flex; }
+#mapTools button {
+  position: static;
+  flex: 1;
+  transform: none;
+  width: auto;
+  height: 100%;
+  border-radius: 2px;
+  font-size: calc(2.95 * var(--unit));
+}
+#mapTools :is([data-pad="plus"],[data-pad="minus"]) { font-size: calc(5.6 * var(--unit)); }
+#stick {
+  position: absolute;
+  top: 59%;
+  left: calc(var(--left) + 15vh);
+  width: 24vh;
+  height: 24vh;
+  border-radius: 50%;
+  border: 1px solid #f1dfbb8c;
+  background: #0309144a;
+  box-shadow: 0 0 0 5px #07101944;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+}
+#stick::before {
+  content: "";
+  position: absolute;
+  width: 3vh;
+  height: 3vh;
+  top: 1.8vh;
+  transform: rotate(45deg);
+  border: solid #ebd4afc7;
+  border-width: 2px 0 0 2px;
+}
+#stick i {
+  background: #120e13ab;
+  border: 1.5px solid #f3d49de3;
+  width: 48%;
+  height: 48%;
+  border-radius: 50%;
+}
+#kit {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 1.1vh;
+  gap: 1vh;
+  position: absolute;
+  top: 16%;
+  right: var(--right);
+  background: #05090ef2;
+  border-top: 2px solid var(--gold);
+  pointer-events: auto;
+}
+#kit button {
+  position: static;
+  border-radius: 2px;
+  transform: none;
+  width: max(72px, 21vh);
+  font-size: clamp(12px, 3.6vh, 22px);
+}
+#rotate {
+  background: linear-gradient(180deg, #03070b81, #040509e6 80%), url("./hearth.webp") 72% center / cover;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2vh;
+  pointer-events: auto;
+}
+#rotate strong { font: 400 7vw Cinzel, serif; }
+#rotate p { font: 4.5vw Fira, sans-serif; color: var(--gold); }
+#rotate img { width: 21vw; }
+@media (orientation: portrait) {
+  #pad[data-screen] :is(#field, #mapTools), #pad[data-screen] > button { display: none; }
+  #rotate { display: flex; }
+}

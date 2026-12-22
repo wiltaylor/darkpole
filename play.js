@@ -7,10 +7,15 @@ const body = document.body;
 const query = new URLSearchParams(location.search);
 const version = "?v=" + body.dataset.build;
 const forceGL = query.get("renderer") === "webgl";
+const touch = query.has("touch") ? query.get("touch") === "1" : matchMedia("(pointer: coarse)").matches;
+if (touch) {
+  body.classList.add("touch");
+  element("note").textContent = "Touch controls    ◆    Play in landscape";
+}
 const locked = () => document.pointerLockElement === canvas;
 const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
 
-let game, previous, sound, nextSound, audioTimer, alertTimer, captureTimer;
+let game, previous, sound, nextSound, audioTimer, alertTimer, captureTimer, pad;
 let stopped = false, blurred = false, sizing = true, freeLook = false, changingScreen = false;
 const arrows = new Set();
 
@@ -65,7 +70,7 @@ function resize() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!width || !height) return;
   // Keep the HUD sharp independently of the in-game 3D render scale.
-  const ratio = Math.min(devicePixelRatio || 1, 1920 / width, 1080 / height);
+  const ratio = Math.min(devicePixelRatio || 1, (touch ? 1440 : 1920) / width, (touch ? 810 : 1080) / height);
   const w = Math.max(1, Math.round(width * ratio));
   const h = Math.max(1, Math.round(height * ratio));
   sizing = false;
@@ -117,7 +122,7 @@ function offerCapture() {
 }
 
 function capture() {
-  if (freeLook || locked() || !game.playing || stopped) return;
+  if (touch || freeLook || locked() || !game.playing || stopped) return;
   clearTimeout(captureTimer);
   canvas.focus({preventScroll: true});
   // Safari and older browsers signal completion with an event only.
@@ -135,6 +140,7 @@ function focus(active) {
   previous = performance.now();
   arrows.clear();
   game.focus(active);
+  pad?.reset();
   if (!active) {
     grab.hidden = true;
     if (locked()) document.exitPointerLock();
@@ -211,7 +217,7 @@ function bindInput() {
     e.preventDefault();
     canvas.focus({preventScroll: true});
     unlockAudio();
-    if (game.playing && !locked() && !freeLook) {
+    if (game.playing && !locked() && !freeLook && !touch) {
       capture();
       return;
     }
@@ -262,7 +268,10 @@ function frame(time) {
   try {
     if (sizing) resize();
     const playing = game.playing;
-    if (game.ready(false) && (!playing || locked() || freeLook)) {
+    if (pad?.portrait()) {
+      if (playing) pause();
+      previous = time;
+    } else if (game.ready(false) && (!playing || locked() || freeLook || touch)) {
       const elapsed = Math.max(.0001, (time - previous) * .001);
       previous = time;
       if (playing && arrows.size) {
@@ -271,6 +280,7 @@ function frame(time) {
                   (arrows.has("ArrowDown") - arrows.has("ArrowUp")) * step);
       }
       if (!game.frame(elapsed)) return stop();
+      pad?.sync();
       if (game.playing !== playing) {
         arrows.clear();
         if (game.playing) capture();
@@ -307,7 +317,7 @@ async function start() {
   await paint();
   await paint();
   resize();
-  game = await module.launch(canvas, forceGL);
+  game = await module.launch(canvas, forceGL, touch);
   canvas.dataset.renderer = game.webgl ? "webgl" : "webgpu";
   progress(.93, "Lighting Last Hearth");
   game.frame(.016);
@@ -317,6 +327,10 @@ async function start() {
     if (performance.now() - first > 16000) throw new Error("First frame timed out");
   } while (!game.ready(true));
   progress(1, "Last Hearth");
+  if (touch) {
+    const {attachPad} = await import("./touch.js" + version);
+    pad = attachPad(game, canvas, {unlockAudio, fullscreen, setCursor});
+  }
   bindInput();
   canvas.focus({preventScroll: true});
   body.dataset.state = "ready";
