@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06090e">
+  <meta name="description" content="A grimdark open-world FPS in the frozen north. Ride from Last Hearth, liberate twelve towns and break the four seals on Santa’s undead heart.">
+  <title>Darkpole — The Hollow King</title>
+  <link rel="icon" href="./crest.png" type="image/png">
+  <link rel="preload" href="./Cinzel.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./hearth.webp" as="image">
+  <link rel="stylesheet" href="./style.css?v=7348f0f95e90">
+  <script type="module" src="./play.js?v=7348f0f95e90"></script>
+</head>
+<body data-build="7348f0f95e90" data-bytes="5624100" data-state="loading">
+  <main>
+    <canvas id="game" tabindex="0" aria-label="Darkpole. Choose Begin campaign or Continue. Press F1 for controls and Escape to pause."></canvas>
+    <section id="cover" aria-labelledby="title">
+      <div class="insignia">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="-61 -48 122 96" fill="none" stroke="currentColor">
+            <circle r="23"/>
+            <path d="M0 -35 35 0 0 35 -35 0Z"/>
+            <path fill="currentColor" stroke="none" d="M0 -45 4 -4 45 0 4 4 0 45 -4 4 -45 0 -4 -4Z"/>
+            <path id="antler" stroke-width="3" d="M16 9 41 -7 51 -30 M22 5 26 -12 M30 0 34 -17 M38 -5 42 -22"/>
+            <use href="#antler" transform="scale(-1 1)"/>
+            <path d="M0 -12 12 0 0 12 -12 0Z" fill="#090b10"/>
+            <path d="M0 -6 6 0 0 6 -6 0Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <h1 id="title">Darkpole</h1>
+        <p class="subtitle">The Hollow King</p>
+      </div>
+      <div class="lower">
+        <p id="status" role="status">Loading the game</p>
+        <div class="tracer" aria-hidden="true"></div>
+        <p id="note">Keyboard &amp; mouse <span>◆</span> F11 for fullscreen</p>
+        <button type="button" id="restart" hidden>Play again</button>
+        <noscript>Enable JavaScript to load the WebAssembly game.</noscript>
+      </div>
+      <footer>
+        <a href="https://github.com/wiltaylor/darkpole" target="_blank" rel="noopener">Source</a>
+        <a href="./notices/rust-packages.txt" target="_blank" rel="noopener">Notices</a>
+      </footer>
+    </section>
+    <div id="grab" hidden>
+      <button type="button" id="resume">Click to take control</button>
+      <p id="hint">Allow mouse capture to look around. Press Esc to pause.</p>
+      <button type="button" class="quiet" id="unlocked">Play without mouse capture</button>
+    </div>
+    <div id="alert" role="status" hidden></div>
+  </main>
+</body>
+</html>
