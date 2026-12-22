@@ -1,0 +1,429 @@
+use super::arsenal::*;
+use crate::{math::*, world::*};
+use glam::{Vec2, Vec3, vec2};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+/// The highest alert raised by the defending garrison remains in the
+/// campaign even after a retreat. An alarm counts when reserves arrive.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Resistance {
+    #[default]
+    Unaware,
+    Alerted,
+    Reinforced,
+}
+impl Resistance {
+    pub fn record(self) -> &'static str {
+        match self {
+            Self::Unaware => "Silent liberation",
+            Self::Alerted => "No reinforcements",
+            Self::Reinforced => "Full assault",
+        }
+    }
+    pub fn bounty(self) -> (u32, u32) {
+        match self {
+            Self::Unaware => (55, 75),
+            Self::Alerted => (25, 35),
+            Self::Reinforced => (0, 0),
+        }
+    }
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Statistics {
+    pub slain: u32,
+    pub headshots: u32,
+    pub stealth: u32,
+    pub harvested: u32,
+    pub caches: u32,
+    pub relics: u32,
+    pub meals: u32,
+    pub deaths: u32,
+    pub metres: f32,
+    pub alarms: u32,
+    pub camps: u32,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
+pub enum Waypoint {
+    Site(usize),
+    Tithe(usize),
+    Pin(Vec2),
+    Rescue(usize, Vec2),
+    Hunt(usize, Vec2),
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Run {
+    pub version: u32,
+    #[serde(default)]
+    pub hunts: [super::HuntStage; 4],
+    #[serde(default)]
+    pub tithes: [super::Tithe; 4],
+    #[serde(default)]
+    pub veteran: bool,
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub hp: f32,
+    pub seconds: f32,
+    #[serde(default)]
+    pub resistance: [Resistance; SITE_COUNT],
+    pub free: [bool; SITE_COUNT],
+    pub visited: [bool; SITE_COUNT],
+    pub waypoint: Option<Waypoint>,
+    pub raised: BTreeSet<usize>,
+    pub used: BTreeSet<usize>,
+    pub dead: BTreeSet<usize>,
+    pub camps: BTreeSet<usize>,
+    pub discovered: BTreeSet<usize>,
+    pub xp: u32,
+    pub skills: [bool; SKILL_COUNT],
+    #[serde(default)]
+    pub fittings: [super::Fittings; WEAPON_COUNT],
+    pub slots: [usize; 4],
+    pub selected: usize,
+    pub ranks: [u8; WEAPON_COUNT],
+    pub mag: [u16; WEAPON_COUNT],
+    pub spare: [u16; WEAPON_COUNT],
+    pub scrap: u32,
+    pub hides: u32,
+    pub meat: u32,
+    pub herbs: u32,
+    pub kits: u32,
+    pub grenades: u32,
+    pub tea: f32,
+    pub broth: f32,
+    pub stew: f32,
+    pub stats: Statistics,
+    pub contracts: [bool; 6],
+    #[serde(default)]
+    pub heart: Option<super::Heart>,
+    #[serde(default)]
+    pub last_letter: Option<usize>,
+    #[serde(default)]
+    pub scout: Option<usize>,
+    #[serde(default)]
+    pub scout_active: bool,
+}
+pub struct Contract {
+    pub title: &'static str,
+    pub task: &'static str,
+    pub target: u32,
+    pub reward: u32,
+}
+pub const CONTRACTS: [Contract; 6] = [
+    Contract { title: "Winter stores", task: "Dress wild animals", target: 4, reward: 90 },
+    Contract { title: "A quiet night", task: "Kill unaware undead", target: 8, reward: 135 },
+    Contract { title: "The lost saints", task: "Recover blue relics", target: 5, reward: 180 },
+    Contract { title: "Deafening silence", task: "Disable town alarms", target: 4, reward: 120 },
+    Contract { title: "The long watch", task: "Discover wilderness camps", target: 8, reward: 150 },
+    Contract { title: "A hot meal", task: "Prepare meals at a fire", target: 5, reward: 125 },
+];
+impl Run {
+    pub fn fresh(world: &World) -> Self {
+        let mut run = Self {
+            version: 1,
+            hunts: Default::default(),
+            veteran: false,
+            tithes: Default::default(),
+            pos: world.ground(SITES[HOME].pos + vec2(0., 17.)),
+            yaw: 0.,
+            pitch: 0.055,
+            hp: 100.,
+            seconds: 0.,
+            resistance: Default::default(),
+            free: [false; SITE_COUNT],
+            visited: [false; SITE_COUNT],
+            waypoint: None,
+            raised: BTreeSet::new(),
+            used: BTreeSet::new(),
+            dead: BTreeSet::new(),
+            camps: BTreeSet::new(),
+            discovered: BTreeSet::new(),
+            fittings: Default::default(),
+            xp: 0,
+            skills: [false; SKILL_COUNT],
+            slots: [0, 1, 2, 3],
+            selected: 0,
+            ranks: [0; WEAPON_COUNT],
+            mag: WEAPONS.map(|w| w.mag),
+            spare: WEAPONS.map(|w| w.reserve),
+            scrap: 30,
+            hides: 0,
+            meat: 1,
+            herbs: 1,
+            kits: 3,
+            grenades: 3,
+            tea: 0.,
+            broth: 0.,
+            stew: 0.,
+            stats: Statistics::default(),
+            contracts: [false; 6],
+            scout: None,
+            heart: None,
+            last_letter: None,
+            scout_active: false,
+        };
+        run.free[HOME] = true;
+        run.visited[HOME] = true;
+        run.ranks[..4].fill(1);
+        run
+    }
+    pub fn reprise(&self, w: &World) -> Self {
+        let mut run = Self::fresh(w);
+        run.veteran = true;
+        run.ranks = self.ranks;
+        run.fittings = self.fittings;
+        run.skills = self.skills;
+        run.xp = self.xp;
+        run.slots = self.slots;
+        run.selected = self.selected;
+        run.provision();
+        run
+    }
+    /// A JSON document can parse and still be impossible to play. Validate
+    /// indices and magazine sizes before the renderer or reload logic sees it.
+    pub fn valid(&self, world: &World) -> bool {
+        let resources = [self.scrap, self.meat, self.herbs, self.hides, self.kits, self.grenades];
+        let timers = [self.tea, self.broth, self.stew, self.seconds, self.stats.metres];
+        self.version == 1
+            && self.pos.is_finite()
+            && self.pos.flat().abs().max_element() <= LIMIT + 1.
+            && self.pos.y.abs() < 4_000.
+            && self.yaw.is_finite()
+            && self.pitch.is_finite()
+            && (0.0..=self.max_hp() + 0.01).contains(&self.hp)
+            && timers.iter().all(|n| (0.0..=1.0e10).contains(n))
+            && self.seconds <= 1.0e8
+            && self.xp < u32::MAX / 2
+            && self.task_progress().iter().all(|&n| n < u32::MAX / 2)
+            && [self.stats.slain, self.stats.headshots, self.stats.deaths].iter().all(|&n| n < u32::MAX / 2)
+            && self.fittings.iter().enumerate().all(|(i, f)| f.valid(WEAPONS[i].style, self.ranks[i]))
+            && resources.iter().all(|&n| n <= u32::MAX / 2)
+            && self.hunts.iter().enumerate().all(|(r, h)| h.valid(world, r))
+            && self.tithes.iter().zip(&world.tithe_roads).all(|(s, road)| s.valid(road))
+            && self.selected < 4
+            && self.free[HOME]
+            && self
+                .slots
+                .iter()
+                .enumerate()
+                .all(|(k, &id)| id < WEAPON_COUNT && self.ranks[id] > 0 && !self.slots[..k].contains(&id))
+            && self.ranks.iter().all(|&r| r <= 3)
+            && WEAPONS
+                .iter()
+                .enumerate()
+                .all(|(i, w)| self.mag[i] <= w.mag && self.spare[i] <= self.capacity(i))
+            && self.heart.is_none_or(|h| {
+                self.open(CITADEL)
+                    && !self.free[CITADEL]
+                    && h.remaining > 0.
+                    && h.remaining <= super::HEART_TIME
+                    && h.hp > 0.
+                    && h.hp <= super::HEART_HP
+            })
+            && self.last_letter.is_none_or(|i| i < TOWNS && self.used.contains(&world.letters[i]))
+            && self.scout.is_none_or(|n| n < TOWNS && self.used.contains(&world.prisons[n]))
+            && (!self.scout_active || self.scout.is_some())
+            && (0..SITE_COUNT).all(|i| !self.free[i] || self.open(i))
+            && self.camps.iter().all(|&id| id < world.camps.len())
+            && self.discovered.union(&self.used).all(|&id| id < world.points.len())
+            && self
+                .raised
+                .iter()
+                .all(|id| self.used.contains(id) && matches!(world.points[*id].kind, PointKind::Alarm(_)))
+            && match self.waypoint {
+                Some(Waypoint::Site(i)) => i < SITE_COUNT,
+                Some(Waypoint::Hunt(r, p)) => {
+                    r < 4 && self.hunts[r].target(world, r).is_some_and(|q| q.distance_squared(p) < 0.25)
+                }
+                Some(Waypoint::Tithe(r)) => r < 4 && !self.tithes[r].recovered,
+                Some(Waypoint::Rescue(n, p)) => {
+                    n < TOWNS && p.distance_squared(world.points[world.prisons[n]].pos.flat()) < 0.01
+                }
+                Some(Waypoint::Pin(p)) => p.is_finite() && p.abs().max_element() <= LIMIT + 1.,
+                None => true,
+            }
+    }
+    pub fn rescued(&self, w: &World) -> usize {
+        w.prisons.iter().filter(|id| self.used.contains(id)).count()
+    }
+    pub fn scout_health(&self, w: &World) -> f32 {
+        90. + self.rescued(w) as f32 * 8.
+    }
+    pub fn towns(&self) -> usize {
+        (0..4).map(|r| self.town_count(r)).sum()
+    }
+    pub fn town_count(&self, r: usize) -> usize {
+        towns(r).filter(|&i| self.free[i]).count()
+    }
+    pub fn seals(&self) -> usize {
+        (0..4).filter(|&r| self.free[keep(r)]).count()
+    }
+    pub fn open(&self, i: usize) -> bool {
+        let site = SITES[i];
+        match site.kind {
+            SiteKind::Keep => self.town_count(site.region) == 3,
+            SiteKind::Throne => self.seals() == 4,
+            _ => true,
+        }
+    }
+    pub fn objective(&self) -> usize {
+        if self.free[CITADEL] {
+            return HOME;
+        }
+        if self.seals() == 4 {
+            return CITADEL;
+        }
+        closest(self.pos.flat(), |i| !self.free[i] && self.open(i))
+    }
+    pub fn target(&self) -> Vec2 {
+        match self.waypoint {
+            Some(Waypoint::Tithe(r)) => self.tithes[r].pos.flat(),
+            Some(Waypoint::Site(i)) => SITES[i].pos,
+            Some(Waypoint::Pin(p) | Waypoint::Rescue(_, p) | Waypoint::Hunt(_, p)) => p,
+            None => SITES[self.objective()].pos,
+        }
+    }
+    pub fn target_name(&self) -> &'static str {
+        match self.waypoint {
+            Some(Waypoint::Tithe(r)) => super::FLAMES[r],
+            Some(Waypoint::Site(i)) => SITES[i].name,
+            Some(Waypoint::Hunt(r, _)) => super::LEGENDS[r].name,
+            Some(Waypoint::Pin(_)) => "Waypoint",
+            Some(Waypoint::Rescue(n, _)) => SCOUTS[n],
+            None => SITES[self.objective()].name,
+        }
+    }
+    pub fn task_progress(&self) -> [u32; 6] {
+        [
+            self.stats.harvested,
+            self.stats.stealth,
+            self.stats.relics,
+            self.stats.alarms,
+            self.stats.camps,
+            self.stats.meals,
+        ]
+    }
+    pub fn level(&self) -> u32 {
+        1 + self.xp / 260
+    }
+    pub fn points(&self) -> u32 {
+        (self.level() - 1)
+            .min(SKILL_COUNT as u32)
+            .saturating_sub(self.skills.iter().filter(|b| **b).count() as u32)
+    }
+    pub fn has(&self, skill: Skill) -> bool {
+        self.skills[skill as usize]
+    }
+    pub fn can_learn(&self, i: usize) -> bool {
+        self.points() > 0 && !self.skills[i] && (i.is_multiple_of(5) || self.skills[i - 1])
+    }
+    pub fn weapon(&self) -> usize {
+        self.slots[self.selected]
+    }
+    pub fn gun(&self) -> Weapon {
+        self.configured(self.weapon())
+    }
+    pub fn flames(&self) -> usize {
+        self.tithes.iter().filter(|s| s.recovered).count()
+    }
+    pub fn max_hp(&self) -> f32 {
+        100. + 5. * self.flames() as f32
+            + if self.has(Skill::Toughness) { 35. } else { 0. }
+            + if self.broth > 0. { 40. } else { 0. }
+    }
+    pub fn max_kits(&self) -> u32 {
+        if self.has(Skill::Medicine) { 8 } else { 5 }
+    }
+    pub fn max_grenades(&self) -> u32 {
+        if self.has(Skill::Saboteur) { 10 } else { 5 }
+    }
+    pub fn capacity(&self, id: usize) -> u16 {
+        let n = WEAPONS[id].reserve;
+        if self.has(Skill::Bandolier) { n + n / 2 } else { n }
+    }
+    pub fn load_time(&self) -> f32 {
+        self.gun().load
+    }
+    pub fn damage(&self, id: usize) -> f32 {
+        self.configured(id).damage
+    }
+    pub fn ammo(&mut self, fraction: f32) {
+        for (i, w) in WEAPONS.iter().enumerate() {
+            self.spare[i] = (self.spare[i] + (w.reserve as f32 * fraction).ceil() as u16).min(self.capacity(i));
+        }
+    }
+    pub fn provision(&mut self) {
+        self.ammo(2.);
+        self.kits = self.kits.max(3);
+        self.grenades = self.grenades.max(3);
+        self.hp = self.max_hp();
+    }
+    pub fn upgrade_price(&self, id: usize) -> (u32, u32) {
+        let rank = self.ranks[id] as u32;
+        (65 * rank, rank)
+    }
+    pub fn equip(&mut self, id: usize, slot: usize) -> bool {
+        if self.ranks[id] == 0 {
+            if id >= FIRST_RELIC || self.scrap < WEAPONS[id].price {
+                return false;
+            }
+            self.scrap -= WEAPONS[id].price;
+            self.ranks[id] = 1;
+        }
+        if let Some(old) = self.slots.iter().position(|&k| k == id) {
+            self.slots.swap(old, slot);
+        } else {
+            self.slots[slot] = id;
+        }
+        self.selected = slot;
+        true
+    }
+    pub fn upgrade(&mut self, id: usize) -> bool {
+        let (price, hides) = self.upgrade_price(id);
+        if self.ranks[id] == 0 || self.ranks[id] >= 3 || self.scrap < price || self.hides < hides {
+            return false;
+        }
+        self.scrap -= price;
+        self.hides -= hides;
+        self.ranks[id] += 1;
+        true
+    }
+    pub fn can_cook(&self, id: usize) -> bool {
+        let recipe = RECIPES[id];
+        self.meat >= recipe.meat
+            && self.herbs >= recipe.herbs
+            && match id {
+                0 => self.hp < self.max_hp() || self.kits < self.max_kits(),
+                4 => self.kits < self.max_kits(),
+                _ => true,
+            }
+    }
+    pub fn cook(&mut self, id: usize) -> bool {
+        if !self.can_cook(id) {
+            return false;
+        }
+        let recipe = RECIPES[id];
+        self.meat -= recipe.meat;
+        self.herbs -= recipe.herbs;
+        let duration = if self.trophy(1) { 1.5 } else { 1. };
+        match id {
+            0 => {
+                self.hp = (self.hp + 65.).min(self.max_hp());
+                self.kits += 1;
+            }
+            1 => self.tea += 360. * duration,
+            2 => {
+                self.broth += 480. * duration;
+                self.hp = self.max_hp();
+            }
+            3 => self.stew += 300. * duration,
+            _ => self.kits += 2,
+        }
+        self.kits = self.kits.min(self.max_kits());
+        self.stats.meals += 1;
+        true
+    }
+}

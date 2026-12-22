@@ -1,0 +1,698 @@
+mod atlas;
+mod campaigns;
+mod draw;
+mod forge;
+mod hud;
+mod hunts;
+mod keymap;
+mod letters;
+mod menus;
+mod symbols;
+use crate::{game::*, math::*, render::Camera, save::Settings, world::*};
+pub use draw::Canvas;
+use draw::*;
+use glam::{Vec2, vec2 as v};
+use std::collections::HashSet;
+use symbols::{Glyph, site_icon};
+use winit::keyboard::KeyCode as Key;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Title,
+    Campaigns,
+    Confirm,
+    Play,
+    Pause,
+    Map,
+    Arsenal,
+    Bench,
+    Skills,
+    Journal,
+    Hunts,
+    Help,
+    Cook,
+    Settings,
+    Dead,
+    Won,
+}
+use Page::*;
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Action {
+    ResumeCampaign,
+    Restart(bool),
+    Inspect,
+    Fit,
+    NextGun(i32),
+    Keymap,
+    Choice(usize),
+    Page(Page),
+    Back,
+    Slot(usize),
+    Upgrade,
+    Option(usize, i32),
+    Travel,
+    Mark,
+    Reset,
+    Clear,
+    Archive,
+    LetterPin,
+    MarkHunt,
+}
+struct Button {
+    pos: Vec2,
+    size: Vec2,
+    action: Action,
+}
+impl Button {
+    fn contains(&self, p: Vec2) -> bool {
+        (p - self.pos).min_element() >= 0. && (self.pos + self.size - p).min_element() >= 0.
+    }
+}
+#[derive(Default)]
+pub struct Pointer {
+    pub pos: Vec2,
+    pub moved: bool,
+    pub click: bool,
+    pub right: bool,
+    pub middle: bool,
+    pub held: bool,
+    pub scroll: i32,
+}
+#[derive(Default)]
+pub struct Commands {
+    pub keys: HashSet<Key>,
+    pub pointer: Pointer,
+}
+impl Commands {
+    pub fn key(&self, k: Key) -> bool {
+        self.keys.contains(&k)
+    }
+}
+pub struct Ui {
+    pub page: Page,
+    forge: forge::Workbench,
+    pub selected: usize,
+    pub campaigns: crate::save::Campaigns,
+    restart: campaigns::Restart,
+    pub in_game: bool,
+    pub quit: bool,
+    pub settings_due: bool,
+    pub save_requested: bool,
+    keys_open: bool,
+    listening: Option<usize>,
+    archive: bool,
+    trail: Trail,
+    pub map: atlas::Atlas,
+    pub equipped: usize,
+    pub time: f32,
+    pub fps: u32,
+    pub saved_timer: f32,
+    pub error: Option<String>,
+    hot: Vec<Button>,
+    hovered: Option<Action>,
+    previous: Page,
+    guide_tab: usize,
+    feedback: Option<(String, f32)>,
+}
+impl Ui {
+    pub fn new(campaigns: crate::save::Campaigns) -> Self {
+        Self {
+            page: Title,
+            forge: Default::default(),
+            selected: 0,
+            campaigns,
+            restart: Default::default(),
+            in_game: false,
+            quit: false,
+            settings_due: false,
+            save_requested: false,
+            keys_open: false,
+            listening: None,
+            archive: false,
+            trail: Trail::default(),
+            map: atlas::Atlas::default(),
+            equipped: 0,
+            time: 0.,
+            fps: 0,
+            saved_timer: 0.,
+            error: None,
+            hot: vec![],
+            hovered: None,
+            previous: Title,
+            guide_tab: 0,
+            feedback: None,
+        }
+    }
+    pub fn title_scene(&self) -> bool {
+        !self.in_game
+    }
+    pub fn open(&mut self, page: Page, g: &mut Game) {
+        if self.page == Settings {
+            self.settings_due = true;
+        }
+        if matches!(page, Help | Settings) {
+            self.previous = self.page;
+        }
+        self.keys_open = false;
+        self.listening = None;
+        self.archive = false;
+        self.page = page;
+        self.selected = match page {
+            Campaigns => self.campaigns.active,
+            Hunts => match g.run.waypoint {
+                Some(Waypoint::Hunt(r, _)) => r,
+                _ => (0..4).find(|&r| !g.run.trophy(r)).unwrap_or(0),
+            },
+            Arsenal => g.run.weapon(),
+            Help => self.guide_tab,
+            Skills => (0..SKILL_COUNT).find(|&i| g.run.can_learn(i)).unwrap_or(0),
+            _ => 0,
+        };
+        self.feedback = None;
+        self.hovered = None;
+        self.hot.clear();
+        if page == Arsenal {
+            self.equipped = g.run.selected;
+        }
+        if page == Map {
+            self.map.enter(g);
+        }
+        if page == Play {
+            self.in_game = true;
+        }
+        if page == Title {
+            self.in_game = false;
+        }
+        if page == Pause {
+            self.save_requested = true;
+        }
+        g.cue(Sound::Page);
+    }
+    pub fn signal(&mut self, g: &mut Game) {
+        match g.signal {
+            Signal::Cook => self.open(Cook, g),
+            Signal::Death => self.open(Dead, g),
+            Signal::Victory => self.open(Won, g),
+            Signal::None => return,
+        }
+        g.signal = Signal::None;
+    }
+    fn back(&mut self, g: &mut Game) {
+        if self.keys_open {
+            self.show_keys(g);
+            return;
+        }
+        if self.page == Bench {
+            self.leave_bench(g);
+            return;
+        }
+        let target = match self.page {
+            Play => Pause,
+            Title | Won | Dead => return,
+            Confirm => {
+                self.open(Campaigns, g);
+                self.selected = self.restart.destination;
+                return;
+            }
+            Campaigns => Title,
+            Hunts => Journal,
+            Help | Settings => self.previous,
+            _ => Play,
+        };
+        self.open(target, g);
+    }
+    fn button(&mut self, p: Vec2, size: Vec2, a: Action) {
+        self.hot.push(Button { pos: p, size, action: a });
+    }
+    fn hint(&mut self, text: impl Into<String>) {
+        self.feedback = Some((text.into(), 2.86));
+    }
+    fn option(&mut self, i: usize, dx: i32, settings: &mut Settings) {
+        let d = dx as f32;
+        match i {
+            0 => settings.difficulty = (settings.difficulty as i32 + dx).rem_euclid(3) as usize,
+            1 => settings.sensitivity = (settings.sensitivity + d * 0.1).clamp(0.1, 4.),
+            2 => settings.invert = !settings.invert,
+            3 => settings.fov = (settings.fov + d * 2.).clamp(50., 94.),
+            4 => settings.shake = (settings.shake + d * 0.1).clamp(0., 1.),
+            5 => settings.volume = (settings.volume + d * 0.05).clamp(0., 1.),
+            6 => settings.music = (settings.music + d * 0.05).clamp(0., 1.),
+            7 => settings.brightness = (settings.brightness + d * 0.08).clamp(0.52, 1.85),
+            8 => settings.detail = (settings.detail as i32 + dx).rem_euclid(3) as usize,
+            9 => settings.fullscreen = !settings.fullscreen,
+            10 => settings.hints = !settings.hints,
+            11 => settings.show_fps = !settings.show_fps,
+            12 => settings.render_scale = (settings.render_scale as i32 + dx * 10).clamp(50, 100) as u32,
+            _ => (),
+        }
+        self.settings_due = true;
+    }
+    fn count(&self) -> usize {
+        match self.page {
+            Title => {
+                if self.campaigns.current().is_some() {
+                    5
+                } else {
+                    4
+                }
+            }
+            Pause => 7,
+            Campaigns => crate::save::SLOT_COUNT,
+            Confirm | Dead | Won => 2,
+            Journal if self.archive => TOWNS,
+            Hunts => LEGENDS.len(),
+            Skills => SKILL_COUNT,
+            Bench => OPTIONS,
+            Arsenal => WEAPON_COUNT,
+            Settings if self.keys_open => 20,
+            Settings => 13,
+            Cook => RECIPES.len(),
+            Help => 5,
+            _ => 1,
+        }
+    }
+    pub fn input(&mut self, w: &World, g: &mut Game, settings: &mut Settings, input: &Commands, dt: f32) {
+        self.time += dt;
+        self.saved_timer = (self.saved_timer - dt).max(0.);
+        if let Some((_, t)) = &mut self.feedback {
+            *t -= dt;
+            if *t <= 0. {
+                self.feedback = None;
+            }
+        }
+        if let Some(i) = self.listening {
+            self.capture_key(i, g, settings, input);
+            return;
+        }
+        let key = |k| input.key(k);
+        if key(Key::F11) {
+            settings.fullscreen = !settings.fullscreen;
+            self.settings_due = true;
+        }
+        if key(Key::F3) {
+            settings.show_fps = !settings.show_fps;
+            self.settings_due = true;
+        }
+        if key(Key::Escape) || key(Key::F1) && self.page == Help {
+            self.back(g);
+            return;
+        }
+        let p = &input.pointer;
+        if matches!(self.page, Play | Map | Arsenal | Bench | Skills | Journal | Hunts | Pause) {
+            for (k, page) in [
+                (Key::KeyM, Map),
+                (Key::KeyI, Arsenal),
+                (Key::KeyK, Skills),
+                (Key::KeyJ, Journal),
+                (Key::F1, Help),
+            ] {
+                if key(k) {
+                    self.open(if self.page == page { Play } else { page }, g);
+                    return;
+                }
+            }
+        }
+        if self.page == Play {
+            if key(Key::F5) {
+                self.save_requested = true;
+            }
+            return;
+        }
+        if p.moved || p.click {
+            self.hovered = self.hot.iter().rev().find(|b| b.contains(p.pos)).map(|b| b.action);
+            // The cost button is below the kit list. Moving the pointer to it
+            // must not replace the chosen preview with the last row.
+            if !matches!(self.page, Bench | Campaigns | Hunts)
+                && let Some(Action::Choice(i) | Action::Option(i, _)) = self.hovered
+            {
+                self.selected = i;
+            }
+        }
+        let mut action = if p.click { self.hovered } else { None };
+        let confirm = key(Key::Enter) || key(Key::NumpadEnter) || key(Key::Space) || key(Key::KeyE);
+        let dx =
+            (key(Key::ArrowRight) || key(Key::KeyD)) as i32 - (key(Key::ArrowLeft) || key(Key::KeyA)) as i32;
+        let mut dy =
+            (key(Key::ArrowDown) || key(Key::KeyS)) as i32 - (key(Key::ArrowUp) || key(Key::KeyW)) as i32;
+        if self.page != Map {
+            dy += p.scroll;
+        }
+        if dy != 0 || dx != 0 {
+            self.hovered = None;
+        }
+        if dy != 0 {
+            let step = match self.page {
+                Arsenal => 2,
+                Skills => 1,
+                _ => 1,
+            };
+            if self.keys_open {
+                self.selected =
+                    self.selected / 10 * 10 + (self.selected as i32 % 10 + dy).rem_euclid(10) as usize;
+            } else if self.page == Skills {
+                self.selected = self.selected / 5 * 5 + (self.selected as i32 % 5 + dy).rem_euclid(5) as usize;
+            } else {
+                self.selected = (self.selected as i32 + dy * step).rem_euclid(self.count() as i32) as usize;
+            }
+        }
+        match self.page {
+            Campaigns => {
+                self.selected = (self.selected as i32 + dx).rem_euclid(self.count() as i32) as usize;
+                if key(Key::KeyN) {
+                    action = Some(Action::Restart(false));
+                } else if key(Key::KeyG) {
+                    action = Some(Action::Restart(true));
+                } else if confirm {
+                    action = Some(Action::ResumeCampaign);
+                }
+            }
+            Hunts => {
+                if key(Key::KeyH) {
+                    action = Some(Action::Back);
+                } else if confirm {
+                    action = Some(Action::MarkHunt);
+                }
+            }
+            Journal => {
+                if key(Key::KeyH) {
+                    action = Some(Action::Page(Hunts));
+                } else if key(Key::Tab) {
+                    action = Some(Action::Archive);
+                }
+                if self.archive && confirm {
+                    action = Some(Action::LetterPin);
+                }
+            }
+            Map => {
+                if let Some(act) = self.map_input(g, w, input) {
+                    action = Some(act);
+                }
+            }
+            Bench => {
+                if let Some(a) = self.forge_input(input, dx, confirm) {
+                    action = Some(a);
+                }
+            }
+            Arsenal => {
+                if key(Key::Tab) {
+                    action = Some(Action::Inspect);
+                }
+                if dx != 0 {
+                    self.selected ^= 1;
+                }
+                for (i, k) in [Key::Digit1, Key::Digit2, Key::Digit3, Key::Digit4].iter().enumerate() {
+                    if key(*k) {
+                        self.equipped = i;
+                    }
+                }
+                if key(Key::KeyU) {
+                    action = Some(Action::Upgrade);
+                }
+            }
+            Skills => {
+                self.selected = (self.selected as i32 + dx * 5).rem_euclid(SKILL_COUNT as i32) as usize;
+            }
+            Settings if self.keys_open => {
+                if dx != 0 {
+                    self.selected = if self.selected >= 10 { self.selected - 10 } else { self.selected + 10 };
+                }
+                if key(Key::Tab) {
+                    action = Some(Action::Keymap);
+                }
+                if key(Key::KeyR) {
+                    action = Some(Action::Reset);
+                }
+            }
+            Settings => {
+                if key(Key::Tab) {
+                    action = Some(Action::Keymap);
+                }
+                if dx != 0 {
+                    action = Some(Action::Option(self.selected, dx));
+                }
+                if key(Key::KeyR) {
+                    action = Some(Action::Reset);
+                }
+            }
+            Help if dx != 0 => {
+                self.guide_tab = (self.guide_tab as i32 + dx).rem_euclid(self.count() as i32) as usize;
+                self.selected = self.guide_tab;
+            }
+            _ => (),
+        }
+        if confirm && !matches!(self.page, Map | Journal | Bench | Campaigns | Hunts) {
+            action = Some(Action::Choice(self.selected));
+        }
+        if let Some(a) = action {
+            self.execute(w, g, settings, a);
+        }
+    }
+    fn execute(&mut self, w: &World, g: &mut Game, settings: &mut Settings, a: Action) {
+        match a {
+            Action::ResumeCampaign => self.resume_campaign(w, g),
+            Action::Restart(plus) => self.request_restart(g, plus),
+            Action::Inspect => self.inspect(g, self.selected),
+            Action::Fit => self.install(g),
+            Action::NextGun(delta) => {
+                let id = (self.forge.id as i32 + delta).rem_euclid(WEAPON_COUNT as i32) as usize;
+                self.inspect(g, id);
+            }
+            Action::Page(page) => self.open(page, g),
+            Action::Back => self.back(g),
+            Action::Keymap => self.show_keys(g),
+            Action::Option(i, d) => {
+                self.option(i, d, settings);
+                g.cue(Sound::Click);
+            }
+            Action::Slot(i) => {
+                self.equipped = i;
+                g.cue(Sound::Click);
+            }
+            Action::Upgrade => {
+                let id = self.selected;
+                if g.run.upgrade(id) {
+                    self.hint(format!("{} improved to rank {}", WEAPONS[id].name, g.run.ranks[id]));
+                    g.cue(Sound::Skill);
+                    g.save_due = true;
+                } else {
+                    self.hint(if g.run.ranks[id] == 0 {
+                        "Unlock this weapon first"
+                    } else if g.run.ranks[id] == 3 {
+                        "Maximum rank"
+                    } else {
+                        "You need more scrap or hides"
+                    });
+                    g.cue(Sound::Click);
+                }
+            }
+            Action::Reset => {
+                if self.keys_open {
+                    settings.bindings = Default::default();
+                } else {
+                    *settings = crate::save::Settings::default();
+                }
+                self.settings_due = true;
+                g.cue(Sound::Click);
+            }
+            Action::Archive => {
+                self.archive = !self.archive;
+                self.selected = g.run.last_letter.unwrap_or_default();
+                if !self.archive {
+                    self.selected = 0;
+                }
+                self.hovered = None;
+                self.hot.clear();
+                g.cue(Sound::Page);
+            }
+            Action::MarkHunt => {
+                let id = self.selected;
+                if g.run.mark_hunt(w, id) {
+                    self.open(Play, g);
+                    self.save_requested = true;
+                    g.message(format!("{}    /    follow the trail", LEGENDS[id].name));
+                } else {
+                    self.hint("Trophy already claimed");
+                }
+            }
+            Action::LetterPin => {
+                let id = w.letters[self.selected];
+                if !g.run.used.contains(&id) {
+                    g.run.waypoint = Some(Waypoint::Pin(w.points[id].pos.flat()));
+                    g.cue(Sound::Click);
+                    self.hint("Hall marked on the atlas");
+                }
+            }
+            Action::Travel => self.fast_travel(w, g),
+            Action::Mark => self.mark(w, g),
+            Action::Clear => {
+                g.run.waypoint = None;
+                self.map.enter(g);
+                self.hint("Following the nearest available objective");
+            }
+            Action::Choice(i) => {
+                self.selected = i;
+                match self.page {
+                    Title => {
+                        let saved = self.campaigns.current().is_some();
+                        if i == 0 && (saved || self.campaigns.slots.iter().all(crate::save::Slot::empty)) {
+                            self.open(Play, g);
+                            self.save_requested = !saved;
+                        } else {
+                            match i - usize::from(saved) {
+                                0 => self.open(Campaigns, g),
+                                1 => self.open(Help, g),
+                                2 => self.open(Settings, g),
+                                _ => self.quit = true,
+                            }
+                        }
+                    }
+                    Campaigns | Hunts => g.cue(Sound::Click),
+                    Confirm if i == 1 => self.restart_campaign(w, g),
+                    Confirm => self.back(g),
+                    Pause => match i {
+                        0 => self.open(Play, g),
+                        1 => self.open(Map, g),
+                        2 => self.open(Arsenal, g),
+                        3 => self.open(Help, g),
+                        4 => self.open(Settings, g),
+                        5 => {
+                            self.save_requested = true;
+                            self.open(Title, g);
+                        }
+                        _ => {
+                            self.save_requested = true;
+                            self.quit = true;
+                        }
+                    },
+                    Dead | Won => {
+                        if self.page == Dead {
+                            g.respawn(w);
+                        }
+                        self.save_requested = true;
+                        self.open(if i == 0 { Play } else { Title }, g);
+                    }
+                    Settings if self.keys_open => self.key_choice(i, g, settings),
+                    Settings => {
+                        self.option(i, 1, settings);
+                        g.cue(Sound::Click);
+                    }
+                    Help => {
+                        self.guide_tab = i;
+                        g.cue(Sound::Click);
+                    }
+                    Arsenal => {
+                        let name = WEAPONS[i].name;
+                        if g.run.equip(i, self.equipped) {
+                            g.weapon_changed();
+                            g.save_due = true;
+                            g.cue(Sound::Reload);
+                            self.hint(format!("{name} equipped in slot {}", self.equipped + 1));
+                        } else if i >= FIRST_RELIC {
+                            self.hint(format!("Defeat {} to claim this weapon", WARDENS[i - FIRST_RELIC]));
+                        } else {
+                            self.hint("You need more scrap");
+                        }
+                    }
+                    Skills => {
+                        if g.run.can_learn(i) {
+                            g.run.skills[i] = true;
+                            if i == Skill::Toughness as usize {
+                                g.run.hp += 35.;
+                            }
+                            self.hint(format!("Learned {}", TALENTS[i].name));
+                            g.cue(Sound::Skill);
+                            g.save_due = true;
+                        } else if !g.run.skills[i] {
+                            self.hint(if g.run.points() == 0 {
+                                "Earn more XP for a skill point"
+                            } else {
+                                "Learn the skill above this one first"
+                            });
+                        }
+                    }
+                    Cook => {
+                        if g.run.cook(i) {
+                            self.hint(format!("Prepared {}", RECIPES[i].name));
+                            g.cue(Sound::Heal);
+                            g.save_due = true;
+                        } else {
+                            self.hint("Check ingredients, health and medkit space");
+                        }
+                    }
+                    _ => (),
+                }
+            }
+        }
+    }
+    pub fn draw(&mut self, c: &mut Canvas, w: &World, g: &Game, settings: &Settings, cam: Camera) {
+        self.hot.clear();
+        let p = g.run.pos.flat();
+        if (self.page == Map || self.page == Play && g.motion.mounted)
+            && (self.trail.end.distance_squared(g.run.target()) > 9.
+                || p.distance_squared(self.trail.start) > 9.
+                || self.page == Map && self.trail.end != g.run.target())
+        {
+            self.trail = w.trail(p, g.run.target());
+        }
+        match self.page {
+            Bench => self.draw_bench(c, g),
+            Hunts => self.draw_hunts(c, g, &settings.bindings),
+            Play => self.hud(c, w, g, settings, cam),
+            Title | Pause | Dead | Won => self.main_menu(c, g),
+            Confirm => self.draw_confirm(c),
+            Campaigns => {
+                self.frame(c, g);
+                self.draw_campaigns(c);
+            }
+            Map | Skills | Arsenal | Journal | Settings | Cook | Help => {
+                self.frame(c, g);
+                match self.page {
+                    Map => self.atlas(c, w, g, &settings.bindings),
+                    Skills => self.skills(c, g),
+                    Arsenal => self.arsenal(c, g),
+                    Journal if self.archive => self.letters(c, w, g),
+                    Journal => self.journal(c, w, g, &settings.bindings),
+                    Settings if self.keys_open => self.keymap(c, settings),
+                    Settings => self.settings(c, settings),
+                    Cook => self.cook(c, g),
+                    Help => self.guide(c, &settings.bindings),
+                    _ => (),
+                }
+            }
+        }
+        if let Some((text, _)) = &self.feedback {
+            // Keep the action hints below the divider readable while the
+            // message is displayed. Leave room for visible controls above it.
+            let y = if self.page == Journal { 535. } else { 817. };
+            let width = (c.width(text, Face::Body, 19., 0.) + 46.).clamp(284., 860.);
+            c.rect(800. - width * 0.5, y - 16., width, 32., alpha(INK, 0.97));
+            c.center(800., y, text, 19., GOLD);
+        }
+        if settings.show_fps {
+            c.right(1574., 20., &format!("{} FPS", self.fps), 17., TEAL);
+        }
+        if let Some(e) = &self.error {
+            c.center(800., 878., e, 20., RED);
+        } else {
+            #[cfg(target_arch = "wasm32")]
+            if crate::save::temporary() {
+                if self.page != Play || self.saved_timer > 0. {
+                    c.center(
+                        800.,
+                        878.,
+                        "Site data blocked    /    Saves last until you leave this page",
+                        18.,
+                        GOLD,
+                    );
+                }
+                return;
+            }
+            if self.saved_timer > 0. && self.page == Play {
+                c.right(1556., 875., &format!("Saved   /   Slot {}", self.campaigns.active + 1), 17., SILVER);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

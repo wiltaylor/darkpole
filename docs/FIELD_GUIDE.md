@@ -1,0 +1,185 @@
+# Darkpole field guide
+
+> My brother stands watch at Briar's End. I buried him last spring.
+>
+> — Yrsa, captain of Last Hearth
+
+Santa has become a lich. The twelve soul bells call the dead back to their posts. Four wardens hold the seals on his heart. You start behind the walls of Last Hearth, the only city still held by living elves.
+
+## First sortie
+
+1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest by the gunsmith.
+2. Open **I**, highlight the Vigil rifle and press **Tab**. The chest and your starting scrap cover a Night shroud. Fit it with **E** for a quiet approach, or keep the scrap toward a new gun.
+3. **M** opens the atlas. The gold diamond points to the next objective. The closest town, Briar's End, is about 440 m away as the crow flies. You can start in any region.
+4. Press **V** on the open street, steer through the north gate with the mouse and turn northwest. Keep the gold route on your radar. Dismount with **V** well short of the enemy.
+5. Hold **B** and look at the sentries to mark them. Find the red box on the horn post. Shoot the box or sneak close enough to cut the wire with **E**.
+6. Clear the garrison. If someone is hiding, walk to the soul bell and press **E** to reveal the remaining defenders for 24 seconds. Press **E** at the bell once no defenders remain. Its light turns blue, the town resupplies you and fast travel opens.
+
+**F1** opens a five-page guide during play. Use the arrow keys to change pages. Open **Settings → Controls** with Tab to change bindings or use toggle aim, sprint and crouch.
+
+## Keyboard and mouse
+
+These are the default physical QWERTY keys. In menus, use the mouse or the arrow keys and Enter. Esc goes back.
+
+| During play | Action |
+|---|---|
+| W A S D, mouse | Move and look |
+| Shift + W | Sprint on foot or boost the sled. Shift alone dives during a glide. |
+| Ctrl or C | Crouch, slide from a sprint or brake |
+| Space | Jump. In a high fall, tap again to open the glider. Tap once more to close it. |
+| V | Call and mount the iron sled on open ground, or dismount |
+| E | Talk, loot, dress game, gather herbs, use a fire, climb a tower or perform the nearby action |
+| Left mouse | Fire. Hold for automatic weapons. |
+| Right mouse | Aim or use the mounted optic |
+| 1–4 or mouse wheel | Switch weapon |
+| R / F / Q | Reload / knife attack / medkit |
+| B | Hold binoculars on an enemy or animal to tag it |
+| G | Throw a grenade. Hold to see the arc, release to throw. |
+| X | Throw one piece of meat as bait. Hold to aim. |
+| Z or middle mouse | Throw a stone to distract a sentry. Hold to aim. |
+| T | Mark the nearest captive before your first rescue. Later, call or dismiss your current ranger outside combat. |
+| M / I / K / J | Atlas / arsenal / skills / journal |
+| J then H | Browse the four legendary hunts. Select with W/S and press Enter to track one. |
+| H / F1 / F3 | Toggle HUD / field guide / frame counter |
+| F5 / F11 | Save / toggle borderless fullscreen |
+| Esc | Pause and save, or close the current page |
+
+### Atlas
+
+Click a site, a moving flame or a point in the wilderness to set a waypoint. The atlas distinguishes straight-line distance from distance by trail. Solid gold follows roads. Dotted segments connect to the road or destination. Look for trees and walls on these stretches.
+
+| On the atlas | Action |
+|---|---|
+| Drag, wheel or + and − | Pan and zoom |
+| Tab, then Enter or E | Cycle settlements, then mark the selection |
+| C / R | Centre on yourself / reset zoom and position |
+| Backspace or Delete | Remove a custom waypoint and follow the next campaign objective |
+| Right click or F | Travel to a free settlement, visited camp or surveyed lookout outside combat |
+
+Settlements restore supplies. Camps are travel and cooking stops. Visit a camp on foot or by sled to unlock it. A high flyover lets you scout a settlement without claiming supplies or losing the marker.
+
+### Fly from a lookout
+
+Zoom in until the eye icons appear. Press **E** at the ladder to climb and tag nearby enemies, game and supplies. Stand in the glowing circle on the deck, face the direction of travel and press **E** again. The updraft launches you with the glider already open. Watch your height above ground. Steer with the mouse, hold **Shift** to dive and release it to level out. **Space** folds the glider. A long fall can kill you.
+
+You can also jump from a ledge and press **Space** in midair to open the glider. Right-click a surveyed lookout on the atlas outside combat to return to the deck. This keeps a separate waypoint active so you can fly towards it.
+
+## The four regions
+
+Liberate all three towns in one region to expose that region's warden. You can leave partway through and work on another region. The warden's soul ward turns shots away beyond **110 m**. Step inside that range, then watch for the warning signs.
+
+| Region | Towns | Warden and stronghold | Reward |
+|---|---|---|---|
+| Thornwald, southwest | Briar's End, Wolfcross, Hallowpine | Garran the Huntsman at The Antler Court | Hartpiercer, a repeating crossbow that pierces enemies |
+| The Pale Mere, southeast | Glasswick, Saltwake, Widow's Rest | Mother Rime at Shard Basilica | Winterbite, a freezing carbine |
+| Cinder March, northeast | Scoria, Blackflue, Ashen Row | Voss the Bellfounder at Iron Vespers | Brimstone, an incendiary shotgun |
+| The White Spine, northwest | Choirfell, Rook Pass, Dirge Vale | The Starved Bishop at The Ossuary | Last Rites, an arc rifle |
+
+The antlered mask, ice rose, furnace bell and skull in the organ pipes identify the four keeps from the air. Each changes colour when its warden falls.
+
+Garran lowers his antlers before charging. Dodge across his path. Leave the circles of ice when Mother Rime sings and watch the sky for Voss's falling embers. The Bishop draws strength from his congregation. Take down the summoned troops.
+
+Defeating a warden frees the region, puts living guards on its roads and grants its weapon in the arsenal. After all four, follow the gold diamond to **Crown of Midnight**. Santa has more than one way to come back from the dead.
+
+<details>
+<summary>Help with the last fight</summary>
+
+Move across the red rails before the Black Sleigh arrives. When Santa drops, turn toward the bell. Shoot the exposed heart or use **E** at the bell within **22 seconds**. If he rises, knock him down again. The heart can be reached from the courtyard.
+
+After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Weapons, upgrades, crafted kits, loadout, XP and skills carry over. Enemies deal 16% more damage, and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
+
+</details>
+
+## Ways into a town
+
+- **Quiet approach.** Crouch out of sight. A stone draws one idle sentry toward the sound. Look for a gold question mark. Approach an unaware elf and use **E** for a silent takedown. A suppressed shot can still be heard within a few paces.
+- **Sabotage.** The intact horn can call three more defenders in about seven seconds. Shooting the alarm box is quicker, cutting the wire attracts less attention. Red powder kegs explode when shot.
+- **Full assault.** Ramming a group with a boosted sled buys room to dismount. Use walls, market stalls and the two open halls as cover. Loot the fallen between engagements.
+- **Garrison record.** An unaware garrison earns you an extra 55 scrap and 75 XP on liberation. If the guards were alerted but reserves never arrived, you get 25 scrap and 35 XP. A full assault still earns the normal liberation reward. The atlas remembers the highest alert reached, including after a retreat.
+- **Specialists.** Thornwald sawyers throw three blades. Aim over the Rimeguard's shield or flank it. Cinder March powder bearers explode shortly after death. In the Spine, follow the violet healing threads back to the cantor.
+
+## Guns and skills
+
+You carry four weapons at once. In **I**, select a slot with **1–4**, highlight a weapon and press **E** or **Enter** to buy or equip it. Clicking a weapon also buys or equips it. An equipped weapon moved to a different slot swaps places. **U** spends hides and scrap to raise base damage by 18% per rank, twice.
+
+| Starting slot | Weapon | Use |
+|---|---|---|
+| 1 | Vigil | Automatic service rifle |
+| 2 | Mercy | Silenced pistol with unlimited spare ammunition. Reload the magazine as usual. |
+| 3 | Undertaker | Pump shotgun for close quarters |
+| 4 | Yew | Silent hunting bow with a chance to recover ammunition |
+
+Buy the Icicle machine pistol, Hangman revolver, Black Glass sniper rifle, Knell auto shotgun, Furnace machine gun or Saint's Ruin rocket launcher with scrap. The four wardens account for the other four weapons.
+
+**Gunsmith.** Highlight a weapon and press **Tab** in the arsenal. Drag or use A/D to rotate it. Right click resets the view. Q/R cycles weapons. W/S or a click previews a kit. Press E to craft and fit it. Each weapon takes one kit. Switching between kits you own for that weapon is free.
+
+- Night shroud trades 12% damage for quiet fire and no muzzle flash. The pistol, bow and crossbow offer Ember tips instead. The launcher takes a Splinter shell for a wider blast.
+- Rook glass increases zoom by 65% and halves aimed spread.
+- Iron brace reduces recoil by 55% and hip spread by 45%.
+- Quicklock shortens the reload by 25% and the firing cycle by 20%, with 15% more recoil.
+
+**Skills.** Earn a point every 260 XP until you have enough for all 15 skills. Spend points in **K**, from the top down in each branch. Marksman improves weapons and boss damage. Survivor helps you sprint, heal and withstand hits. Stalker improves tracking, harvests, stealth and explosives.
+
+## Hunting and cooking
+
+Follow tracks in the snow. A wounded animal leaves a blood trail. Reindeer and snow hares flee, while wolves and polar bears fight back. Use **E** beside a carcass for meat and hides. Redwort grows in the wild. Gather it with **E**.
+
+Meat bait attracts nearby predators. Throw it beside an enemy post to draw wolves or a bear into a fight. Grave hounds will investigate meat but stay loyal to the dead. Recover uneaten bait with **E**.
+
+Use **E** at a fire to open the kettle. Food takes effect as soon as you cook it. Durations count down during play.
+
+| Recipe | Meat | Redwort | Effect |
+|---|---:|---:|---|
+| Seared venison | 1 | 0 | Heal up to 65 and gain one medkit |
+| Ember tea | 0 | 2 | Sprint without spending stamina for 6 minutes |
+| Hunters' broth | 2 | 1 | Heal fully and add 40 maximum health for 8 minutes |
+| Berserker stew | 3 | 2 | Gain 30% damage for 5 minutes |
+| Redwort poultice | 0 | 3 | Pack two medkits, up to your carrying limit |
+
+### The Old Hunt
+
+Press **J**, then **H**. Select an animal with W or S and press Enter to mark its first sign. You can also click the pale blue hunting symbols on the zoomed atlas. Follow the pulsing blue prints and press **E** at each of three signs. The last one draws out the beast.
+
+| Animal | Region | Watch for | Trophy |
+|---|---|---|---|
+| Briarheart | Thornwald | Step aside when the antlers drop. | Red tine increases sprint and glide speed by 12%. |
+| The Ninth Hare | The Pale Mere | Leave the blue circle before the hare blinks away. | Silver paw extends tea, broth and stew by 50%. |
+| Kilnjaw | Cinder March | The wolf circles before rushing. Stay clear of its burning trail. | Coal fang shortens reload times by 15%. |
+| The Bell Eater | The White Spine | Get clear of the bear and dodge the wave of frost in front of it. | Iron hide reduces damage taken by 10%. |
+
+Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophies hang on the shrine behind Edda by the fortress fire. Their effects last for the rest of this campaign. Leaving a hunt unfinished is safe. Your progress, the animal's remaining health and even an unclaimed kill persist. If you lose the mark, select that hunt in the journal again.
+
+## Optional expeditions
+
+**Rescue the rangers.** Press **T** to locate the first prisoner. Free them at the stocks with **E**. The last ranger you rescue is your companion. Crouch to have them hold fire. Revive a downed ranger up close with **E** and a medkit. All 12 rescues increase the health of your active companion. Zoom in on the atlas to find the other prisons.
+
+**Return the four hearth flames.** Mark a moving flame on the atlas. Shoot the lantern on the tithe sled, hit it with rockets or ram it at speed. Once it stops, put down the escort. Press **E** at the sled to recover the flame. Each one adds 5 permanent maximum health for this campaign and lights a lantern at the north gate of Last Hearth.
+
+**Read the last post.** One of the two open halls in each town contains a letter. Loot the chest inside. Press **J**, then **Tab**. Select a missing letter and press Enter to mark its hall. Collect all twelve for 250 scrap and 240 XP. Take the letter from Briar's End back to Yrsa.
+
+**Finish contracts.** The journal tracks six standing contracts. Rewards arrive automatically. Watch for blue relics at shrines and among the frozen ships.
+
+## Saves and troubleshooting
+
+**Campaign slots.** The first game starts in slot one. Choose **Continue** to resume the last slot. From **Campaigns**, click a row or select it with W or S, then press Enter to play it. An empty slot starts a fresh campaign. Use **N** on an occupied slot to replace it after confirmation. If several campaigns are complete, continue the one you want to carry over, then save and return to the title screen before starting New Game +.
+
+**Saving.** The game saves every 25 seconds of play, on major progress, on pause, on losing focus during play and on exit from an active campaign. Press **F5** for a manual checkpoint. A status message or an error appears on the HUD.
+
+**Browser saves.** The web edition uses site data in the current browser profile. Each campaign has its own checkpoint and backup. Slots do not sync between browsers, devices, local test servers or the desktop game. Clearing site data removes saves. If storage is blocked, you can still play until you reload or close the tab.
+
+**Browser controls.** Click the campaign entry to enable audio and capture the mouse. Esc pauses and releases the pointer. If the browser denies capture, click **Click to take control**, or choose **Play without mouse capture** and turn with the arrow keys. Use **C** to crouch. Hardware acceleration is recommended. If WebGPU fails, [launch directly with WebGL 2](https://wiltaylor.github.io/darkpole/?renderer=webgl).
+
+| Desktop system | Default data folder |
+|---|---|
+| Linux | `$XDG_DATA_HOME/darkpole` or `~/.local/share/darkpole` |
+| Windows | `%LOCALAPPDATA%\Darkpole\Darkpole\data` |
+
+Slot one lives in the data folder. Slots two and three live in its `slot-2` and `slot-3` subfolders. Each slot uses `campaign.json` and keeps the previous valid save as `campaign.bak`. If loading fails, the game tries the backup. The root folder also stores shared preferences in `options.json` and the last slot number in `last-slot.json`. Copy the whole folder with the game closed to keep a separate backup. Set `DARKPOLE_SAVE_DIR` to choose a different data folder.
+
+A checkpoint preserves your progress, equipment, town defenders killed, alarms, discoveries, active food effects and companion selection. Loading puts you on a safe surface. Temporary effects, vehicle position, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+
+**If the game runs slowly**, lower render scale to 70% and set World detail to Low. F3 shows frame rate. Lower camera shake in Settings if the view feels too lively. Pilgrim reduces incoming damage. Hunter is the default. Nightmare increases it.
+
+**If the game will not open**, try launching from a terminal with `--windowed --size 1024x576 --scale 70 --mute`. Check that the graphics driver supports hardware acceleration. On Linux check that the ALSA runtime and a Vulkan driver are installed. Remove any graphics backend override. On a Linux PC with Vulkan support you can test it explicitly with `WGPU_BACKEND=vulkan ./darkpole`. The program can run without a sound device. To reset preferences, move `options.json` aside with the game closed.
+
+**If you lose the objective**, press M, then Delete. This cancels your custom marker. If you are at an occupied bell, listen to it with E. If a warden's keep is sealed, check that all three bells in that region are blue.

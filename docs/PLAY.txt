@@ -1,0 +1,61 @@
+D A R K P O L E     /     THE HOLLOW KING
+
+North Pole, the hundredth year of winter.
+Last Hearth is the only city of living elves.
+
+Play online at https://wiltaylor.github.io/darkpole/ in a desktop browser.
+Click Begin campaign and allow mouse capture. Esc releases it. C crouches.
+The web game saves in this browser's site data. Clearing that data removes
+your web saves. The desktop game has separate saves.
+
+From source, use just run for desktop or just web for a local web server.
+
+For desktop packages, extract the archive. On Windows, open Darkpole.exe.
+On Linux, run ./darkpole in this folder. The game plays offline with a keyboard and mouse. It needs
+a graphics driver with 3D acceleration. All game assets are in the executable.
+
+YOUR FIRST SORTIE
+
+Press Enter to begin. Move with W A S D and look with the mouse. The captain
+beside the fire is Yrsa. Press E to talk to her. Loot the supply chest to
+the right, then press V in the street to call the iron sled. Head north
+through the gate. The first town, Briar's End, lies to the northwest.
+
+Hold B to tag sentries. Cut or shoot the red alarm box before reinforcements
+arrive. Take out the garrison. Press E at the soul bell in the centre of town.
+If a guard is missing, using the bell reveals the remaining defenders.
+
+Choose any region. Free its three towns and kill its warden. Break all four
+seals to face Santa at the Crown of Midnight.
+
+For an aerial approach, zoom in on the atlas and find an eye icon. Press E at
+the ladder to survey the valley. On the platform, face the way you want to go
+and press E again. The updraft carries you above the treetops. Turn with the
+mouse and hold Shift to dive. Right click a surveyed tower to return to it.
+
+QUICK KEYS
+
+  Shift           Sprint, boost the sled or dive with the glider
+  Ctrl or C       Crouch, slide from a sprint or brake
+  Space           Jump, then tap again from a height to glide
+  Mouse buttons   Left fires, right aims, middle throws a distraction stone
+  1 to 4, wheel   Switch weapon
+  R / F / Q       Reload / knife / medkit
+  G / X / Z       Grenade / meat bait / stone. Hold to aim, release to throw.
+  E               Talk, loot, harvest, cook, climb or take down a sentry
+  T               Find your first captive, then call or dismiss your ranger
+  M               Atlas. Click to mark. Right click on a friendly site to travel.
+  I then Tab      Arsenal, then gunsmith
+  K / J           Skills / journal. Press Tab in the journal to read letters.
+  J then H        The Old Hunt. Select a legendary animal and press Enter.
+  F1              In-game field guide
+  F5              Save
+  F11             Fullscreen
+  Esc             Pause and save, or close the current menu
+
+The game autosaves. Choose Continue to resume, or Campaigns to switch between
+three slots. Select an empty slot for a separate campaign. After beating the
+King, press G in Campaigns to start New Game + in the selected slot.
+
+Open FIELD_GUIDE.md in a text editor for more controls, tactics, save locations
+and troubleshooting. Third-party notices are in the notices folder.

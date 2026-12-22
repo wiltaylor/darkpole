@@ -1,0 +1,6 @@
+/target
+/captures
+/dist
+/save
+*.tmp
+*.log

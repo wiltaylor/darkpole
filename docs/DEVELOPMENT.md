@@ -1,0 +1,130 @@
+# Building and checking Darkpole
+
+## Local build
+
+Use the directory containing `Cargo.toml`. The project uses Rust 2024 and was built with Rust and Cargo 1.97.1. The lockfile pins Rust dependencies. The first Cargo invocation needs a network connection or a populated local registry cache.
+
+```sh
+just run
+# Equivalent Cargo invocation
+cargo run --release --locked
+```
+
+On Linux you need a C toolchain, pkg-config, ALSA headers and libraries, a desktop display and GPU drivers. On Windows use the linker and SDK for your Rust toolchain. The game needs no separate asset folder at runtime. An unavailable audio output leaves the game playable in silence.
+
+For a playtest separated from your saves, select a new data directory before launch. On a Unix shell you can run the following.
+
+```sh
+DARKPOLE_SAVE_DIR="$(mktemp -d)" cargo run --release --locked -- --windowed --size 1280x720
+```
+
+| Launch option | Effect |
+|---|---|
+| `--size 1440x810` | Initial window size in physical pixels. Accepts 800×450 through 7680×4320. Without this option the game fits a 16:9 window up to 1440×810 on the current display. Offscreen rendering defaults to 1600×900. |
+| `--windowed` | Override saved fullscreen preference. |
+| `--scale 70` | Render 3D at 70% per dimension, keeping interface text at display resolution. Accepts 50–100. |
+| `--mute` | Skip audio device initialization. |
+| `--capture DIR` | Write PNG files of staged scenes using the real renderer. No player saves, input grab or audio output. |
+| `--scene title,fortress,bench` | Restrict capture or benchmarking to named scenes. The list is in `src/capture.rs`. |
+| `--benchmark` | Measure offscreen rendering, with 3 warm-up frames and 150 measured frames per scene. |
+
+## Browser build
+
+Install stable Rust with rustup, [just](https://github.com/casey/just), Bash, awk and Python 3. The build script adds `wasm32-unknown-unknown` if needed. If the exact `wasm-bindgen` CLI specified by `Cargo.lock` is missing, it installs it under `target/web-tools` with Cargo. That first build needs a network connection and can take several minutes. You can also put a matching prebuilt CLI on your PATH.
+
+```sh
+just web
+# Or choose a different local port
+just web 9000
+```
+
+Visit [the default local server](http://127.0.0.1:8000/) or your chosen port. Stop the server with Ctrl+C. Run `just web-build` to produce only `target/site/`. Serve that directory over HTTPS or a loopback HTTP server, with `.wasm` served as `application/wasm`. Opening the HTML file directly from disk will fail.
+
+The site uses relative URLs, includes fonts and third-party notices, and needs no account, server logic or external asset service. The generated index pairs the WASM and JavaScript with one build identifier. The browser builds terrain on one thread. It tries WebGPU first, with a WebGL 2 fallback. Append `?renderer=webgl` to test that path explicitly. The launcher uses the native renderer’s `hearth` capture for its background.
+
+### GitHub Pages
+
+`just publish` builds the site and pushes **only the generated files** to the `gh-pages` branch of `origin`. It uses a separate Git index, keeps the previous deployment as its parent and skips an identical build. It leaves your current branch and staged files in place. The source branch is pushed separately. Run this command only when you intend to deploy.
+
+To set up a new fork, push its source, run `just publish`, then choose **Settings → Pages → Deploy from a branch → gh-pages → / (root)** in the GitHub repository. The equivalent one-time setup with an authenticated GitHub CLI is below.
+
+```sh
+gh api --method POST 'repos/{owner}/{repo}/pages' -f 'source[branch]=gh-pages' -f 'source[path]=/'
+gh api 'repos/{owner}/{repo}/pages' --jq '.html_url'
+```
+
+## Architecture
+
+| Code | Responsibility |
+|---|---|
+| `src/main.rs`, `src/app.rs`, `src/controls.rs` | Entry point, shared frame loop, key bindings, input edges, autosave and settings. |
+| `src/app/desktop.rs` | Desktop winit events, window, pointer capture and focus. |
+| `src/app/browser.rs`, `web/` | WASM interface, browser presentation, input, mouse capture and Web Audio scheduling. |
+| `src/world/` | The fixed-seed world, height field, settlement layouts, spatial tiles, solid geometry, roads, tithe routes and hunting trails. |
+| `src/game/` | Persistent campaign data, movement, combat, AI, companion, travel, waypoints, loot, recipes, alarms, legendary hunts and bosses. |
+| `src/render/` | wgpu scene preparation, mesh construction, actor poses, weapon models, particles, shadows, sky, snow and post-processing. |
+| `src/ui/` | The font and terrain atlases, batched interface drawing, HUD, journal, campaign picker, settings, menus and keyboard navigation. |
+| `src/audio.rs`, `src/audio/score.rs` | Stereo synthesis, sound cues, environmental sounds, regional themes and combat layers for CPAL and Web Audio. |
+| `src/save.rs` | JSON validation, slots, file and browser storage, replacement and backup recovery. |
+| `src/capture.rs`, `tools/reel.rs` | Repeatable screenshot setups and a scripted demonstration of game actions. |
+
+`World` is built once. Terrain samples are four metres apart. A tile covers 128 metres. Four mesh resolutions share the terrain data and use skirts between levels. Extra terrain extends beyond the playable ±3,200 m boundary. The atlas, terrain, enemies and collision system use the same coordinates.
+
+The shared game loop limits a frame's simulated duration to 120 ms, then divides it into steps of at most 10 ms. Mouse movement and key edges are consumed once per frame. Held controls carry through subsequent steps. Vehicle collision subdivides displacement again to keep a boosted sled from passing through thin scenery.
+
+`Run` is the checkpoint. `Game` carries active actors, effects, sounds and movement state. Opening a menu stops simulation. Some save fields refer to world point or actor indices. When editing generation order, preserve those identifiers or provide a save migration. New optional fields use Serde defaults. The first campaign slot is the original root data folder. Other slots have independent temporary files and backups.
+
+## Verification
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo clippy --locked --target wasm32-unknown-unknown --bin darkpole -- -D warnings
+cargo test --locked
+cargo test --release --locked
+cargo test --release --locked journey_from_the_fortress_to_the_throne -- --nocapture
+cargo test --release --locked from_first_tracks_to_a_trophy -- --nocapture
+cargo test --release --locked lookout
+```
+
+The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The separate journey test uses an automated navigator with knowledge of the world. It uses the game's movement, combat and interaction controls from spawn through victory. It can die and respawn. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest. These tests do not predict human completion times.
+
+To exercise graphics and shaders on a machine with a GPU backend, run the following.
+
+```sh
+cargo run --release --locked -- --capture captures/check --size 1920x1080 --scene title,fortress,legion,bench,atlas,kilnjaw,spoor,king
+cargo run --release --locked -- --capture captures/flight --scene wind,wind_map,launch,dive,court,basilica,vespers,choir,crown
+cargo run --release --locked -- --benchmark --size 1920x1080 --scale 70
+```
+
+The benchmark draws a repeatable scene without desktop presentation, AI simulation, frame limiting or framebuffer readback. For the frame rate during play, press **F3**.
+
+To regenerate the optional one-minute preview, install FFmpeg with H.264 and AAC encoding support, then run the ignored test explicitly.
+
+```sh
+cargo test --release --locked gameplay_reel -- --ignored --nocapture
+```
+
+The result is `captures/reel/gameplay.mp4` at 1600×900 and 60 frames per second. The film uses staged game states, simulated controls, rendered frames and the game's stereo synthesizer. Set `DARKPOLE_DRAFT=1` for a 960×540 preview. Rendering needs a GPU backend. The player campaign stays untouched.
+
+## Packaging from Linux x86-64
+
+The release script stages the executable, controls, field guide and third-party notices, then computes SHA-256 checksums. It uses Bash, Python 3, GNU tar, gzip, zip, binutils and the Rust toolchain. Keep the packaged build separate from active save folders.
+
+| Command | Output in `dist/` |
+|---|---|
+| `tools/package.sh linux` | Native Linux archive and extracted standalone game. Requires the build host's libc baseline. |
+| `tools/package.sh portable` | Linux archive and extracted game using cargo-zigbuild and Zig, targeting glibc 2.31. The recipient supplies ALSA and graphics drivers. |
+| `tools/package.sh windows` | Windows x64 ZIP using the Rust `x86_64-pc-windows-gnu` target and a MinGW-w64 toolchain including windres and strip. |
+| `tools/package.sh source` | Source, fonts and notices, manifests, guides, tools and example images. No saves, generated build directory, binaries or MP4. |
+| `tools/package.sh all` | Portable Linux, Windows and source archives. |
+
+The two Linux modes use the same output filename. Run the desired one last. After a complete build, verify the packages from the project root.
+
+```sh
+(cd dist && sha256sum -c SHA256SUMS)
+```
+
+Linux testing included desktop play on a GeForce RTX 4060 Laptop GPU using Vulkan, offscreen rendering on Intel Iris Xe using Vulkan and offscreen software OpenGL through Mesa. Forcing the NVIDIA OpenGL backend on this machine failed at device creation. Default selection used Vulkan. The renderer tries other compatible devices if creation fails. A `WGPU_BACKEND` override limits which devices it can try.
+
+Windows builds were cross-compiled and checked under Wine. Native Windows and physical audio equipment remain outside that test setup.

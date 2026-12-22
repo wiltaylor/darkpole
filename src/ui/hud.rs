@@ -1,0 +1,797 @@
+use super::atlas::{cursor, distance, site_color};
+use super::*;
+use crate::controls::{Bind, Bindings};
+use crate::world::PointKind;
+use glam::Vec3;
+use std::f32::consts::{PI, TAU};
+
+const CENTER: Vec2 = Vec2::new(800., 450.);
+impl Ui {
+    pub(super) fn hud(&mut self, c: &mut Canvas, w: &World, g: &Game, settings: &Settings, cam: Camera) {
+        let run = &g.run;
+        let b = &settings.bindings;
+        let scope = run.gun().scoped() && g.hands.ads > 0.82;
+        let scan = g.hands.focus > 0.74;
+        let focus = scope || scan;
+        if focus {
+            reticle(c, g, scope);
+        } else {
+            c.fade(-c.origin, v(c.screen.x, 190. + c.origin.y), alpha(INK, 0.66), alpha(INK, 0.), false);
+            c.fade(
+                v(-c.origin.x, 719.),
+                v(c.screen.x, 181. + c.origin.y),
+                alpha(INK, 0.),
+                alpha(INK, 0.82),
+                false,
+            );
+            self.compass(c, w, g);
+            self.objective(c, b, g);
+            self.status(c, w, g, b);
+        }
+        let dot = cam.forward();
+        let (size, shift) = (c.screen, c.origin);
+        let project = |q| cam.on_screen(q).map(|v| v * size - shift);
+        let mut closest_focused = None;
+        let mut focus_score = 0.955;
+        let mut seen = 0f32;
+        for &i in &g.active {
+            let a = &g.actors[i];
+            let d = a.pos.distance(cam.eye);
+            let dir = (a.center() - cam.eye).normalize_or_zero();
+            let aim = dot.dot(dir);
+            if a.hp <= 0. {
+                if !a.looted
+                    && d < if a.kind.wild() { 65. } else { 12. }
+                    && let Some(q) = project(a.pos + Vec3::Y * 0.61)
+                {
+                    c.icon(if a.kind.wild() { Glyph::Hide } else { Glyph::Cache }, q, 8., alpha(IVORY, 0.72));
+                }
+                continue;
+            }
+            if !a.kind.passive() {
+                seen = seen.max(a.notice);
+            }
+            if !g.alive(i) || d > SIGHT_RANGE {
+                continue;
+            }
+            let tagged = a.tagged > 0.
+                || scan
+                || scope && g.warded(i)
+                || a.kind.wild() && run.has(Skill::Tracker) && d < 90.;
+            let sighted = d < 48. && a.can_see && a.aware() && !a.kind.passive();
+            let color = if a.kind.passive() && a.quarry().is_none() {
+                TEAL
+            } else if a.kind.wild() {
+                GOLD
+            } else {
+                RED
+            };
+            if let Some(q) = project(a.pos + Vec3::Y * (a.height() + 0.41)) {
+                if aim > focus_score && (sighted || tagged || d < 26.) && w.visible(cam.eye, a.head()) {
+                    focus_score = aim;
+                    closest_focused = Some((i, q));
+                }
+                if tagged || sighted {
+                    let size = if a.kind.boss() { 9. } else { 6. };
+                    if focus && a.tagged <= 0. && !w.visible(cam.eye, a.head()) {
+                        continue;
+                    }
+                    if a.investigate > 0. {
+                        c.disk(q, 12., alpha(INK, 0.85));
+                        c.center(q.x, q.y, "?", 20., GOLD);
+                    } else if a.quarry().is_some() {
+                        c.icon(Glyph::Horn, q, 10., ICE);
+                    } else if a.kind.boss() {
+                        c.icon(Glyph::Skull, q, 12., RED);
+                    } else {
+                        c.tri(q - v(size, 3.), q + v(size, -3.), q + v(0., size), color);
+                    }
+                    if a.hp < a.max_hp() && !a.kind.boss() && d < 73. {
+                        bar(c, q - v(21., -10.), v(42., 4.5), a.hp / a.max_hp(), color);
+                    }
+                }
+            }
+        }
+        for (r, s) in run.tithes.iter().enumerate() {
+            if s.recovered {
+                continue;
+            }
+            let d = cam.eye.distance(s.light());
+            let selected = run.waypoint == Some(Waypoint::Tithe(r));
+            if d > if focus {
+                SIGHT_RANGE
+            } else if selected {
+                217.
+            } else {
+                96.
+            } {
+                continue;
+            }
+            if let Some(q) = project(s.light() + Vec3::Y * 1.42)
+                && w.visible(cam.eye, s.light())
+            {
+                let color = if s.moving() { GOLD } else { TEAL };
+                c.disk(q, 11.5, INK);
+                c.icon(Glyph::Flame, q, 9.6, color);
+                if s.moving() {
+                    bar(c, q + v(-39., 15.), v(78., 5.), 1. - s.damage / TITHE_HP, color);
+                }
+                if d > 14. && (focus || d < 68.) {
+                    let text = format!(
+                        "{}   /   {}",
+                        if s.moving() { "Tithe sled" } else { "Hearth flame" },
+                        distance(d)
+                    );
+                    let width = c.width(&text, Face::Bold, 17., 0.) + 19.;
+                    c.rect(q.x - width * 0.5, q.y - 38., width, 23., alpha(INK, 0.82));
+                    c.center(q.x, q.y - 26., &text, 17., IVORY);
+                }
+            }
+        }
+        if let Some((id, q)) = closest_focused {
+            let a = &g.actors[id];
+            if (focus || a.tagged > 0.) && focus_score > 0.989 && (!a.kind.boss() || g.warded(id)) {
+                let name = if g.warded(id) {
+                    format!("Soul ward   /   Close to {WARD_RANGE:.0} m")
+                } else {
+                    a.name().to_owned()
+                };
+                let text = format!("{name}   /   {}", distance(a.pos.distance(cam.eye)));
+                let width = c.width(&text, Face::Bold, 17., 0.) + 22.;
+                c.rect(q.x - width * 0.5, q.y - 36., width, 23., alpha(INK, 0.82));
+                c.center(q.x, q.y - 24., &text, 17., IVORY);
+            }
+        }
+        if let Some(heart) = run.heart {
+            let k = heart.hp / HEART_HP;
+            let ink = if heart.remaining < 8. { RED } else { IVORY };
+            let position = heart_pos(w);
+            if let Some(q) = project(position + Vec3::Y * 1.62)
+                && q.y > 187.
+                && q.y < 729.
+            {
+                c.diamond(q, 13., INK);
+                c.icon(Glyph::Pin, q, 11., GOLD);
+            }
+            c.rect(480., 84., 640., 84., alpha(INK, 0.83));
+            c.title(800., 111., "Shatter the heart", 28., ink);
+            c.center(
+                800.,
+                143.,
+                &format!(
+                    "Shoot it or use {} up close      /      {:.1}s until he rises",
+                    b.name(Bind::Use),
+                    heart.remaining
+                ),
+                20.,
+                IVORY,
+            );
+            bar(c, v(480., 168.), v(640., 7.), k, RED);
+        }
+        if !focus {
+            self.markers(c, w, g, cam);
+            if seen > 0.02 && seen < 1. && g.combat <= 0. {
+                c.icon(Glyph::Eye, CENTER - v(0., 106.), 18., GOLD);
+                bar(c, CENTER - v(44., 81.), v(88., 3.), seen, GOLD);
+            }
+            if let Some(a) = g.nearest_boss.and_then(|i| g.actors.get(i))
+                && a.alive()
+            {
+                c.fade(v(438., 80.), v(724., 63.), alpha(DARK, 0.6), alpha(INK, 0.), false);
+                c.title(800., 104., a.kind.name(), 26., IVORY);
+                bar(c, v(517., 135.), v(566., 9.), a.hp / a.max_hp(), RED);
+                for j in 1..3 {
+                    c.rect(516. + j as f32 * 566. / 3., 132., 3., 14., GOLD);
+                }
+            }
+            if let Some(i) = g.alarm_town {
+                c.center(800., 115., &format!("Reinforcements in {:.1}s", g.alarm[i]), 23., RED);
+                bar(c, v(673., 139.), v(254., 5.), g.alarm[i] / 7.2, RED);
+            }
+            if let Some(a) = &g.banner {
+                let k = (a.time * 1.6).min(1.);
+                let y = if g.nearest_boss.is_some() || g.alarm_town.is_some() || run.heart.is_some() {
+                    231.
+                } else {
+                    155.
+                };
+                c.title(802., y + 2., &a.title, 40., alpha(INK, k));
+                c.title(800., y, &a.title, 40., alpha(IVORY, k));
+                c.center_label(801., y + 42., &b.explain(&a.line), 16., alpha(INK, k));
+                c.center_label(800., y + 40., &b.explain(&a.line), 16., alpha(GOLD, k));
+                c.divider(v(800., y + 68.), 296., alpha(FAINT, k));
+            }
+            if let Some(a) = &g.dialogue {
+                c.rect(408., 645., 784., 102., alpha(INK, 0.9));
+                c.rect(408., 645., 2., 102., GOLD);
+                c.label(431., 667., &a.title.to_uppercase(), 15., GOLD);
+                c.wrapped(431., 700., &b.explain(&a.line), 20., 734., IVORY);
+            }
+            if let Some(action) = g.prompt {
+                let text = action.text(g, w);
+                let key = b.name(Bind::Use);
+                let width = c.width(&text, Face::Bold, 21., 0.) + c.width(key, Face::Bold, 17., 0.) + 64.;
+                let x = 800. - width * 0.5;
+                let y = if g.dialogue.is_some() { 592. } else { 638. };
+                let enabled = action.usable(g, w);
+                c.rect(x, y - 22., width, 44., alpha(INK, 0.87));
+                let k = c.key(x + 11., y, key, if enabled { GOLD } else { GREY });
+                c.bold(x + 24. + k, y, &text, 21., if enabled { IVORY } else { SILVER });
+            }
+            if settings.hints
+                && run.seconds < 150.
+                && g.combat <= 0.
+                && g.dialogue.is_none()
+                && !g.motion.mounted
+                && g.site == Some(HOME)
+            {
+                let items = [
+                    (b.name(Bind::Use), "Interact"),
+                    (b.name(Bind::Ride), "Iron sled"),
+                    ("M", "Atlas"),
+                    ("F1", "Field guide"),
+                ];
+                let mut x = 545.;
+                c.fade(v(488., 811.), v(328., 52.), alpha(INK, 0.), alpha(INK, 0.58), true);
+                c.fade(v(816., 811.), v(303., 52.), alpha(INK, 0.58), alpha(INK, 0.), true);
+                for (k, word) in items {
+                    x += c.key(x, 837., k, IVORY) + 9.;
+                    c.bold(x, 837., word, 17., SILVER);
+                    x += c.width(word, Face::Bold, 17., 0.) + 28.;
+                }
+            }
+            for (i, t) in g.toast.iter().rev().enumerate() {
+                let y = if g.dialogue.is_some() { 547. } else { 675. } - i as f32 * 31.;
+                let k = t.time.min(0.5) * 2.;
+                c.fade(v(1150., y - 15.), v(408., 30.), alpha(INK, 0.), alpha(INK, 0.68 * k), true);
+                c.right(1542., y, &b.explain(&t.text), 19., alpha(IVORY, k));
+            }
+        }
+        // An attack can start behind the player or below the scope. Only
+        // show the warning while their feet are inside its actual lane.
+        let p = g.run.pos.flat();
+        let sleigh = g
+            .processions
+            .iter()
+            .filter(|s| !s.struck && s.threatened(p))
+            .map(|s| s.time_to(p))
+            .min_by(f32::total_cmp);
+        let danger = g
+            .hazards
+            .iter()
+            .filter(|h| h.pos.flat().distance_squared(p) < h.radius * h.radius)
+            .min_by(|a, b| a.remaining.total_cmp(&b.remaining));
+        let powder = g
+            .projectiles
+            .iter()
+            .filter(|b| {
+                b.kind == Missile::Grenade
+                    && b.life <= 1.15
+                    && b.pos.distance_squared(g.run.pos + Vec3::Y) < b.radius * b.radius
+            })
+            .map(|b| b.life)
+            .min_by(f32::total_cmp);
+        let warning = if let Some(t) = sleigh {
+            Some(("BLACK SLEIGH    /    SIDESTEP", t / 2.44, RED))
+        } else if let Some(t) = powder {
+            Some(("POWDER    /    MOVE AWAY", t / 1.15, RED))
+        } else if let Some(h) = danger {
+            Some((
+                if h.cold { "FRACTURING ICE    /    MOVE" } else { "FALLING FIRE    /    MOVE" },
+                h.remaining / h.duration,
+                if h.cold { ICE } else { RED },
+            ))
+        } else if let Some(id) = g.nearest_boss
+            && g.actors[id].kind == Kind::Huntsman
+            && g.actors[id].windup > 0.
+            && g.actors[id].pos.flat().distance_squared(p) > 5. * 5.
+        {
+            Some(("ANTLER CHARGE    /    DODGE", g.actors[id].windup / 0.76, RED))
+        } else {
+            None
+        };
+        if let Some((name, remain, color)) = warning {
+            let y = if g.banner.is_some() && !focus { 288. } else { 165. };
+            c.rect(623., y, 354., 42., alpha(INK, 0.85));
+            c.center_label(800., y + 20., name, 16., color);
+            bar(c, v(623., y + 39.), v(354., 3.), remain.clamp(0., 1.), color);
+        }
+        if g.hurt > 0.08 {
+            let d = heading(g.last_damage - run.yaw);
+            let p = CENTER + d * 136.;
+            c.tri(
+                p + d * 17.,
+                p - d * 3. + d.perp() * 18.,
+                p - d * 3. - d.perp() * 18.,
+                alpha(RED, g.hurt * 3.6),
+            );
+        }
+        if !focus && !g.motion.mounted && !g.motion.gliding && g.hands.ads < 0.73 {
+            let r = 6. + g.hands.kick * 12. + g.motion.sway * 3. + run.gun().cone(g.hands.ads) * 56.;
+            for j in 0..4 {
+                let d = heading(j as f32 * PI * 0.5);
+                c.line(CENTER + d * (r - 0.8), CENTER + d * (r + 7.4), 3.3, alpha(INK, 0.87));
+                c.line(CENTER + d * r, CENTER + d * (r + 6.7), 1.54, IVORY);
+            }
+            c.disk(CENTER, 1.8, IVORY);
+        }
+        if g.deflected > 0. && !g.fatal {
+            c.icon(Glyph::Shield, CENTER + v(0., 36.), 11., ICE);
+        } else if g.hit > 0. {
+            let color = if g.fatal {
+                RED
+            } else if g.headshot {
+                GOLD
+            } else {
+                IVORY
+            };
+            for i in 0..4 {
+                let d = heading(i as f32 * PI * 0.5 + PI * 0.25);
+                c.line(CENTER + d * 7., CENTER + d * 17., 2.51, alpha(color, g.hit * 11.));
+            }
+        }
+        if run.hp < run.max_hp() * 0.32 && run.kits > 0 && g.hands.heal <= 0. && g.prompt.is_none() {
+            let k = c.key(722., 569., b.name(Bind::Heal), RED);
+            c.bold(736. + k, 569., "Use medkit", 19., IVORY);
+        }
+    }
+    fn compass(&self, c: &mut Canvas, w: &World, g: &Game) {
+        let yaw = g.run.yaw;
+        let pos = g.run.pos.flat();
+        let dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+        for j in 0..72 {
+            let a = wrap(j as f32 * TAU / 72. - yaw);
+            if a.abs() > 1.24 {
+                continue;
+            }
+            let x = 800. + a * 259.;
+            let opacity = 1. - smooth(0.79, 1.24, a.abs());
+            if j % 9 == 0 {
+                c.center(x, 43., dirs[j / 9], if j % 18 == 0 { 22. } else { 16. }, alpha(IVORY, opacity));
+            } else {
+                c.rect(x, 45., 1.31, if j % 3 == 0 { 8. } else { 4. }, alpha(SILVER, opacity * 0.86));
+            }
+        }
+        c.tri(v(794., 18.), v(806., 18.), v(800., 28.), GOLD);
+        c.fade(v(489., 59.), v(311., 1.14), alpha(SILVER, 0.), alpha(SILVER, 0.68), true);
+        c.fade(v(800., 59.), v(311., 1.14), alpha(SILVER, 0.68), alpha(SILVER, 0.), true);
+        for (i, s) in SITES.iter().enumerate() {
+            if s.pos.distance(pos) > 1150. || s.pos == g.run.target() {
+                continue;
+            }
+            let a = wrap(bearing(s.pos - pos) - yaw);
+            if a.abs() <= 1.17 {
+                c.diamond(v(800. + a * 259., 59.), 4.8, site_color(g, i));
+            }
+        }
+        if let Some(site) = g.site
+            && let Some((id, pt)) = w.alarm(site)
+            && !g.run.used.contains(&id)
+            && !g.run.free[site]
+        {
+            let a = wrap(bearing(pt.pos.flat() - pos) - yaw);
+            if a.abs() <= 1.17 {
+                c.icon(Glyph::Alarm, v(800. + a * 259., 74.), 8., RED);
+            }
+        }
+        let delta = g.run.target() - pos;
+        if delta.length() > 8. {
+            let a = wrap(bearing(delta) - yaw).clamp(-1.22, 1.22);
+            let x = 800. + a * 259.;
+            c.diamond(v(x, 59.), 11., INK);
+            c.icon(Glyph::Pin, v(x, 59.), 9., GOLD);
+        }
+    }
+    fn objective(&self, c: &mut Canvas, b: &Bindings, g: &Game) {
+        let r = &g.run;
+        let here = g.site.filter(|&i| !r.free[i]);
+        let track = here.unwrap_or(r.objective());
+        let s = SITES[track];
+        let delta = g.run.target() - r.pos.flat();
+        let (line, name, detail, color) = if r.heart.is_some() {
+            (
+                "THE LAST BELL",
+                "King's heart",
+                format!("{}    /    Crown of Midnight", distance(delta.length())),
+                GOLD,
+            )
+        } else if let Some(i) = here {
+            if !r.open(i) {
+                let text = if i == CITADEL {
+                    format!("{} / 4 wardens slain", r.seals())
+                } else {
+                    format!("{} / 3 towns liberated", r.town_count(s.region))
+                };
+                ("SEALED", s.name, text, RED)
+            } else if let Some(boss) = s.boss() {
+                (if i == CITADEL { "SLAY THE LICH" } else { "SLAY THE WARDEN" }, boss, s.name.into(), RED)
+            } else {
+                let n = g.remaining(i);
+                (
+                    "LIBERATE",
+                    s.name,
+                    if n > 0 {
+                        format!("{n} defenders remain")
+                    } else {
+                        format!("Sever the soul bell   /   {}", b.name(Bind::Use))
+                    },
+                    if n > 0 { RED } else { GOLD },
+                )
+            }
+        } else if let Some(j) =
+            r.tithes.iter().position(|s| !s.recovered && s.pos.distance(r.pos) < 90.).or(match r.waypoint {
+                Some(Waypoint::Tithe(j)) => Some(j),
+                _ => None,
+            })
+        {
+            let sled = r.tithes[j];
+            let hint = if sled.moving() {
+                format!("{}    /    Shoot the lantern", distance(sled.pos.distance(r.pos)))
+            } else if sled.remaining() != 0 {
+                format!("Kill the escort    /    {} remain", sled.remaining())
+            } else {
+                format!("{}    /    {} to reclaim", distance(sled.pos.distance(r.pos)), b.name(Bind::Use))
+            };
+            ("TITHE SLED", FLAMES[j], hint, GOLD)
+        } else if let Some(Waypoint::Hunt(id, _)) = r.waypoint {
+            (
+                "THE OLD HUNT",
+                LEGENDS[id].name,
+                format!("{}    /    {}", distance(delta.length()), r.hunts[id].action(id)),
+                ICE,
+            )
+        } else {
+            let tag = if matches!(r.waypoint, Some(Waypoint::Rescue(..))) {
+                "RESCUE SCOUT"
+            } else if r.waypoint.is_some() {
+                "WAYPOINT"
+            } else if r.free[CITADEL] {
+                "THE POLE IS FREE"
+            } else if track == CITADEL {
+                "SLAY THE HOLLOW KING"
+            } else if s.kind == SiteKind::Keep {
+                "HUNT THE WARDEN"
+            } else {
+                "LIBERATE"
+            };
+            (
+                tag,
+                r.target_name(),
+                format!("{}     /     {} of 4 seals", distance(delta.length()), r.seals()),
+                GOLD,
+            )
+        };
+        c.fade(v(21., 24.), v(425., 121.), alpha(INK, 0.71), alpha(INK, 0.), true);
+        c.icon(if here.is_some() { site_icon(s.kind) } else { Glyph::Star }, v(58., 58.), 19., color);
+        c.label(91., 51., line, 15., color);
+        c.heading(89., 84., name, if name.len() > 19 { 22. } else { 27. }, IVORY);
+        c.text(91., 118., &detail, 19., SILVER);
+    }
+    fn markers(&self, c: &mut Canvas, w: &World, g: &Game, cam: Camera) {
+        let p = g.run.pos.flat();
+        let (size, shift) = (c.screen, c.origin);
+        let xy = |q: Vec3| cam.on_screen(q).map(|n| n * size - shift);
+        for bait in &g.baits {
+            if bait.pos.distance(cam.eye) < 70.
+                && let Some(q) = xy(bait.pos + Vec3::Y * 0.64)
+            {
+                c.icon(Glyph::Horn, q, 10., if bait.taken { RED } else { GOLD });
+            }
+        }
+        for (id, stage) in g.run.hunts.iter().copied().enumerate() {
+            if let Some(pos) = stage.target(w, id)
+                && pos.distance(p) < 22.
+                && !matches!(stage,HuntStage::Beast{hp,..} if hp>0.)
+                && let Some(q) = xy(w.ground(pos) + Vec3::Y * 1.56)
+            {
+                c.disk(q, 13., alpha(INK, 0.65));
+                c.icon(Glyph::Horn, q, 10., ICE);
+            }
+        }
+        let target = g.run.target();
+        let tq = w.ground(target);
+        let d = target.distance(p);
+        let mut pin = None;
+        if d > 22.
+            && !(d < 110. && matches!(g.run.waypoint, Some(Waypoint::Tithe(_))))
+            && g.combat <= 0.
+            && g.hands.throw <= 0.
+            && let Some(q) = xy(tq + Vec3::Y * 5.)
+        {
+            let x = q.x;
+            let y = q.y.clamp(253., 632.);
+            if x > 71. && x < 1530. {
+                let p = v(x, y);
+                c.diamond(p, 13., alpha(INK, 0.71));
+                c.icon(Glyph::Pin, p, 12., GOLD);
+                let label = distance(d);
+                let half = (c.width(&label, Face::Bold, 18., 0.) * 0.5).ceil() + 5.;
+                let dark = alpha(INK, 0.74);
+                c.rect(x - half, y + 15., half * 2., 24., dark);
+                c.fade(v(x - half - 8., y + 15.), v(8., 24.), alpha(INK, 0.), dark, true);
+                c.fade(v(x + half, y + 15.), v(8., 24.), dark, alpha(INK, 0.), true);
+                c.center(x, y + 27., &label, 18., IVORY);
+                pin = Some((p, half));
+            }
+        }
+        for &id in &g.markers {
+            if g.run.used.contains(&id) {
+                continue;
+            }
+            let pt = w.points[id];
+            let d = pt.pos.distance(cam.eye);
+            let (icon, color, h, range) = match pt.kind {
+                PointKind::Alarm(i) if !g.run.free[i] => (Glyph::Alarm, RED, 5.42, 84.),
+                PointKind::Prisoner(_) => (Glyph::Ranger, GOLD, 3.78, 103.),
+                PointKind::Ladder => (Glyph::Eye, TEAL, 3.91, 75.),
+                PointKind::Seal(i) if !g.run.free[i] && g.run.open(i) && g.remaining(i) == 0 => {
+                    (Glyph::Pin, GOLD, 3.96, 55.)
+                }
+                PointKind::Herb => (Glyph::Herb, TEAL, 1.23, if g.run.has(Skill::Tracker) { 90. } else { 9. }),
+                PointKind::Relic => {
+                    (Glyph::Star, TEAL, 2.74, if g.run.has(Skill::Tracker) { 90. } else { 29. })
+                }
+                PointKind::Cache if w.letters.contains(&id) => (Glyph::Letter, GOLD, 1.43, 24.),
+                PointKind::Cache => (Glyph::Cache, GOLD, 1.37, 16.),
+                PointKind::Fire => (Glyph::Camp, GOLD, 2.8, 15.),
+                _ => continue,
+            };
+            if d > range || d < 1.91 {
+                continue;
+            }
+            let pos = pt.pos + Vec3::Y * h;
+            if let Some(q) = xy(pos)
+                && q.distance(CENTER) > 21.
+                && q.y > 136.
+                && q.y < 790.
+                && !pin.is_some_and(|(p, half)| {
+                    (p.x - q.x).abs() < half + 14. && (-26.0..53.).contains(&(q.y - p.y))
+                })
+            {
+                c.disk(q, 13., alpha(INK, 0.68));
+                c.icon(icon, q, 9.1, color);
+            }
+        }
+        if let Some(a) = &g.scout
+            && a.visible()
+            && let Some(q) = xy(a.pos + Vec3::Y * if a.down() { 1.1 } else { 2.02 })
+            && q.distance(CENTER) > 29.
+            && q.y > 133.
+            && q.y < 799.
+        {
+            c.disk(q, 11., alpha(INK, 0.81));
+            if a.down() {
+                c.icon(Glyph::Cross, q, 7., RED);
+            } else {
+                c.icon(Glyph::Ranger, q, 8., TEAL);
+            }
+        }
+        for (i, ally) in w.allies.iter().enumerate() {
+            if !g.run.free[ally.site] || p.distance(ally.pos) > 18. {
+                continue;
+            }
+            if let Some(q) = xy(w.ground(ally.pos) + Vec3::Y * 2.08) {
+                c.diamond(q, 5.7, TEAL);
+                if p.distance(ally.pos) < 6. || i == 0 && g.run.seconds < 60. {
+                    let name = ally.given_name();
+                    c.center(q.x + 1., q.y - 19., name, 18., INK);
+                    c.center(q.x, q.y - 20., name, 18., IVORY);
+                }
+            }
+        }
+    }
+    fn status(&self, c: &mut Canvas, w: &World, g: &Game, b: &Bindings) {
+        let r = &g.run;
+        let p = r.pos.flat();
+        let radar = v(130., 765.);
+        let range = if g.motion.mounted || g.motion.gliding { 265. } else { 103. };
+        c.disk(radar, 90., alpha(INK, 0.83));
+        c.radar(radar, 82., p / (2. * LIMIT) + 0.5, range / (2. * LIMIT));
+        c.ring(radar, 83., 1.3, FAINT);
+        c.ring(radar, 87., 1.2, alpha(GOLD, 0.86));
+        c.center(130., 665., "N", 16., IVORY);
+        let dir = heading(r.yaw);
+        c.tri(
+            radar,
+            radar + heading(r.yaw - 0.63) * 81.,
+            radar + heading(r.yaw + 0.63) * 81.,
+            alpha(IVORY, 0.14),
+        );
+        c.line(radar, radar + dir * 78., 1., alpha(IVORY, 0.29));
+        if g.motion.mounted {
+            super::atlas::draw_trail(c, &self.trail, radar, p, 82. / range, true);
+        }
+        let at = |q: Vec2| radar + (q - p) * 82. / range;
+        for (i, site) in SITES.iter().enumerate() {
+            let q = at(site.pos);
+            if q.distance(radar) < 78. {
+                c.icon(site_icon(site.kind), q, 11., site_color(g, i));
+            }
+        }
+        for &id in &g.markers {
+            if g.run.used.contains(&id) {
+                continue;
+            }
+            let pt = w.points[id];
+            let q = at(pt.pos.flat());
+            if q.distance(radar) > 77. {
+                continue;
+            }
+            let (icon, color) = match pt.kind {
+                PointKind::Prisoner(_) => (Glyph::Ranger, GOLD),
+                PointKind::Fire => (Glyph::Camp, GOLD),
+                PointKind::Ladder => (Glyph::Eye, TEAL),
+                PointKind::Relic => (Glyph::Star, TEAL),
+                PointKind::Herb => (Glyph::Herb, TEAL),
+                PointKind::Alarm(i) if !r.free[i] => (Glyph::Alarm, RED),
+                PointKind::Cache if w.letters.contains(&id) => (Glyph::Letter, GOLD),
+                PointKind::Cache => (Glyph::Cache, IVORY),
+                _ => continue,
+            };
+            c.icon(icon, q, 6.3, color);
+        }
+        for s in &r.tithes {
+            let q = at(s.pos.flat());
+            if !s.recovered && q.distance(radar) < 76. {
+                c.disk(q, 8.5, INK);
+                c.icon(Glyph::Flame, q, 7.6, GOLD);
+            }
+        }
+        for &i in &g.active {
+            let a = &g.actors[i];
+            if !g.alive(i) {
+                continue;
+            }
+            let q = at(a.pos.flat());
+            if q.distance(radar) > 78. {
+                continue;
+            }
+            if a.kind.passive() && a.quarry().is_none() {
+                if r.has(Skill::Tracker) || a.tagged > 0. {
+                    c.diamond(q, 3.7, TEAL);
+                }
+            } else if a.tagged > 0. || a.aware() || a.pos.flat().distance(p) < 38. {
+                c.disk(q, 4.8, INK);
+                c.diamond(q, 4.5, RED);
+            }
+        }
+        if let Some(a) = &g.scout
+            && a.visible()
+        {
+            let q = at(a.pos.flat());
+            if q.distance(radar) < 79. {
+                c.disk(q, 4.7, INK);
+                c.diamond(q, 4., TEAL);
+            }
+            let color = if a.down() { RED } else { TEAL };
+            c.rect(235., 657., 248., 43., alpha(INK, 0.65));
+            c.icon(if a.down() { Glyph::Cross } else { Glyph::Ranger }, v(252., 674.), 10., color);
+            c.bold(272., 674., a.name, 19., color);
+            let status = if a.down() {
+                "DOWN"
+            } else if g.motion.crouch >= 0.25 {
+                "HOLD FIRE"
+            } else if a.aiming {
+                "COVERING"
+            } else {
+                "{scout}    /    DISMISS"
+            };
+            c.right(476., 674., &b.explain(status), 15., IVORY);
+            bar(c, v(241., 691.), v(236., 4.), a.hp / r.scout_health(w), color);
+        }
+        let q = radar + (at(r.target()) - radar).clamp_length_max(82.);
+        c.diamond(q, 7., INK);
+        c.icon(Glyph::Pin, q, 6.8, GOLD);
+        cursor(c, radar, r.yaw, 8., IVORY);
+        let col = if r.hp < 36. { RED } else { IVORY };
+        c.icon(Glyph::Cross, v(251., 764.), 12., col);
+        c.bold(272., 764., &format!("{:.0}", r.hp.ceil()), 29., col);
+        c.text(327., 765., &format!("/ {:.0}", r.max_hp()), 20., SILVER);
+        bar(c, v(241., 791.), v(242., 10.), r.hp / r.max_hp(), 0xc03131ff);
+        bar(c, v(241., 811.), v(242., 4.), g.motion.stamina / 100., if r.tea > 0. { GOLD } else { TEAL });
+        let kit = c.key(241., 841., b.name(Bind::Heal), SILVER);
+        c.icon(Glyph::Cross, v(259. + kit, 841.), 9., IVORY);
+        c.bold(276. + kit, 841., &r.kits.to_string(), 20., IVORY);
+        let nade = c.key(362., 841., b.name(Bind::Grenade), SILVER);
+        c.icon(Glyph::Grenade, v(380. + nade, 841.), 10., IVORY);
+        c.bold(398. + nade, 841., &r.grenades.to_string(), 20., IVORY);
+        let mut x = 244.;
+        for (name, t) in [("Tea", r.tea), ("Broth", r.broth), ("Stew", r.stew)] {
+            if t > 0. {
+                let text = format!("{} {}s", name, t.ceil() as u32);
+                c.bold(x, 723., &text, 17., GOLD);
+                x += c.width(&text, Face::Bold, 17., 0.) + 16.;
+            }
+        }
+        if r.points() > 0 {
+            c.right(1541., 57., &format!("K    /    {} skill points", r.points()), 18., GOLD);
+        }
+        if g.motion.mounted || g.motion.gliding {
+            if g.motion.gliding {
+                let altitude = (r.pos.y - w.height(p)).max(0.);
+                c.right(1537., 708., &format!("{altitude:.0} m above ground"), 21., IVORY);
+            }
+            c.right(1537., 760., &format!("{}  km/h", (g.speed() * 3.6) as u32), 45., IVORY);
+            c.right(
+                1537.,
+                817.,
+                &b.explain(if g.motion.mounted {
+                    "{sprint}   Boost      /      {ride}   Dismount"
+                } else {
+                    "{sprint}   Dive      /      {jump}   Close glider"
+                }),
+                21.,
+                GOLD,
+            );
+        } else if g.hands.throw > 0. {
+            if g.hands.throw == PIN {
+                let message = match g.hands.object {
+                    Throwable::Stone => "Release to throw stone    /    Distract a sentry".into(),
+                    Throwable::Bait => {
+                        format!("Release {} to throw bait    /    {} meat", b.name(Bind::Bait), r.meat)
+                    }
+                    Throwable::Grenade => b.explain("Release {grenade} to throw").into_owned(),
+                };
+                c.center(801., 544., &message, 19., INK);
+                c.center(800., 542., &message, 19., GOLD);
+            }
+        } else if g.hands.heal <= 0. {
+            let gun = r.gun();
+            let id = r.weapon();
+            let low = r.mag[id] == 0 || (r.mag[id] <= gun.mag / 4 && gun.mag > 4);
+            let count = format!("{:02}", r.mag[id]);
+            let reserve = if id == 1 { "INF".to_owned() } else { format!("{}", r.spare[id]) };
+            super::menus::silhouette(c, v(1331., 798.), 0.61, gun.style, alpha(SILVER, 0.92));
+            c.right(1476., 788., &count, 54., if low { RED } else { IVORY });
+            c.rect(1492., 775., 1.4, 39., FAINT);
+            c.bold(1507., 797., &reserve, 24., SILVER);
+            c.edge(1260., 827., 293., FAINT);
+            c.bold(1261., 850., gun.name, 21., IVORY);
+            for i in 0..4 {
+                let p = v(1432. + i as f32 * 34., 849.);
+                let col = if r.selected == i { GOLD } else { GREY };
+                c.outline(p.x, p.y - 12., 25., 24., col);
+                c.center(p.x + 12.5, p.y, &format!("{}", i + 1), 16., col);
+            }
+            if g.hands.reload > 0. {
+                c.center(800., 525., "Reloading", 18., IVORY);
+                bar(c, v(740., 546.), v(120., 3.8), 1. - g.hands.reload / r.load_time(), GOLD);
+            } else if low {
+                c.center(800., 522., &b.explain("{reload}    Reload"), 17., GOLD);
+            }
+        }
+        if g.motion.air && !g.motion.gliding && r.pos.y - w.height(p) > 2.7 {
+            c.center(800., 574., &b.explain("{jump}    Open glider"), 21., IVORY);
+        }
+    }
+}
+fn bar(c: &mut Canvas, p: Vec2, size: Vec2, progress: f32, col: Color) {
+    c.rect(p.x - 1., p.y - 1., size.x + 2., size.y + 2., alpha(INK, 0.87));
+    c.rect(p.x, p.y, size.x, size.y, 0x464548d9);
+    c.rect(p.x, p.y, size.x * progress.clamp(0., 1.), size.y, col);
+}
+fn reticle(c: &mut Canvas, g: &Game, scope: bool) {
+    let r = if scope { 381. } else { 422. };
+    for j in 0..128 {
+        let a = heading(j as f32 * TAU / 128.);
+        let b = heading((j + 1) as f32 * TAU / 128.);
+        let far = c.screen.length();
+        c.tri(CENTER + a * r, CENTER + a * far, CENTER + b * far, INK);
+        c.tri(CENTER + a * r, CENTER + b * far, CENTER + b * r, INK);
+    }
+    c.ring(CENTER, r, 7., DARK);
+    c.ring(CENTER, r + 7., 1., FAINT);
+    for j in 0..4 {
+        let d = heading(j as f32 * PI * 0.5);
+        c.line(CENTER + d * 7., CENTER + d * r, 1.9, INK);
+        c.line(CENTER + d * 148., CENTER + d * r, 5.1, INK);
+        for k in 1..6 {
+            let p = CENTER + d * k as f32 * 22.;
+            c.line(p + d.perp() * 5., p - d.perp() * 5., 1.8, INK);
+        }
+    }
+    c.disk(CENTER, 2.5, RED);
+    c.label(60., 66., if scope { "SCOPE" } else { "BINOCULARS" }, 19., GOLD);
+    c.text(60., 106., if scope { g.run.gun().name } else { "Look at a target to mark it." }, 20., SILVER);
+    c.right(1526., 814., &format!("{:.1} x", g.zoom()), 25., GOLD);
+}

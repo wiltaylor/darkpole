@@ -1,0 +1,90 @@
+# Darkpole — The Hollow King
+
+**[Play Darkpole in your browser](https://wiltaylor.github.io/darkpole/)** · [Gameplay reel](docs/gameplay.mp4) · [Field guide](docs/FIELD_GUIDE.md)
+
+> My brother stands watch at Briar's End. I buried him last spring.
+>
+> — Yrsa, captain of Last Hearth
+
+![Last Hearth, the last free city of the living elves](docs/shots/fortress.jpg)
+
+A single-player, open-world first-person shooter built in Rust. Santa has become a lich. His bells drag the dead out of the snow and send them back to work. The living elves have one city left.
+
+[Quick start](docs/PLAY.txt) · [Build and testing](docs/DEVELOPMENT.md) · [Screenshots](docs/shots/)
+
+## Play
+
+### Browser
+
+Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a desktop browser with hardware acceleration. Click **Begin campaign** and allow mouse capture. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
+
+The browser runs the Rust campaign as WebAssembly with WebGPU or WebGL 2. All three save slots and their backups live in this browser’s site data. Clearing that data removes them. Desktop saves are separate. If your browser has trouble with WebGPU, [use WebGL 2 directly](https://wiltaylor.github.io/darkpole/?renderer=webgl).
+
+### Desktop
+
+Install a recent stable Rust toolchain and [just](https://github.com/casey/just), then run the following in the repository root.
+
+```sh
+just run
+```
+
+You can also run `cargo run --release --locked`. For a smaller window and lighter GPU load, try `just run --windowed --size 1280x720 --scale 70`. The executable includes all game assets and plays offline with a keyboard, mouse and 3D graphics driver.
+
+Linux builds need a C linker, pkg-config and ALSA development files. On Debian or Ubuntu, install `build-essential pkg-config libasound2-dev`. On Arch, install `base-devel` and `alsa-lib`. Play in an X11 or Wayland session with a working graphics driver.
+
+### Host locally
+
+Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first build sets up the Rust WebAssembly target and matching binding generator. The [development guide](docs/DEVELOPMENT.md) covers prerequisites, publishing, tests, packaging for Linux and Windows, and regenerating the gameplay reel.
+
+## First night
+
+Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Visit the supply chest across the street, then call your sled with **V**. The north gate leads out to the first occupied town, Briar's End.
+
+Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
+
+| Action | Default controls |
+|---|---|
+| Move, look, sprint, crouch | WASD, mouse, Shift, C (or Ctrl on desktop) |
+| Shoot, aim, reload, switch | Left mouse, right mouse, R, 1–4 or wheel |
+| Grenade, distraction, bait | G, Z or middle mouse, X |
+| Interact, takedown, heal | E, E near an unaware enemy, Q |
+| Mount or leave sled, jump, glide | V, Space, Space again during a high fall |
+| Climb a lookout, launch, dive | E at the ladder, E on the deck, Shift in flight |
+| Atlas and fast travel | M, right click a haven, visited camp or surveyed lookout outside combat |
+| Arsenal and gunsmith | I, then Tab |
+| Skills, journal, legendary hunts | K, J, J then H |
+| Help, save, fullscreen, pause | F1, F5, F11, Esc |
+
+The game autosaves. Choose **Campaigns** on the title screen to switch between three slots. Each has an independent checkpoint and backup. The [field guide](docs/FIELD_GUIDE.md#saves-and-troubleshooting) covers locations, recovery, key rebinding and what survives a checkpoint.
+
+## Take back the Pole
+
+Ride, walk or glide across **6.4 × 6.4 km** of continuous country. The land and settlements have a fixed layout. No area transition interrupts a road trip. The atlas can guide you along the roads or mark a point of your choosing.
+
+| Province | Towns | Warden |
+|---|---|---|
+| Thornwald | Briar's End, Wolfcross, Hallowpine | Garran the Huntsman |
+| The Pale Mere | Glasswick, Saltwake, Widow's Rest | Mother Rime |
+| Cinder March | Scoria, Blackflue, Ashen Row | Voss the Bellfounder |
+| The White Spine | Choirfell, Rook Pass, Dirge Vale | The Starved Bishop |
+
+Choose any order or move between provinces. Three freed towns expose a warden. Each warden yields a weapon and breaks one seal on Santa's heart. After the fourth, ride to the Crown of Midnight. You can keep exploring after the ending or carry your arsenal and skills into New Game +.
+
+![Flying towards Mother Rime's ice rose at Shard Basilica](docs/shots/basilica.jpg)
+
+Look for the eye icons on the zoomed atlas. Press **E** by the ladder to survey a valley. From the glowing circle at the top, face your destination and press **E** again. The updraft opens the glider and lifts you above the trees. Turn with the mouse and hold **Shift** to dive. Enemy sight and hearing account for altitude.
+
+![Undead elves outside an occupied soul bell](docs/shots/legion.jpg)
+
+- **Build a loadout.** Collect 14 weapons, carry four at once and fit interchangeable kits at the gunsmith. Spend earnings on upgrades and learn 15 skills across three branches.
+- **Plan an ambush.** Tag patrols, cut alarm wires and use stones, silent weapons or knife takedowns. Lure wolves into a fight with meat. Free a ranger to get covering fire.
+- **Leave the road.** The wilderness holds 119 camps, 120 outposts, 35 lookouts and 42 relics. Rescue 12 scouts, intercept four tithe sleds, collect the town letters and complete six contracts.
+- **Hunt and cook.** Follow tracks, harvest hides and meat, gather redwort and use five recipes at the fire. Each of the four legendary hunts adds a trophy to Last Hearth and a lasting benefit to that campaign.
+
+![The Old Hunt journal showing Kilnjaw, the wolf of Cinder March](docs/shots/kilnjaw.jpg)
+
+## Presentation and credits
+
+The original low-poly models, landscape, sky, snow, special effects, game interface, sound effects and adaptive score are built in code. The live title scene, gunsmith, hunting journal and game use the same renderer.
+
+The fonts are [Cinzel](https://fonts.google.com/specimen/Cinzel) and Fira Sans Condensed. Both are distributed under the SIL Open Font License. See the [Cinzel notice](assets/fonts/Cinzel-OFL.txt) and [Fira notice](assets/fonts/FiraSans-OFL.txt). The binary packages include a `notices` folder for third-party code and typefaces.
