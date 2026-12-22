@@ -26,6 +26,10 @@ pub struct Pose {
     pub hurt: f32,
     pub fallen: f32,
     pub ally: bool,
+    pub guard: bool,
+    pub riding: f32,
+    pub duck: f32,
+    pub elevation: f32,
     pub hal: bool,
     pub bound: bool,
     pub spectral: bool,
@@ -46,6 +50,10 @@ impl Pose {
             hurt: 0.,
             fallen: 0.,
             ally: false,
+            guard: false,
+            riding: 0.,
+            duck: 0.,
+            elevation: 0.,
             hal: false,
             bound: false,
             spectral: false,
@@ -234,7 +242,20 @@ fn hood(m: &mut Mesh, p: &Pose, cloth: Paint) {
     let santa = p.kind == Santa;
     let priest = matches!(p.kind, Hexer | Matron | Bishop | Cantor);
     let helmet = matches!(p.kind, Brute | Founder | Musketeer | Sawyer | Rimeguard);
-    if santa || priest || p.kind == Huntsman {
+    if p.guard {
+        // Black half-mask and lit brass brow mark the three riders even
+        // in silhouette. Keep the ears clear of the helmet's flanges.
+        m.frustum(Y * 0.057, 0.174, 0.206, 0.139, 8, BLACK);
+        m.cyl(Y * 0.061, 0.052, 0.213, 8, trim_guard(p.seed));
+        m.frustum(Y * 0.224, 0.109, 0.135, 0.047, 8, cloth);
+        m.orb(v(0., -0.11, -0.105), v(0.144, 0.092, 0.111), 7, CLOTH);
+        m.cyl(-Y * 0.165, 0.077, 0.192, 7, cloth);
+        for s in [-1., 1.] {
+            m.beam(v(0., 0.023, -0.213), v(s * 0.16, 0.159, -0.111), 0.024, 0.018, GOLD);
+            m.tube(v(s * 0.134, 0.083, 0.), v(s * 0.181, 0.347, 0.148), 0.051, 0., 5, STEEL);
+        }
+        m.orb(v(0., 0.075, -0.211), Vec3::splat(0.031), 6, SOUL);
+    } else if santa || priest || p.kind == Huntsman {
         m.orb(v(0., 0.071, 0.105), v(0.235, 0.282, 0.193), 9, cloth);
         for s in [-1., 1.] {
             m.tube(v(s * 0.147, 0.169, 0.016), v(s * 0.227, -0.23, 0.092), 0.068, 0.106, 7, cloth);
@@ -274,6 +295,9 @@ fn hood(m: &mut Mesh, p: &Pose, cloth: Paint) {
         m.tube(tip, tip + Z * 0.084 - Y * 0.17, 0.031, 0., 5, cloth);
     }
 }
+fn trim_guard(i: usize) -> Paint {
+    [GOLD, STEEL, BRASS][i % 3]
+}
 fn humanoid(m: &mut Mesh, p: &Pose) {
     let kind = p.kind;
     let boss = kind.boss();
@@ -281,7 +305,9 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
     let heavy = matches!(kind, Brute | Founder | Santa | Huntsman | Rimeguard);
     let robe = matches!(kind, Hexer | Bishop | Matron | Santa | Cantor);
     let ranged = kind.ranged() || p.ally;
-    let cloth = if p.ally {
+    let cloth = if p.guard {
+        [0x06175c61, 0x06264256, 0x06174141][p.seed % 3]
+    } else if p.ally {
         [GREEN, 0x06285449, 0x06263e4d, 0x06364535][p.seed % 4]
     } else {
         match kind {
@@ -306,15 +332,18 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
     let breathe = (p.time * 2.46 + p.seed as f32 * 0.7).sin();
     let cast = p.cast;
     let bob = 0.022 * stride * (step * 2.).cos() + breathe * 0.0037;
-    let hip_y = 0.816 + bob;
+    let hip_y = 0.816 + bob - p.duck * 0.359;
     let hip = Y * hip_y;
     for s in [-1., 1.] {
         let walk = if s == 1. { step } else { step + PI };
         let lift = walk.sin().max(0.) * stride;
         let shift = walk.cos() * stride;
         let top = hip + X * s * 0.109;
-        let foot = v(s * 0.145, 0.102 + lift * 0.16, shift * 0.33 + s * 0.079);
-        let knee = v(0.129 * s, 0.47 + lift * 0.13, foot.z * 0.56 - 0.105 - lift * 0.09);
+        let foot = v(s * 0.145, 0.102 + lift * 0.16, shift * 0.33 + s * 0.079 + p.duck * s * 0.22)
+            .lerp(v(s * 0.368, 0.405, -0.18), p.riding);
+        let knee = v(0.129 * s, 0.47 + lift * 0.13, foot.z * 0.56 - 0.105 - lift * 0.09)
+            .lerp(v(s * 0.322, 0.723, -0.302), p.riding)
+            .lerp(v(s * 0.212, if s < 0. { 0.413 } else { 0.11 }, -0.35), p.duck);
         m.tube(top, knee, 0.116, 0.088, 6, CLOTH);
         m.tube(knee, foot, 0.091, 0.068, 6, LEATHER);
         m.orb(foot - Z * 0.046, v(0.096, 0.111, 0.162), 6, BLACK);
@@ -349,7 +378,7 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
         }
     }
     let tilt = if p.ally {
-        -0.022
+        -0.022 - p.riding * 0.14 - p.duck * 0.31
     } else if santa {
         -0.071
     } else {
@@ -381,7 +410,8 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
             let mut rng = Rng::new(3686);
             for j in 0..11 {
                 let x = (j as f32 - 5.) * 0.044;
-                let bottom = v(x * 1.71, -rng.range(0.41, 0.811), 0.36 + breathe * 0.064 + stride * 0.21);
+                let bottom = v(x * 1.71, -rng.range(0.41, 0.811), 0.36 + breathe * 0.064 + stride * 0.21)
+                    .lerp(v(x * 1.28, -0.06, 0.29), p.riding.max(p.duck));
                 let top = v(x, 0.51, 0.14);
                 m.quad_n(
                     [top - X * 0.025, top + X * 0.025, bottom + X * 0.044, bottom - X * 0.041],
@@ -409,6 +439,8 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
             } else {
                 elbow + v(s * 0.011, -0.208 + cast * 0.389, -0.171 - 0.117 * cast)
             };
+            let elbow = elbow.lerp(v(s * 0.338, 0.27, -0.17), p.riding);
+            let hand = hand.lerp(v(s * 0.291, 0.317, if p.seed == 0 { -0.473 } else { -0.274 }), p.riding);
             let hand = if p.hal && s < 0. && p.fallen <= 0. {
                 let twitch = 0.027 * (p.time * 38.).sin();
                 let q = hand + twitch * X + twitch * Y * 0.4;
@@ -424,6 +456,10 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
             let shoulder = arm + X * s * 0.036;
             let radius = if heavy { 0.175 } else { 0.132 };
             m.orb(shoulder, v(radius, radius * 0.8, radius), 7, if heavy || p.ally { IRON } else { cloth });
+            if p.guard {
+                m.cyl(shoulder + Y * 0.024, 0.026, radius * 1.02, 8, SOUL);
+                m.cyl(shoulder + Y * 0.061, 0.042, radius * 0.97, 8, trim_guard(p.seed));
+            }
             if !p.far {
                 m.tube(elbow.lerp(hand, 0.73), elbow.lerp(hand, 0.86), 0.088, 0.088, 7, trim);
                 m.cyl(shoulder - Y * 0.029, 0.03, radius * 1.04, 8, trim);
@@ -441,12 +477,17 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                     );
                 }
             }
-            if s > 0. && !p.bound {
+            if s > 0. && !p.bound && p.riding < 0.5 {
                 if kind == Musketeer || p.ally {
-                    m.at(hand, Quat::from_rotation_x(-0.44 + cast * 0.44), |m| {
+                    m.at(hand, Quat::from_rotation_x(-0.44 + cast * (0.44 + p.elevation)), |m| {
                         m.rect(O, 0.091, 0.129, 0.66, PLANK);
                         m.tube(Y * 0.046, Y * 0.046 - Z * 0.79, 0.052, 0.036, 7, IRON);
                         m.tube(Y * 0.046 - Z * 0.71, Y * 0.046 - Z * 0.77, 0.046, 0.046, 7, BRASS);
+                        if p.guard {
+                            m.rect(v(0., -0.114, -0.127), 0.077, 0.176, 0.114, BLACK);
+                            m.rect(v(0., 0.11, -0.148), 0.071, 0.067, 0.194, BLACK);
+                            m.rect(v(0., 0.11, -0.25), 0.044, 0.033, 0.02, SOUL);
+                        }
                     });
                 } else if kind == Sawyer {
                     m.at(hand + v(0.115, 0., -0.13), Quat::from_rotation_y(0.36), |m| {

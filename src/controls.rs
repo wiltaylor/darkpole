@@ -22,13 +22,14 @@ pub enum Bind {
     Scope,
     Scout,
     Distract,
+    Beacon,
 }
 use Bind::*;
-pub const BINDS: [Bind; 17] = [
+pub const BINDS: [Bind; 18] = [
     Forward, Left, Back, Right, Sprint, Crouch, Jump, Use, Ride, Bait, Reload, Heal, Knife, Grenade, Scope,
-    Scout, Distract,
+    Scout, Distract, Beacon,
 ];
-pub const CAPTIONS: [&str; 17] = [
+pub const CAPTIONS: [&str; BINDS.len()] = [
     "Move forward",
     "Move left",
     "Move back",
@@ -46,8 +47,9 @@ pub const CAPTIONS: [&str; 17] = [
     "Binoculars",
     "Scout command",
     "Distract / throw stone",
+    "Frostguard laser beacon",
 ];
-const DEFAULTS: [Key; 17] = [
+const DEFAULTS: [Key; BINDS.len()] = [
     Key::KeyW,
     Key::KeyA,
     Key::KeyS,
@@ -66,8 +68,9 @@ const DEFAULTS: [Key; 17] = [
     Key::KeyB,
     Key::KeyT,
     Key::KeyZ,
+    Key::KeyL,
 ];
-const TOKENS: [&str; 17] = [
+const TOKENS: [&str; BINDS.len()] = [
     "{forward}",
     "{left}",
     "{back}",
@@ -85,6 +88,7 @@ const TOKENS: [&str; 17] = [
     "{scope}",
     "{scout}",
     "{distract}",
+    "{beacon}",
 ];
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -95,7 +99,7 @@ pub struct Bindings {
     #[serde(skip)]
     pub touch: bool,
     #[serde(deserialize_with = "read_keys")]
-    keys: [Key; 17],
+    keys: [Key; BINDS.len()],
     pub toggle_aim: bool,
     pub toggle_crouch: bool,
     pub toggle_sprint: bool,
@@ -107,7 +111,7 @@ impl Default for Bindings {
 }
 /// Preserve existing layouts as actions are added. Never bind a new
 /// action to a key the player already assigned to something else.
-fn read_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Key; 17], D::Error> {
+fn read_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Key; BINDS.len()], D::Error> {
     let mut saved = Vec::<Key>::deserialize(d)?;
     let spare = |keys: &[Key], preferred: Key| {
         [preferred, Key::KeyL, Key::KeyO, Key::KeyP, Key::Insert, Key::PageUp, Key::PageDown]
@@ -121,6 +125,9 @@ fn read_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Key; 17], D::Err
     }
     if saved.len() == 16 {
         saved.push(spare(&saved, Key::KeyZ));
+    }
+    if saved.len() == 17 {
+        saved.push(spare(&saved, Key::KeyL));
     }
     Ok(saved.try_into().unwrap_or(DEFAULTS))
 }
@@ -234,7 +241,7 @@ impl Bindings {
         if self.touch {
             return [
                 "Forward", "Left", "Back", "Right", "Stick up", "Crouch", "Jump", "Use", "Sled", "Bait",
-                "Reload", "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone",
+                "Reload", "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone", "Beacon",
             ][bind as usize];
         }
         self.key_name(bind)
@@ -275,11 +282,15 @@ mod tests {
     fn adding_an_action_keeps_the_players_previous_bindings() {
         let mut previous = Bindings::default();
         previous.rebind(Use, Key::KeyZ);
+        previous.rebind(Scout, Key::KeyL);
         previous.toggle_sprint = true;
-        for n in [15, 16] {
+        for n in [15, 16, 17] {
             let mut old = serde_json::to_value(&previous).unwrap();
             let keys = old["keys"].as_array_mut().unwrap();
             keys.pop();
+            if n < 17 {
+                keys.pop();
+            }
             if n == 15 {
                 keys.remove(Bait as usize);
             }
@@ -289,6 +300,8 @@ mod tests {
             assert_eq!(next.name(Use), "Z");
             assert_ne!(next.name(Distract), "Z");
             assert_eq!(next.name(Bait), "X");
+            assert_eq!(next.name(Scout), "L");
+            assert_ne!(next.name(Beacon), "L");
         }
     }
 }

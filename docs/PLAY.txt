@@ -27,6 +27,12 @@ Hold B to tag sentries. Cut or shoot the red alarm box before reinforcements
 arrive. Take out the garrison. Press E at the soul bell in the centre of town.
 If a guard is missing, using the bell reveals the remaining defenders.
 
+For backup, press L on foot. Aim at open ground 5 to 160 metres away.
+Left click on a teal ring to call the Frostguard. L cancels. On a phone,
+choose Pack, then Beacon, swipe to aim and tap Fire. Three elves ride in,
+defend that spot for 45 seconds and ride away. The beacon then needs two
+minutes to recharge. The snowmobile is loud enough to alert the garrison.
+
 Choose any region. Free its three towns and kill its warden. Break all four
 seals to face Santa at the Crown of Midnight.
 
@@ -46,6 +52,7 @@ QUICK KEYS
   G / X / Z       Grenade / meat bait / stone. Hold to aim, release to throw.
   E               Talk, loot, harvest, cook, climb or take down a sentry
   T               Find your first captive, then call or dismiss your ranger
+  L               Aim or put away the laser beacon. Left click to call backup.
   M               Atlas. Click to mark. Right click on a friendly site to travel.
   I then Tab      Arsenal, then gunsmith
   K / J           Skills / journal. Press Tab in the journal to read letters.

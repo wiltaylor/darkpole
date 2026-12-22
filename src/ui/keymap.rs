@@ -1,6 +1,12 @@
 use super::*;
 use crate::controls::{BINDS, CAPTIONS};
 
+pub(super) const LEFT: usize = 10;
+pub(super) const KEY_ROWS: usize = BINDS.len() + 3;
+const AIM: usize = BINDS.len();
+const SPRINT: usize = AIM + 1;
+const CROUCH: usize = AIM + 2;
+
 impl Ui {
     pub(super) fn show_keys(&mut self, g: &mut Game) {
         self.keys_open = !self.keys_open;
@@ -15,9 +21,9 @@ impl Ui {
         let b = &mut settings.bindings;
         self.feedback = None;
         match i {
-            17 => b.toggle_aim = !b.toggle_aim,
-            18 => b.toggle_sprint = !b.toggle_sprint,
-            19 => b.toggle_crouch = !b.toggle_crouch,
+            AIM => b.toggle_aim = !b.toggle_aim,
+            SPRINT => b.toggle_sprint = !b.toggle_sprint,
+            CROUCH => b.toggle_crouch = !b.toggle_crouch,
             _ => {
                 self.listening = Some(i);
                 g.cue(Sound::Click);
@@ -48,23 +54,24 @@ impl Ui {
         let mode = |v| if v { "Toggle" } else { "Hold" };
         c.label(114., 172., "MOVEMENT AND INTERACTION", 18., GOLD);
         c.label(847., 172., "COMBAT AND ACCESSIBILITY", 18., GOLD);
-        for i in 0..20 {
+        for i in 0..KEY_ROWS {
             let (name, key) = match i {
-                17 => ("Aim with right mouse", mode(b.toggle_aim)),
-                18 => ("Sprint mode", mode(b.toggle_sprint)),
-                19 => ("Crouch mode", mode(b.toggle_crouch)),
+                AIM => ("Aim with right mouse", mode(b.toggle_aim)),
+                SPRINT => ("Sprint mode", mode(b.toggle_sprint)),
+                CROUCH => ("Crouch mode", mode(b.toggle_crouch)),
                 _ => (CAPTIONS[i], b.key_name(BINDS[i])),
             };
-            let p = v(112. + (i / 10) as f32 * 733., 217. + (i % 10) as f32 * 49.);
+            let (x, row) = if i < LEFT { (112., i) } else { (845., i - LEFT) };
+            let p = v(x, 217. + row as f32 * 44.);
             let active = self.selected == i;
             if active {
-                c.fade(p - v(12., 24.), v(650., 49.), alpha(WINE, 0.71), alpha(WINE, 0.09), true);
+                c.fade(p - v(12., 22.), v(650., 44.), alpha(WINE, 0.71), alpha(WINE, 0.09), true);
             }
             c.bold(p.x + 13., p.y, name, 23., if active { IVORY } else { SILVER });
             let label = if self.listening == Some(i) { "Press a key" } else { key };
             c.right(p.x + 607., p.y, label, 22., if active { IVORY } else { GOLD });
-            c.edge(p.x, p.y + 24., 622., alpha(FAINT, 0.47));
-            self.button(p - v(12., 24.), v(650., 48.), Action::Choice(i));
+            c.edge(p.x, p.y + 22., 622., alpha(FAINT, 0.47));
+            self.button(p - v(12., 22.), v(650., 43.), Action::Choice(i));
         }
         if let Some(i) = self.listening {
             c.center(

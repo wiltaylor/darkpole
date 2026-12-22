@@ -145,22 +145,32 @@ impl Game {
                 }
                 continue;
             }
-            // Only enemies already in combat can be distracted by a ranger.
-            // Hold a chosen target through the wind-up, so a dodge can work.
-            let a = &mut self.actors[id];
-            let ranger = self.scout.as_ref().filter(|s| s.targetable());
+            // Only alerted troops can divert to allies. Commit through the
+            // wind-up so a disappearing target never redirects a melee hit.
+            // Advance the sensor clock before both target selection and LOS.
+            // Otherwise the LOS refresh below resets it before selection can
+            // ever see a zero on actors with a staggered initial scan.
+            decay(&mut self.actors[id].sense, dt);
+            let a = &self.actors[id];
             if a.windup <= 0. && a.charge <= 0. && a.sense <= 0. {
-                a.target_scout = a.aware()
-                    && !a.kind.passive()
-                    && !a.kind.boss()
-                    && ranger.is_some_and(|s| {
-                        let d = s.pos.distance_squared(a.pos);
-                        d < 47. * 47.
-                            && d < player.distance_squared(a.pos) * if a.target_scout { 1.31 } else { 0.83 }
-                            && w.visible(a.head(), s.eye())
-                    });
+                let mut best = player.distance_squared(a.pos);
+                let mut chosen = None;
+                if a.aware() && !a.kind.passive() && !a.kind.boss() {
+                    for (ally, pos) in self.allies() {
+                        let d = pos.distance_squared(a.pos);
+                        let cost = d / if a.ally_target == Some(ally) { 1.31 } else { 0.83 };
+                        if d < 47. * 47. && cost < best && w.visible(a.head(), pos + Vec3::Y * 1.43) {
+                            chosen = Some(ally);
+                            best = cost;
+                        }
+                    }
+                }
+                self.actors[id].ally_target = chosen;
             }
-            let (player, eye) = ranger.filter(|_| a.target_scout).map_or((player, eye), |s| (s.pos, s.eye()));
+            let a = &self.actors[id];
+            let ally = a.ally_target.and_then(|ally| self.ally_position(ally));
+            let (player, eye) = ally.map_or((player, eye), |p| (p, p + Vec3::Y * 1.43));
+            let protected = protected && ally.is_none();
             let delta = player.flat() - a.pos.flat();
             // Movement follows the ground, but sight, sound and attack
             // range include height, particularly underneath the glider.
@@ -195,7 +205,6 @@ impl Game {
                 &mut a.burn,
                 &mut a.slow,
                 &mut a.alert,
-                &mut a.sense,
                 &mut a.investigate,
             ] {
                 decay(t, dt);
@@ -620,10 +629,10 @@ impl Game {
         if !self.alive(id) {
             return;
         }
-        let against_scout = self.actors[id].target_scout;
-        let (eye, body) = if against_scout {
-            let Some(s) = self.scout.as_ref().filter(|s| s.targetable()) else { return };
-            (s.eye(), s.pos + Vec3::Y)
+        let ally = self.actors[id].ally_target;
+        let (eye, body) = if let Some(target) = ally {
+            let Some(p) = self.ally_position(target) else { return };
+            (p + Vec3::Y * 1.43, p + Vec3::Y)
         } else {
             (self.eye(), self.run.pos + Vec3::Y * self.standing_eye() * 0.65)
         };
@@ -669,8 +678,8 @@ impl Game {
                     _ if k.boss() => 26.,
                     _ => 14.,
                 };
-                if against_scout {
-                    self.hurt_scout(amount);
+                if let Some(ally) = ally {
+                    self.hurt_ally(ally, amount);
                 } else {
                     if k == Rimeguard && self.motion.shield <= 0. {
                         self.motion.slowing = 1.23;

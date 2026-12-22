@@ -15,6 +15,9 @@ pub struct Ambience {
     pub music: f32,
     pub wind: f32,
     pub rev: f32,
+    guard_rev: f32,
+    guard_pan: f32,
+    guard_gain: f32,
     pub danger: f32,
     pub fire: f32,
 }
@@ -25,7 +28,10 @@ impl Ambience {
         settings: &crate::save::Settings,
         playing: bool,
     ) -> Self {
-        use crate::{math::Planar, world::PointKind};
+        use crate::{
+            math::{Planar, heading},
+            world::PointKind,
+        };
         let fire = if playing {
             w.near_points(g.run.pos.flat(), 9.)
                 .filter(|(_, p)| p.kind == PointKind::Fire)
@@ -34,7 +40,18 @@ impl Ambience {
         } else {
             0.
         };
+        let (guard_rev, guard_pan, guard_gain) =
+            g.run.squad.as_ref().filter(|_| playing).map_or((0., 0., 0.), |s| {
+                let offset = s.vehicle() - g.run.pos.flat();
+                let pan = heading(g.run.yaw).perp().dot(offset.normalize_or_zero());
+                let gain = 1. / (1. + offset.length() * 0.046);
+                let rev = if s.phase() == crate::game::Phase::Covering { 0. } else { 0.26 + s.speed() * 0.031 };
+                (rev, pan, gain)
+            });
         Self {
+            guard_rev,
+            guard_pan,
+            guard_gain,
             theme: score::Theme::for_game(g, playing),
             boss: if playing && (g.nearest_boss.is_some() || g.run.heart.is_some()) { 1. } else { 0. },
             volume: settings.volume,
@@ -169,6 +186,7 @@ pub(crate) struct Synth {
     wind: f32,
     bass: f32,
     engine: f32,
+    snowmobile: f32,
     delay: Vec<f32>,
     pointer: usize,
 }
@@ -187,6 +205,7 @@ impl Synth {
             wind: 0.,
             bass: 0.,
             engine: 0.,
+            snowmobile: 0.,
             delay: vec![0.; (rate as usize * 37) / 100],
             pointer: 0,
         }
@@ -215,6 +234,13 @@ impl Synth {
                 }
             };
         match cue.sound {
+            Radio(inbound) => {
+                let (a, b) = if inbound { (680., 1020.) } else { (1020., 680.) };
+                tone(0., 0., 0., 0.27, 0.3, 1., 0.31, 0.006);
+                tone(0.04, a, a, 0.13, 0.14, 0.02, 0.51, 0.003);
+                tone(0.15, b, b, 0.26, 0.14, 0.03, 0.51, 0.004);
+                tone(0.23, 0., 0., 0.14, 0.14, 1., 0.34, 0.005);
+            }
             Pulse => {
                 for t in [0., 0.125] {
                     tone(t, 74., 34., 0.279, 0.76, 0.17, 0.15, 0.01);
@@ -356,6 +382,9 @@ impl Synth {
         approach(&mut self.mix.music, self.target.music);
         approach(&mut self.mix.wind, self.target.wind);
         approach(&mut self.mix.rev, self.target.rev);
+        approach(&mut self.mix.guard_rev, self.target.guard_rev);
+        approach(&mut self.mix.guard_pan, self.target.guard_pan);
+        approach(&mut self.mix.guard_gain, self.target.guard_gain);
         approach(&mut self.mix.fire, self.target.fire);
         approach(&mut self.mix.danger, self.target.danger);
         approach(&mut self.mix.boss, self.target.boss);
@@ -371,6 +400,15 @@ impl Synth {
         base += mix.fire * (self.wind * 0.114 + if raw > 0.998 { 0.113 } else { 0. });
         let mut l = base;
         let mut r = base;
+        if mix.guard_rev > 0.001 {
+            self.snowmobile = (self.snowmobile + (32. + mix.guard_rev * 66.) * dt).fract();
+            let phase = TAU * self.snowmobile;
+            let rumble = mix.guard_gain
+                * mix.guard_rev
+                * (0.26 * phase.sin() + 0.12 * (phase * 3.).sin() + 0.45 * self.wind);
+            l += rumble * (1. - mix.guard_pan * 0.81);
+            r += rumble * (1. + mix.guard_pan * 0.81);
+        }
         self.voices.retain_mut(|v| {
             v.time += dt;
             if v.time < 0. {

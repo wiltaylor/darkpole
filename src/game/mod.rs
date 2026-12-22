@@ -20,6 +20,7 @@ mod run;
 mod sleigh;
 pub use sleigh::*;
 mod scout;
+mod support;
 use crate::{math::*, world::*};
 pub use actor::*;
 pub use arsenal::*;
@@ -28,6 +29,7 @@ pub use interact::*;
 pub use run::*;
 pub use scout::*;
 use std::collections::VecDeque;
+pub use support::*;
 
 #[derive(Clone, Copy, Default)]
 pub struct Controls {
@@ -50,6 +52,7 @@ pub struct Controls {
     pub hold_bait: bool,
     pub mount: bool,
     pub command_scout: bool,
+    pub beacon: bool,
     pub interact: bool,
     pub scope: bool,
     pub select: Option<usize>,
@@ -103,6 +106,7 @@ pub enum Sound {
     Death,
     Secret,
     Travel,
+    Radio(bool),
     Page,
     Victory,
 }
@@ -218,6 +222,8 @@ pub struct Motion {
 }
 #[derive(Default)]
 pub struct Hands {
+    pub laser: Option<Laser>,
+    pub wait_for_release: bool,
     pub ads: f32,
     pub focus: f32,
     pub kick: f32,
@@ -372,6 +378,7 @@ impl Game {
         game
     }
     pub fn weapon_changed(&mut self) {
+        self.hands.laser = None;
         self.hands.reload = 0.;
         self.hands.ads = 0.;
         self.hands.switching = 0.27;
@@ -497,6 +504,7 @@ impl Game {
             self.scan(w);
         }
         self.weapons(w, input, dt);
+        self.support_turn(w, dt);
         self.scout_turn(w, input.command_scout, dt);
         while self.baits.front().is_some_and(|b| b.expires <= self.run.seconds) {
             self.baits.pop_front();
@@ -603,6 +611,7 @@ impl Game {
         }
     }
     fn die(&mut self) {
+        self.recall_squad();
         self.signal = Signal::Death;
         self.run.hp = 0.;
         self.run.stats.deaths += 1;
@@ -614,6 +623,7 @@ impl Game {
         self.travel(w, SITES[i].pos + vec2(0., if i == HOME { 17. } else { 6. }), true);
     }
     pub fn travel(&mut self, w: &World, to: Vec2, resupply: bool) {
+        self.recall_squad();
         self.return_king(w);
         for &id in &self.active {
             let a = &mut self.actors[id];

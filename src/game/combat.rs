@@ -24,7 +24,14 @@ impl Game {
         self.shake = (self.shake + 0.05 + damage * 0.0038).min(0.38);
         self.cue(Sound::Hurt);
     }
-    pub fn hit_actor(&mut self, w: &World, id: usize, mut amount: f32, head: bool, p: Vec3) {
+    pub fn hit_actor(&mut self, w: &World, id: usize, amount: f32, head: bool, p: Vec3) {
+        self.resolve_hit(w, id, amount, head, p, None);
+    }
+    pub(super) fn ally_shot(&mut self, w: &World, id: usize, amount: f32, from: Vec3) {
+        let end = self.actors[id].center();
+        self.resolve_hit(w, id, amount, false, end, Some(from.flat()));
+    }
+    fn resolve_hit(&mut self, w: &World, id: usize, mut amount: f32, head: bool, p: Vec3, ally: Option<Vec2>) {
         if !self.alive(id) {
             return;
         }
@@ -40,11 +47,11 @@ impl Game {
             self.actors[id].tagged = self.actors[id].tagged.max(5.);
             return;
         }
-        let stealth = !self.actors[id].aware() && !kind.wild() && !kind.boss();
+        let stealth = ally.is_none() && !self.actors[id].aware() && !kind.wild() && !kind.boss();
         if stealth && self.run.has(Skill::Ghost) {
             amount *= 2.;
         }
-        if kind.boss() && self.run.has(Skill::Executioner) {
+        if ally.is_none() && kind.boss() && self.run.has(Skill::Executioner) {
             amount *= 1.4;
         }
         if head {
@@ -55,7 +62,14 @@ impl Game {
         if !kind.passive() || a.quarry().is_some() {
             self.combat = 5.5;
         }
-        a.wake(self.run.pos.flat());
+        a.wake(ally.unwrap_or_else(|| self.run.pos.flat()));
+        if ally.is_some()
+            && let Some(i) = a.group.site()
+            && SITES[i].kind == SiteKind::Town
+            && self.run.resistance[i] == Resistance::Unaware
+        {
+            self.run.resistance[i] = Resistance::Alerted;
+        }
         a.tagged = a.tagged.max(2.8);
         a.flash = 0.109;
         if !kind.boss() && a.quarry().is_none() && (amount > 48. || head) {
@@ -70,13 +84,17 @@ impl Game {
             }
         }
 
-        self.hit = if killed { 0.31 } else { 0.157 };
-        self.headshot = head;
-        self.fatal = killed;
+        if ally.is_none() {
+            self.hit = if killed { 0.31 } else { 0.157 };
+            self.headshot = head;
+            self.fatal = killed;
+        }
         let color = if kind.wild() { vec3(0.31, 0.005, 0.004) } else { vec3(1.16, 0.042, 0.008) };
         self.burst(p, color, if head { 13 } else { 6 }, 0.051, 4.);
         if !killed {
-            self.cue(if head { Sound::Head } else { Sound::Hit });
+            if ally.is_none() {
+                self.cue(if head { Sound::Head } else { Sound::Hit });
+            }
             return;
         }
         self.finish_kill(w, id, head, stealth, false);
@@ -246,11 +264,18 @@ impl Game {
         }
         h.recoil *= (-dt * 8.8).exp();
         h.kick *= (-dt * 13.1).exp();
+        if !input.fire || input.shot {
+            h.wait_for_release = false;
+        }
         if self.motion.mounted || self.motion.gliding {
+            h.laser = None;
             h.scoping = false;
             h.throw = 0.;
             h.ads = 0.;
             h.focus = 0.;
+            if input.beacon {
+                self.message("Use the laser beacon on foot");
+            }
             return;
         }
         if before > 0. {
@@ -283,6 +308,9 @@ impl Game {
                 self.projectiles.push(self.throwable(w));
                 self.cue(Sound::Knife);
             }
+            return;
+        }
+        if self.beacon(w, input) {
             return;
         }
         if let Some(n) = input.select.or_else(|| {
@@ -367,7 +395,7 @@ impl Game {
         if input.reload || (self.run.mag[id] == 0 && self.hands.cooldown < 0.27) {
             self.reload();
         }
-        let firing = input.shot || (input.fire && gun.automatic());
+        let firing = !self.hands.wait_for_release && (input.shot || input.fire && gun.automatic());
         if firing && !blocked && self.hands.cooldown <= 0. && self.hands.reload <= 0. {
             if self.run.mag[id] == 0 {
                 self.cue(Sound::Click);
@@ -604,11 +632,14 @@ impl Game {
             let fraction = 1. - d / radius;
             self.damage(damage * fraction * if friendly { 0.31 } else { 1. }, p, "An explosion");
         }
-        if !friendly && let Some(ally) = self.scout.as_ref().filter(|s| s.targetable()) {
-            let center = ally.pos + Vec3::Y * 0.93;
-            let d = p.distance(center);
-            if d < radius && w.visible(p, center) {
-                self.hurt_scout(damage * (1. - d / radius));
+        if !friendly {
+            let allies: Vec<_> = self.allies().collect();
+            for (ally, pos) in allies {
+                let center = pos + Vec3::Y * 0.93;
+                let d = p.distance(center);
+                if d < radius && w.visible(p, center) {
+                    self.hurt_ally(ally, damage * (1. - d / radius));
+                }
             }
         }
         if friendly {
@@ -731,7 +762,7 @@ impl Game {
             let range = delta.length();
             let mut stop = w.ray(bolt.pos, ray, range);
             let mut contact = false;
-            let mut scout_hit = false;
+            let mut ally_hit = None;
             if shell {
                 if let Some((t, ..)) = self.tithe_hit(w, bolt.pos, ray, stop) {
                     stop = t;
@@ -748,14 +779,14 @@ impl Game {
                     }
                 }
             } else if !grenade && !bait && !stone {
-                if let Some(ally) = self.scout.as_ref().filter(|s| s.targetable()) {
+                for (ally, pos) in self.allies() {
                     for height in [0.34, 0.93, 1.41] {
                         if let Some(t) =
-                            ray_sphere(bolt.pos, ray, ally.pos + Vec3::Y * height, 0.38 + bolt.radius.min(0.24))
+                            ray_sphere(bolt.pos, ray, pos + Vec3::Y * height, 0.38 + bolt.radius.min(0.24))
                             && t <= stop
                         {
                             contact = true;
-                            scout_hit = true;
+                            ally_hit = Some(ally);
                             stop = t;
                         }
                     }
@@ -767,7 +798,7 @@ impl Game {
                         && t <= stop
                     {
                         contact = true;
-                        scout_hit = false;
+                        ally_hit = None;
                         stop = t;
                     }
                 }
@@ -805,8 +836,8 @@ impl Game {
                     self.blast(w, bolt.pos + Vec3::Y * 0.19, bolt.radius, bolt.damage, true);
                 } else if bolt.radius > 0.9 {
                     self.blast(w, bolt.pos, bolt.radius, bolt.damage, false);
-                } else if scout_hit {
-                    self.hurt_scout(bolt.damage);
+                } else if let Some(ally) = ally_hit {
+                    self.hurt_ally(ally, bolt.damage);
                 } else if contact {
                     if bolt.kind == Missile::Ice {
                         self.motion.slowing = 1.35;

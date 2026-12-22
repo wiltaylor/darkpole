@@ -105,6 +105,10 @@ pub struct Run {
     pub scout: Option<usize>,
     #[serde(default)]
     pub scout_active: bool,
+    #[serde(default)]
+    pub squad: Option<super::Squad>,
+    #[serde(default)]
+    pub beacon_cooldown: f32,
 }
 pub struct Contract {
     pub title: &'static str,
@@ -164,6 +168,8 @@ impl Run {
             heart: None,
             last_letter: None,
             scout_active: false,
+            squad: None,
+            beacon_cooldown: 0.,
         };
         run.free[HOME] = true;
         run.visited[HOME] = true;
@@ -226,6 +232,8 @@ impl Run {
             && self.last_letter.is_none_or(|i| i < TOWNS && self.used.contains(&world.letters[i]))
             && self.scout.is_none_or(|n| n < TOWNS && self.used.contains(&world.prisons[n]))
             && (!self.scout_active || self.scout.is_some())
+            && (0.0..=super::BEACON_COOLDOWN).contains(&self.beacon_cooldown)
+            && self.squad.as_ref().is_none_or(|s| self.beacon_cooldown == 0. && s.valid(world))
             && (0..SITE_COUNT).all(|i| !self.free[i] || self.open(i))
             && self.camps.iter().all(|&id| id < world.camps.len())
             && self.discovered.union(&self.used).all(|&id| id < world.points.len())

@@ -49,7 +49,7 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   const kit = document.createElement("div");
   kit.id = "kit";
   kit.hidden = true;
-  for (const name of ["scan", "scout", "knife", "grenade", "stone", "bait", "arsenal", "skills", "journal"]) {
+  for (const name of ["beacon", "scan", "scout", "knife", "grenade", "stone", "bait", "arsenal", "skills", "journal"]) {
     kit.append(control(name, name));
   }
   field.append(kit);
@@ -153,6 +153,10 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
       game.key(keys[action], true, false);
     } else if (action !== "look" && action !== "full") {
       if (action === "sled") for (const name of latch) setLatch(name, false);
+      if (action === "beacon") {
+        setLatch("scan", false);
+        setLatch("aim", false);
+      }
       game.touch_action(action, true);
     }
   }

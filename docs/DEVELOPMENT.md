@@ -102,9 +102,12 @@ target/browser-check/node_modules/.bin/playwright install chromium firefox
 node tools/browser-check.cjs --headed
 node tools/browser-check.cjs --headed --firefox
 node tools/browser-check.cjs --headed --touch
+node tools/browser-check.cjs --headed --beacon
 ```
 
 Pass a full URL as an additional argument to exercise a deployed build. Each run creates its own temporary browser profile. The desktop check moves, turns, shoots, opens the atlas, saves and reloads. It then damages its own primary checkpoint and verifies recovery of the previous one. The touch check uses Chromium's two-finger input emulation, opens the atlas and checks that rotating to portrait pauses play. Run without `--headed` on a machine that supports 3D rendering in a headless browser. Set `BROWSER_EXE` to select a compatible browser binary.
+
+The touch check also opens the pack, cancels the beacon and calls the Frostguard. The optional `--beacon` check runs a complete deployment in real time. It reloads the game during both the deployment and the cooldown, then calls a second team when the beacon recharges. Keep the browser focused for about three minutes.
 
 ### Graphics verification
 
@@ -113,6 +116,7 @@ To exercise graphics and shaders on a machine with a GPU backend, run the follow
 ```sh
 cargo run --release --locked -- --capture captures/check --size 1920x1080 --scene title,fortress,legion,bench,atlas,kilnjaw,spoor,king
 cargo run --release --locked -- --capture captures/flight --scene wind,wind_map,launch,dive,court,basilica,vespers,choir,crown
+cargo run --release --locked -- --capture captures/frostguard --scene beacon,blocked,snowmobile,dismount,frostguard,withdraw,cooldown
 cargo run --release --locked -- --benchmark --size 1920x1080 --scale 70
 ```
 

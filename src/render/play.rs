@@ -69,6 +69,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     super::ravens::flock(&mut s, w, &g.run.free);
     escort(w, g, &mut s);
     super::tithe::draw(&mut s, w, g);
+    super::support::draw(&mut s, w, g);
     let eye = cam.eye;
     let t = cam.time;
     let sight = if g.zoom() > 1.8 { SIGHT_RANGE + 2. } else { 318. };
@@ -359,8 +360,13 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         s.moving.tube(p, p + axis * 0.001, r * 0.79, r * 0.81, 6, BLACK);
     }
     for v in &g.traces {
-        let paint = if v.color.z > 1. { ARCANE } else { WINDOW };
-        s.moving.tube(v.a, v.b, 0.0024, 0.011, 4, paint);
+        if v.color.y > 1. && v.color.z > 1. {
+            // Frost rounds and friendly tracers share the beacon's teal.
+            s.moving.tube(v.a, v.b, 0.008, 0.016, 4, SOUL);
+        } else {
+            let paint = if v.color.z > 1. { ARCANE } else { WINDOW };
+            s.moving.tube(v.a, v.b, 0.0024, 0.011, 4, paint);
+        }
     }
     if g.hands.flash > 0. {
         s.light(eye + facing * 0.86, 5.6, v(3.8, 1.61, 0.47) * g.hands.flash * 19.);

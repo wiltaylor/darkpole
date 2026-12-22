@@ -708,14 +708,14 @@ impl Ui {
                     ("Contracts", "Pack / Journal"),
                     ("Distract", "Pack / Stone"),
                     ("Guide", "Pause / Field guide"),
-                    ("Fullscreen", "Settings"),
+                    ("Laser / call Frostguard", "Pack / Beacon, Fire"),
                 ]
             } else {
                 [
                     ("Move", "{forward} {left} {back} {right}"),
-                    ("Look", "Mouse"),
+                    ("Look / steer sled", "Mouse"),
                     ("Sprint / sled boost", "{sprint}"),
-                    ("Crouch / slide from sprint", if b.alt_crouch() { "Ctrl or C" } else { "{crouch}" }),
+                    ("Crouch / slide / sled brake", if b.alt_crouch() { "Ctrl or C" } else { "{crouch}" }),
                     ("Jump / deploy glider in a fall", "{jump}"),
                     ("Mount / leave iron sled", "{ride}"),
                     ("Interact / harvest / takedown", "{use}"),
@@ -728,7 +728,7 @@ impl Ui {
                     ("Throw / aim grenade", "Tap / hold {grenade}"),
                     ("Melee", "{knife}"),
                     ("Binoculars / tag targets", "Hold {scope}"),
-                    ("Steer / brake sled", "Mouse  /  {crouch}"),
+                    ("Laser / call Frostguard", "{beacon}, then left click"),
                     ("Find / call / dismiss scout", "{scout}"),
                     ("Atlas / waypoint", "M"),
                     ("Arsenal / gunsmith", "I, then Tab"),
@@ -751,6 +751,13 @@ impl Ui {
                 c.right(x + 420., y, &key, size, GOLD);
                 c.edge(x, y + 26., 420., alpha(FAINT, 0.57));
             }
+            c.center(
+                800.,
+                807.,
+                "Mark open ground 5–160 m away. The Frostguard hold it for 45 seconds, then ride out. The beacon recharges in two minutes.",
+                20.,
+                TEAL,
+            );
         } else {
             let entries = if self.guide_tab == 1 {
                 [

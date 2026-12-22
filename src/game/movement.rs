@@ -58,7 +58,7 @@ impl Game {
         m.crouch = mix(m.crouch, if crouching { 1. } else { 0. }, 1. - (-dt * 15.).exp());
         m.sprint = input.sprint
             && !crouching
-            && (mounted || (!input.aim && !input.fire && !input.scope))
+            && (mounted || (!input.aim && !input.fire && !input.scope && self.hands.laser.is_none()))
             && raw.y > 0.1
             && (m.stamina > if m.sprint { 0.2 } else { 14. } || mounted || self.run.tea > 0.);
         let runner = self.run.has(Skill::Runner);

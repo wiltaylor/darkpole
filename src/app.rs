@@ -87,7 +87,7 @@ impl Input {
         if self.sprinting && pressed(Sprint) && b.toggle_crouch {
             self.crouching = false;
         }
-        if pressed(Ride) || held(Scope) {
+        if pressed(Ride) || held(Scope) || pressed(Beacon) {
             if b.toggle_aim {
                 self.aiming = false;
             }
@@ -120,6 +120,7 @@ impl Input {
             hold_grenade: held(Grenade),
             mount: pressed(Ride),
             command_scout: pressed(Scout),
+            beacon: pressed(Beacon),
             interact: pressed(Use),
             scope: held(Scope),
             select: slot,
@@ -307,6 +308,25 @@ mod tests {
         input.release();
         let released = input.controls(&options);
         assert!(!released.aim && !released.crouch && !released.sprint);
+    }
+
+    #[test]
+    fn laser_activation_is_a_rebindable_edge_and_releases_toggle_aim() {
+        let mut options = Settings::default();
+        options.bindings.toggle_aim = true;
+        options.bindings.rebind(Beacon, Key::KeyP);
+        let mut input = Input::default();
+        input.button(MouseButton::Right, true);
+        assert!(input.controls(&options).aim);
+        input.reset_edges();
+        input.key(Key::KeyL, true, false);
+        assert!(!input.controls(&options).beacon);
+        input.key(Key::KeyP, true, false);
+        let pressed = input.controls(&options);
+        assert!(pressed.beacon && !pressed.aim && !pressed.held().beacon);
+        input.reset_edges();
+        input.key(Key::KeyP, true, true);
+        assert!(!input.controls(&options).beacon);
     }
 
     #[test]

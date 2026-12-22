@@ -11,6 +11,7 @@ const playwright = require(require.resolve("playwright", {
 const args = process.argv.slice(2);
 const url = args.find(arg => !arg.startsWith("--")) || "http://127.0.0.1:8000/";
 const touch = args.includes("--touch");
+const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
 const wait = (page, predicate) => page.waitForFunction(predicate, null, {timeout});
@@ -22,14 +23,16 @@ const ready = async page => {
   assert.equal(await page.locator("canvas").count(), 1);
 };
 
+async function resume(page) {
+  await page.bringToFront();
+  await page.mouse.click(200, 367);
+  await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
+  if (await page.isVisible("#grab")) await page.click("#resume");
+  await wait(page, () => document.pointerLockElement);
+}
+
 async function desktopTest(page) {
-  const resume = async () => {
-    await page.mouse.click(200, 367);
-    await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
-    if (await page.isVisible("#grab")) await page.click("#resume");
-    await wait(page, () => document.pointerLockElement);
-  };
-  await resume();
+  await resume(page);
   const initial = await read(page);
   assert.ok(initial && initial.seconds === 0);
   await page.keyboard.down("w");
@@ -65,13 +68,64 @@ async function desktopTest(page) {
   await page.evaluate(k => localStorage.setItem(k, "{"), key);
   await page.reload();
   await ready(page);
-  await resume();
+  await resume(page);
   await page.keyboard.press("F5");
   await wait(page, () => localStorage.getItem("darkpole/campaign.json") !== "{");
   const restored = await read(page);
   assert.deepEqual(restored.mag, walked.mag);
   assert.deepEqual(restored.pos, walked.pos);
   assert.deepEqual(await read(page, "darkpole/campaign.bak"), walked);
+}
+
+// Follow a complete rotation in real gameplay time, including an attempted
+// duplicate call, checkpoint restoration and the two-minute cooldown.
+async function beaconTest(page) {
+  await resume(page);
+  const initial = await read(page);
+  await page.keyboard.press("l");
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(280);
+  assert.equal((await read(page)).squad, null, "Cannot mark the skyline");
+  // From the title click, look down at the road ten metres ahead.
+  await page.mouse.move(200, 476, {steps: 6});
+  await page.mouse.down();
+  await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
+  await page.waitForTimeout(550);
+  await page.mouse.up();
+  const dispatch = await read(page);
+  assert.equal(dispatch.squad.guards.length, 3);
+  assert.ok(Math.abs(dispatch.squad.landing.mark[1] - initial.pos[2] + 10) < 2);
+  await page.keyboard.press("l");
+  await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad?.elapsed >= 4.75);
+  await page.reload();
+  await ready(page);
+  await resume(page);
+  const restored = await read(page);
+  assert.deepEqual(restored.squad.landing, dispatch.squad.landing);
+  assert.deepEqual(restored.mag, initial.mag);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("darkpole/campaign.json")).beacon_cooldown > 0,
+    null, {timeout: 150000});
+  await page.keyboard.press("l");
+  await page.waitForTimeout(220);
+  await page.keyboard.press("F5");
+  await page.waitForTimeout(340);
+  const cooling = await read(page);
+  assert.equal(cooling.squad, null);
+  assert.ok(cooling.beacon_cooldown > 115 && cooling.beacon_cooldown <= 120);
+  await page.reload();
+  await ready(page);
+  await resume(page);
+  const resupply = await read(page);
+  assert.ok(resupply.beacon_cooldown > 110 && resupply.beacon_cooldown <= cooling.beacon_cooldown);
+  assert.equal(resupply.squad, null);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("darkpole/campaign.json")).beacon_cooldown === 0,
+    null, {timeout: 360000});
+  await page.keyboard.press("l");
+  await page.mouse.down();
+  await page.mouse.up();
+  await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
+  assert.deepEqual((await read(page)).mag, initial.mag);
 }
 
 async function touchTest(page) {
@@ -87,6 +141,21 @@ async function touchTest(page) {
     const touchPoints = points.map(([x, y, id]) => ({x, y, id, radiusX: 4, radiusY: 4}));
     return session.send("Input.dispatchTouchEvent", {type, touchPoints});
   }
+  // Open, cancel and open again. Hiding the pack must release the button.
+  for (let i = 0; i < 3; i++) {
+    await pad("pack").tap();
+    await pad("beacon").tap();
+    await page.waitForTimeout(120);
+  }
+  await fingers("touchStart", [[433, 148, 1]]);
+  await fingers("touchMove", [[433, 181, 1]]);
+  await fingers("touchEnd", []);
+  await pad("fire").tap();
+  await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
+  const call = await read(page);
+  assert.equal(call.squad.guards.length, 3);
+  assert.deepEqual(call.mag, initial.mag);
+  await page.waitForTimeout(430);
   await fingers("touchStart", [[62, 229, 1]]);
   await fingers("touchMove", [[62, 176, 1]]);
   await fingers("touchStart", [[62, 176, 1], [x, y, 2]]);
@@ -110,6 +179,7 @@ async function touchTest(page) {
 }
 
 async function main() {
+  if (beacon && touch) throw new Error("The full cooldown test uses desktop controls.");
   if (firefox && touch) throw new Error("The two-finger check requires Chromium's DevTools protocol.");
   const engine = firefox ? playwright.firefox : playwright.chromium;
   const browser = await engine.launch({
@@ -126,9 +196,10 @@ async function main() {
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
-    await (touch ? touchTest(page) : desktopTest(page));
+    const test = touch ? touchTest : beacon ? beaconTest : desktopTest;
+    await test(page);
     assert.deepEqual(errors, []);
-    console.log("Passed", engine.name(), renderer, touch ? "multitouch" : "desktop and backup recovery", url);
+    console.log("Passed", engine.name(), renderer, test.name, url);
   } finally {
     await browser.close();
   }

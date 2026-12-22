@@ -213,7 +213,7 @@ impl Game {
     pub(super) fn move_quarry(&mut self, w: &World, id: usize, r: usize, dt: f32) {
         let hero = self.run.pos;
         let a = &mut self.actors[id];
-        a.target_scout = false;
+        a.ally_target = None;
         a.moving = false;
         let origin = a.pos;
         let p = origin.flat();

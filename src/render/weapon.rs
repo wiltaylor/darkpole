@@ -382,6 +382,56 @@ fn glider(m: &mut Mesh, g: &Game) {
     });
 }
 
+fn beacon_pose(g: &Game) -> Mat4 {
+    let sway = v(g.hands.sway.x, g.hands.sway.y + (g.run.seconds * 2.).sin() * 0.004, 0.);
+    let rot = Quat::from_rotation_y(0.215) * Quat::from_rotation_x(0.065) * Quat::from_rotation_z(-0.108);
+    Mat4::from_rotation_translation(rot, v(0.273, -0.215, -0.644) + sway)
+}
+const EMITTER: Vec3 = v(0., 0.081, -0.241);
+pub(super) fn emitter(g: &Game) -> Vec3 {
+    beacon_pose(g).transform_point3(EMITTER)
+}
+fn designator(m: &mut Mesh, ready: bool) {
+    let light = if ready { SOUL } else { EVIL };
+    m.rect(v(0., -0.087, 0.02), 0.064, 0.211, 0.113, WALNUT);
+    grip(m, v(0., -0.127, 0.034), true, -0.032);
+    m.rect(O, 0.154, 0.125, 0.319, SLATE);
+    for sign in [-1., 1.] {
+        m.rect(v(0.079 * sign, 0., -0.014), 0.012, 0.101, 0.248, BLUE);
+        for i in 0..6 {
+            m.rect(v(0.085 * sign, 0., -0.111 + 0.034 * i as f32), 0.009, 0.059, 0.013, BLACK);
+        }
+        m.rect(v(0., sign * 0.047, -0.029), 0.177, 0.008, 0.281, BRASS);
+    }
+    for z in [-0.124, 0.088, 0.142] {
+        m.rect(Z * z, 0.17, 0.144, 0.017, IRON);
+    }
+    let tube = Y * EMITTER.y;
+    along(m, tube - Z * 0.081, 0.273, 0.052, BLUE);
+    for i in 0..5 {
+        along(m, tube - Z * (0.068 + 0.032 * i as f32), 0.011, 0.057, BRASS);
+    }
+    along(m, tube - Z * 0.216, 0.041, 0.044, BLACK);
+    along(m, EMITTER, 0.01, 0.036, light);
+    along(m, tube + Z * 0.042, 0.039, 0.053, BRASS);
+    along(m, tube + Z * 0.065, 0.014, 0.043, IRON);
+    along(m, tube + Z * 0.074, 0.008, 0.019, light);
+    let face = Z * 0.166;
+    m.rect(face, 0.149, 0.115, 0.019, BRASS);
+    m.rect(face + Z * 0.011, 0.135, 0.101, 0.01, BLACK);
+    rune(m, face + v(-0.021, 0., 0.019), 0.039, light);
+    for i in 0..3 {
+        m.rect(face + v(0.039, (i as f32 - 1.) * 0.023, 0.018), 0.026, 0.009, 0.004, light);
+    }
+    for i in [-1., 1.] {
+        for j in [-1., 1.] {
+            along(m, face + v(i * 0.066, j * 0.048, 0.015), 0.009, 0.0054, STEEL);
+        }
+    }
+    m.cyl(v(0.066, 0.054, 0.09), 0.037, 0.023, 9, BRASS);
+    m.cyl(v(0.066, 0.091, 0.09), 0.016, 0.016, 9, RED);
+}
+
 pub fn draw(m: &mut Mesh, g: &Game) {
     if g.motion.mounted {
         bike(m, g);
@@ -390,6 +440,10 @@ pub fn draw(m: &mut Mesh, g: &Game) {
     let h = &g.hands;
     if g.motion.gliding {
         glider(m, g);
+        return;
+    }
+    if let Some(laser) = h.laser {
+        m.with(beacon_pose(g), |m| designator(m, laser.landing.is_ok()));
         return;
     }
     if h.focus > 0.74 || g.run.gun().scoped() && h.ads > 0.83 {

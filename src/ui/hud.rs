@@ -26,6 +26,7 @@ impl Ui {
             );
             self.compass(c, w, g);
             self.objective(c, b, g);
+            self.support_status(c, b, g);
             self.status(c, w, g, b);
         }
         let dot = cam.forward();
@@ -207,7 +208,9 @@ impl Ui {
                 c.label(431., 667., &a.title.to_uppercase(), 15., GOLD);
                 c.wrapped(431., 700., &b.explain(&a.line), 20., 734., IVORY);
             }
-            if let Some(action) = g.prompt {
+            if let Some(action) = g.prompt
+                && g.hands.laser.is_none()
+            {
                 let text = action.text(g, w);
                 let key = b.name(Bind::Use);
                 let width = c.width(&text, Face::Bold, 21., 0.) + c.width(key, Face::Bold, 17., 0.) + 64.;
@@ -219,6 +222,7 @@ impl Ui {
                 c.bold(x + 24. + k, y, &text, 21., if enabled { IVORY } else { SILVER });
             }
             if settings.hints
+                && g.hands.laser.is_none()
                 && run.seconds < 150.
                 && g.combat <= 0.
                 && g.dialogue.is_none()
@@ -317,7 +321,10 @@ impl Ui {
                 alpha(RED, g.hurt * 3.6),
             );
         }
-        if !focus && !g.motion.mounted && !g.motion.gliding && g.hands.ads < 0.73 {
+        if let Some(beam) = g.hands.laser {
+            let point = project(beam.point).unwrap_or(CENTER);
+            self.laser_reticle(c, b, beam, point, beam.point.distance(cam.eye));
+        } else if !focus && !g.motion.mounted && !g.motion.gliding && g.hands.ads < 0.73 {
             let r = 6. + g.hands.kick * 12. + g.motion.sway * 3. + run.gun().cone(g.hands.ads) * 56.;
             for j in 0..4 {
                 let d = heading(j as f32 * PI * 0.5);
@@ -341,10 +348,90 @@ impl Ui {
                 c.line(CENTER + d * 7., CENTER + d * 17., 2.51, alpha(color, g.hit * 11.));
             }
         }
-        if run.hp < run.max_hp() * 0.32 && run.kits > 0 && g.hands.heal <= 0. && g.prompt.is_none() {
+        if run.hp < run.max_hp() * 0.32
+            && run.kits > 0
+            && g.hands.heal <= 0.
+            && g.prompt.is_none()
+            && g.hands.laser.is_none()
+        {
             let k = c.key(722., 569., b.name(Bind::Heal), RED);
             c.bold(736. + k, 569., "Use medkit", 19., IVORY);
         }
+    }
+    fn support_status(&self, c: &mut Canvas, b: &Bindings, g: &Game) {
+        let y = 167.;
+        let cooldown = g.run.beacon_cooldown;
+        let (status, left, fraction, color) = if let Some(team) = &g.run.squad {
+            let status = match team.phase() {
+                Phase::Inbound => "Inbound",
+                Phase::Covering => "Covering",
+                Phase::Leaving => "Leaving",
+            };
+            (status, team.remaining(), team.progress(), TEAL)
+        } else if cooldown > 0. {
+            ("Cooldown", cooldown, 1. - cooldown / BEACON_COOLDOWN, GOLD)
+        } else {
+            if g.motion.mounted || g.motion.gliding {
+                return;
+            }
+            c.fade(v(31., y - 19.), v(319., 39.), alpha(INK, 0.72), alpha(INK, 0.), true);
+            c.icon(Glyph::Frostguard, v(56., y - 1.), 12., TEAL);
+            if self.touch {
+                c.bold(79., y, "Pack   /   Beacon", 21., IVORY);
+            } else {
+                let width = c.key(80., y, b.name(Bind::Beacon), TEAL);
+                c.bold(91. + width, y, "Laser beacon", 19., IVORY);
+            }
+            return;
+        };
+        let seconds = left.ceil() as u32;
+        let time = format!("{}:{:02}", seconds / 60, seconds % 60);
+        c.fade(v(31., y - 19.), v(338., 39.), alpha(INK, 0.87), alpha(INK, 0.44), true);
+        c.icon(Glyph::Frostguard, v(56., y - 1.), 12., color);
+        c.bold(79., y, "Frostguard", 21., color);
+        c.text(194., y, status, 19., SILVER);
+        c.right(354., y, &time, 21., IVORY);
+        bar(c, v(31., y + 19.), v(338., 3.), fraction, color);
+    }
+
+    fn laser_reticle(&self, c: &mut Canvas, b: &Bindings, beam: Laser, p: Vec2, range: f32) {
+        let valid = beam.landing.is_ok();
+        let col = if valid { TEAL } else { RED };
+        for i in 0..4 {
+            let dir = heading(i as f32 * PI * 0.5 + PI * 0.25);
+            let corner = p + dir * 25.;
+            for axis in [Vec2::X, Vec2::Y] {
+                let end = corner - axis * dir.dot(axis) * 17.;
+                c.line(corner, end, 5., alpha(INK, 0.91));
+                c.line(corner, end, 2.5, col);
+            }
+            if !valid {
+                c.line(p, p + dir * 10., 4., INK);
+                c.line(p, p + dir * 10., 2.1, col);
+            }
+        }
+        if valid {
+            c.ring(p, 7.1, 2., INK);
+            c.disk(p, 3., IVORY);
+        }
+        let text = match beam.landing {
+            Ok(_) => format!("FROSTGUARD    /    {:.0} m", range),
+            Err(reason) => reason.to_owned(),
+        };
+        let fire = if self.touch { "Fire" } else { "Left click" };
+        let cancel = if self.touch { "Pack / Beacon" } else { b.name(Bind::Beacon) };
+        let action = if valid {
+            format!("{fire} to call     /     {cancel} to cancel")
+        } else {
+            format!("{cancel} to cancel")
+        };
+        let width =
+            40. + c.width(&action, Face::Bold, 19., 0.).max(c.width(&text, Face::Bold, 22., 0.)).max(274.);
+        let left = 800. - width * 0.5;
+        c.rect(left, 519., width, 68., alpha(INK, 0.86));
+        c.rect(left, 519., 3., 68., col);
+        c.center(800., 540., &text, 22., col);
+        c.center(800., 567., &action, 19., if valid { IVORY } else { SILVER });
     }
     fn compass(&self, c: &mut Canvas, w: &World, g: &Game) {
         let yaw = g.run.yaw;
@@ -563,6 +650,29 @@ impl Ui {
                 c.icon(icon, q, 9.1, color);
             }
         }
+        if let Some(team) = &g.run.squad {
+            let mut badge = |pos: Vec3, condition: f32| {
+                if let Some(q) = xy(pos)
+                    && q.distance(CENTER) > 28.
+                    && (150.0..786.).contains(&q.y)
+                    && pos.distance_squared(cam.eye) < 250. * 250.
+                {
+                    let col = if condition > 0. { TEAL } else { GOLD };
+                    c.disk(q, 10., alpha(INK, 0.78));
+                    c.icon(Glyph::Frostguard, q, 8., col);
+                    if condition < 1. {
+                        bar(c, q + v(-14., 13.), v(28., 3.), condition, col);
+                    }
+                }
+            };
+            if team.phase() == Phase::Covering {
+                for guard in &team.guards {
+                    badge(guard.post + Vec3::Y * 2.03, guard.condition());
+                }
+            } else {
+                badge(w.ground(team.vehicle()) + Vec3::Y * 2.58, 1.);
+            }
+        }
         if let Some(a) = &g.scout
             && a.visible()
             && let Some(q) = xy(a.pos + Vec3::Y * if a.down() { 1.1 } else { 2.02 })
@@ -690,6 +800,11 @@ impl Ui {
             c.right(476., 674., &b.explain(status), 15., IVORY);
             bar(c, v(241., 691.), v(236., 4.), a.hp / r.scout_health(w), color);
         }
+        if let Some(team) = &r.squad {
+            let q = radar + (at(team.vehicle()) - radar).clamp_length_max(78.);
+            c.disk(q, 8., INK);
+            c.icon(Glyph::Frostguard, q, 7., TEAL);
+        }
         let q = radar + (at(r.target()) - radar).clamp_length_max(82.);
         c.diamond(q, 7., INK);
         c.icon(Glyph::Pin, q, 6.8, GOLD);
@@ -750,6 +865,14 @@ impl Ui {
                 c.center(801., 544., &message, 19., INK);
                 c.center(800., 542., &message, 19., GOLD);
             }
+        } else if g.hands.laser.is_some() {
+            let terms = format!(
+                "{GUARDS} elves     /     {COVER_TIME:.0} s cover     /     {:.0} min cooldown",
+                BEACON_COOLDOWN / 60.
+            );
+            c.fade(v(498., 810.), v(302., 50.), alpha(INK, 0.), alpha(INK, 0.84), true);
+            c.fade(v(800., 810.), v(302., 50.), alpha(INK, 0.84), alpha(INK, 0.), true);
+            c.center(800., 835., &terms, 21., IVORY);
         } else if g.hands.heal <= 0. {
             let gun = r.gun();
             let id = r.weapon();
@@ -775,7 +898,7 @@ impl Ui {
                 c.center(800., 522., &b.explain("{reload}    Reload"), 17., GOLD);
             }
         }
-        if g.motion.air && !g.motion.gliding && r.pos.y - w.height(p) > 2.7 {
+        if g.motion.air && !g.motion.gliding && g.hands.laser.is_none() && r.pos.y - w.height(p) > 2.7 {
             c.center(800., 574., &b.explain("{jump}    Open glider"), 21., IVORY);
         }
     }

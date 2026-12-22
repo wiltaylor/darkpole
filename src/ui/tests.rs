@@ -305,6 +305,31 @@ fn rebind_swap_reject_cancel_toggle_reset_and_exit() {
 }
 
 #[test]
+fn beacon_can_be_rebound_and_both_columns_wrap_after_the_extra_row() {
+    use crate::controls::Bind::{Beacon, Scout};
+    let mut h = Harness::new();
+    h.ui.open(Settings, &mut h.game);
+    h.press(Key::Tab);
+    h.press(Key::ArrowRight);
+    for _ in 0..7 {
+        h.press(Key::ArrowDown);
+    }
+    h.press(Key::Enter);
+    assert_eq!(h.ui.listening, Some(Beacon as usize));
+    h.press(Key::KeyT);
+    assert_eq!(h.options.bindings.explain("{beacon} / {scout}"), "T / L");
+    assert_eq!(h.options.bindings.name(Scout), "L");
+    for _ in 0..3 {
+        h.press(Key::ArrowDown);
+    }
+    assert_eq!(h.ui.selected, keymap::KEY_ROWS - 1);
+    h.press(Key::ArrowLeft);
+    assert_eq!(h.ui.selected, keymap::LEFT - 1);
+    h.press(Key::ArrowDown);
+    assert_eq!(h.ui.selected, 0);
+}
+
+#[test]
 fn inspecting_and_rotating_costs_nothing_and_crafting_preserves_slot() {
     let mut h = Harness::new();
     h.press(Key::Enter);

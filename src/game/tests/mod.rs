@@ -5,6 +5,7 @@ mod campaign;
 mod fittings;
 mod legends;
 mod stealth;
+mod support;
 use crate::world::test_world as world;
 fn fresh() -> Game {
     Game::new(world(), Run::fresh(world()))

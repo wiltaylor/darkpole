@@ -8,6 +8,7 @@ pub enum Glyph {
     Flame,
     Star,
     Ranger,
+    Frostguard,
     Skull,
     Tower,
     Crown,
@@ -46,6 +47,13 @@ impl Canvas {
         let width = (r * 0.14).max(1.31);
         let line = |m: &mut Self, a: f32, b: f32, x: f32, y: f32| m.line(q(a, b), q(x, y), width, c);
         match style {
+            Frostguard => {
+                for h in [-0.64, -0.11, 0.42] {
+                    for side in [-1., 1.] {
+                        line(self, side * 0.83, h + 0.45, 0., h);
+                    }
+                }
+            }
             Flame => {
                 self.disk(q(0., 0.23), 0.69 * r, c);
                 self.tri(q(-0.68, 0.25), q(-0.16, -1.1), q(0.56, 0.12), c);

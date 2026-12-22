@@ -35,6 +35,13 @@ pub fn capture(
         ("spoor", Page::Play),
         ("quarry_map", Page::Map),
         ("fortress", Page::Play),
+        ("beacon", Page::Play),
+        ("blocked", Page::Play),
+        ("snowmobile", Page::Play),
+        ("dismount", Page::Play),
+        ("frostguard", Page::Play),
+        ("withdraw", Page::Play),
+        ("cooldown", Page::Play),
         ("hearth", Page::Play),
         ("atlas", Page::Map),
         ("arsenal", Page::Arsenal),
@@ -170,6 +177,52 @@ pub fn capture(
             g.run.equip(id, 0);
         }
         match name {
+            "beacon" | "blocked" | "snowmobile" | "dismount" | "frostguard" | "withdraw" | "cooldown" => {
+                let (_, seal) = world.near_points(SITES[1].pos, 1.).next().unwrap();
+                let forward = heading(seal.yaw);
+                let at = SITES[1].pos - forward * 17.;
+                g.run.pos = world.ground(at - forward * 11.);
+                g.run.yaw = seal.yaw;
+                g.run.pitch = if name == "blocked" { 0.17 } else { -1.72_f32.atan2(11.) };
+                g.scan(&world);
+                g.weapons(&world, Controls { beacon: true, ..Default::default() }, 0.01);
+                if !matches!(name, "beacon" | "blocked") {
+                    g.weapons(&world, Controls { shot: true, ..Default::default() }, 0.01);
+                    let team = g.run.squad.as_mut().ok_or("Frostguard could not land at Briar's End")?;
+                    team.elapsed = match name {
+                        "snowmobile" => 2.59,
+                        "dismount" => 4.13,
+                        "frostguard" => 0.,
+                        "withdraw" => 52.25,
+                        "cooldown" => {
+                            team.elapsed = team.remaining() + COVER_TIME;
+                            team.elapsed + team.remaining()
+                        }
+                        _ => unreachable!(),
+                    };
+                    if matches!(name, "snowmobile" | "withdraw") {
+                        let q = team.vehicle();
+                        let side = heading(team.yaw()).perp();
+                        let offset = if side.dot(forward.perp()) < 0. { -1. } else { 1. };
+                        let camera = q + side * offset * 4.9 + heading(team.yaw()) * 4.42;
+                        g.run.pos = world.ground(world.safe_pos(camera, 0.45));
+                        g.run.yaw = bearing(q - g.run.pos.flat()) + 0.24;
+                    }
+                    g.run.pitch = -0.09;
+                    g.toast.clear();
+                    if name == "frostguard" {
+                        for _ in 0..390 {
+                            g.update(&world, Controls { crouch: true, ..Default::default() }, 1. / 60.);
+                            if g.traces.iter().any(|t| t.color.y > 1. && t.color.z > 1.) {
+                                break;
+                            }
+                        }
+                    } else {
+                        g.hands.switching = if matches!(name, "snowmobile" | "withdraw") { 0.18 } else { 0. };
+                        g.update(&world, Controls::default(), 0.01);
+                    }
+                }
+            }
             "briarheart" | "ninth" | "kilnjaw" | "eater" => {
                 let r = ["briarheart", "ninth", "kilnjaw", "eater"].iter().position(|&s| s == name).unwrap();
                 if r > 0 {

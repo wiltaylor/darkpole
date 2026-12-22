@@ -266,7 +266,7 @@ impl Ui {
             Skills => SKILL_COUNT,
             Bench => OPTIONS,
             Arsenal => WEAPON_COUNT,
-            Settings if self.keys_open => 20,
+            Settings if self.keys_open => keymap::KEY_ROWS,
             Settings => 13,
             Cook => RECIPES.len(),
             Help => 5,
@@ -356,8 +356,12 @@ impl Ui {
                 _ => 1,
             };
             if self.keys_open {
-                self.selected =
-                    self.selected / 10 * 10 + (self.selected as i32 % 10 + dy).rem_euclid(10) as usize;
+                let (first, len) = if self.selected < keymap::LEFT {
+                    (0, keymap::LEFT)
+                } else {
+                    (keymap::LEFT, keymap::KEY_ROWS - keymap::LEFT)
+                };
+                self.selected = first + ((self.selected - first) as i32 + dy).rem_euclid(len as i32) as usize;
             } else if self.page == Skills {
                 self.selected = self.selected / 5 * 5 + (self.selected as i32 % 5 + dy).rem_euclid(5) as usize;
             } else {
@@ -423,7 +427,11 @@ impl Ui {
             }
             Settings if self.keys_open => {
                 if dx != 0 {
-                    self.selected = if self.selected >= 10 { self.selected - 10 } else { self.selected + 10 };
+                    self.selected = if self.selected >= keymap::LEFT {
+                        (self.selected - keymap::LEFT).min(keymap::LEFT - 1)
+                    } else {
+                        self.selected + keymap::LEFT
+                    };
                 }
                 if key(Key::Tab) {
                     action = Some(Action::Keymap);

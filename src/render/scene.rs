@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 pub const LIGHTS: usize = 18;
 pub const NEAR: f32 = 0.055;
+pub const HAND_FOV: f32 = 61f32.to_radians();
 #[derive(Clone, Copy)]
 pub struct Camera {
     pub eye: Vec3,
@@ -181,7 +182,7 @@ impl Scene {
             vp: c.vp(),
             inv: (c.projection() * rotation).inverse(),
             light: c.shadow(),
-            gun: Mat4::perspective_rh(61f32.to_radians(), c.aspect, 0.014, 4.),
+            gun: Mat4::perspective_rh(HAND_FOV, c.aspect, 0.014, 4.),
             eye_time: c.eye.extend(c.time),
             sun: c.sun().extend(n as f32),
             status: vec4(c.hurt, c.threat, c.storm, c.win),

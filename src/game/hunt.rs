@@ -40,7 +40,7 @@ impl Actor {
         self.alert = 0.;
         self.notice = 0.;
         self.windup = 0.;
-        self.target_scout = false;
+        self.ally_target = None;
         self.route.clear();
         self.repath = 0.;
         self.sense = 0.;

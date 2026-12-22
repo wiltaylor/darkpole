@@ -11,7 +11,7 @@ Santa has become a lich. The twelve soul bells call the dead back to their posts
 Play the web version in landscape on a device with a modern 3D graphics driver. On hybrid devices, [force touch controls on](https://wiltaylor.github.io/darkpole/?touch=1) or [switch to mouse and keyboard](https://wiltaylor.github.io/darkpole/?touch=0).
 
 - **Travel** — Drag the left stick. Push fully forward to sprint, boost the sled or dive while gliding. Swipe the right side to turn. Tap **Sled** to mount or dismount. The crouching elf toggles crouch or the brake. Tap the up arrow to jump and again during a high fall to glide.
-- **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit.
+- **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit. For [Frostguard support](#frostguard-snowmobile), tap **Pack → Beacon**, swipe to mark open ground and tap the bullet.
 - **Exploration** — Tap **Use** for a nearby action. Open **Pack** for binoculars, throwables, a scout command, the arsenal, journal and skills. Tap Scan again to lower the binoculars.
 - **Navigation** — Tap the folded map. Drag to pan, pinch to zoom and tap to mark a destination. **You** centres the map on the player. **All** restores the world view. The pause button also saves.
 
@@ -47,11 +47,22 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | X | Throw one piece of meat as bait. Hold to aim. |
 | Z or middle mouse | Throw a stone to distract a sentry. Hold to aim. |
 | T | Mark the nearest captive before your first rescue. Later, call or dismiss your current ranger outside combat. |
+| L | Raise or cancel the Frostguard laser. Left click to send the team to the marked ground. |
 | M / I / K / J | Atlas / arsenal / skills / journal |
 | J then H | Browse the four legendary hunts. Select with W/S and press Enter to track one. |
 | H / F1 / F3 | Toggle HUD / field guide / frame counter |
 | F5 / F11 | Save / toggle borderless fullscreen |
 | Esc | Pause and save, or close the current page |
+
+### Frostguard snowmobile
+
+The beacon works from the first night, even during combat. On foot, press **L**, then point at an open patch of ground **5–160 m** away. On a touchscreen, tap **Pack → Beacon** and swipe to aim. A teal circle shows where the snowmobile will stop. Arrows show which way it will approach. A red cross means you need a different spot. Look for a flat stretch of road with room for the vehicle to turn.
+
+**Left click** or tap **Fire** to send the call. Press **L** again or choose **Pack → Beacon** again to put the designator away. Cancelling and rejected marks cost nothing.
+
+Three elves ride in, spread out and hold the position for **45 seconds**. Choose a spot with clear sight lines to the defenders. The team can draw enemy fire and earn kills for you. A guard whose armour breaks takes cover for six seconds. Your rescued ranger can fight alongside them. Crouching only tells the ranger to hold fire. The Frostguard arrive loudly and shoot on sight, so cut the horn wire first.
+
+The timer under the objective shows the approach, time on station, departure and **two-minute cooldown**. The elves return to their snowmobile and ride out before the cooldown starts. Fast travel or death ends an active deployment and starts the cooldown immediately. Pausing stops the clock. Saves remember the remaining time, including a deployment in progress.
 
 ### Atlas
 
@@ -185,7 +196,7 @@ Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophi
 
 Slot one lives in the data folder. Slots two and three live in its `slot-2` and `slot-3` subfolders. Each slot uses `campaign.json` and keeps the previous valid save as `campaign.bak`. If loading fails, the game tries the backup. The root folder also stores shared preferences in `options.json` and the last slot number in `last-slot.json`. Copy the whole folder with the game closed to keep a separate backup. Set `DARKPOLE_SAVE_DIR` to choose a different data folder.
 
-A checkpoint preserves your progress, equipment, town defenders killed, alarms, discoveries, active food effects and companion selection. Loading puts you on a safe surface. Temporary effects, vehicle position, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+A checkpoint preserves your progress, equipment, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, your iron sled, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
 
 **If the game runs slowly**, lower render scale to 70% and set World detail to Low. F3 shows frame rate. Lower camera shake in Settings if the view feels too lively. Pilgrim reduces incoming damage. Hunter is the default. Nightmare increases it.
 

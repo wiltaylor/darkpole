@@ -44,11 +44,22 @@ Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Visit t
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
 
+### Call the Frostguard
+
+On foot, press **L** and aim the laser at open ground 5–160 m away. A teal ring marks the stop and the arrows show the snowmobile's approach. **Left click** to confirm or press **L** again to cancel. On touchscreens, choose **Pack → Beacon**, swipe to aim and tap **Fire**.
+
+Three elves ride in from Last Hearth, dismount and defend the marked position for **45 seconds**. They then ride out and start a **two-minute cooldown**. The team works alongside a rescued ranger. Silence the horn first if you want to avoid reinforcements.
+
+![Three Frostguard riders approaching the laser mark at Briar's End](docs/shots/snowmobile.jpg)
+
+### Quick controls
+
 | Action | Default controls |
 |---|---|
 | Move, look, sprint, crouch | WASD, mouse, Shift, C (or Ctrl on desktop) |
 | Shoot, aim, reload, switch | Left mouse, right mouse, R, 1–4 or wheel |
 | Grenade, distraction, bait | G, Z or middle mouse, X |
+| Aim or cancel beacon, call Frostguard | L, then left click |
 | Interact, takedown, heal | E, E near an unaware enemy, Q |
 | Mount or leave sled, jump, glide | V, Space, Space again during a high fall |
 | Climb a lookout, launch, dive | E at the ladder, E on the deck, Shift in flight |

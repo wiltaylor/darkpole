@@ -240,10 +240,7 @@ impl Game {
                 let start = s.eye() + heading(s.yaw).at(-0.052) * 0.91;
                 self.traces.push(Trace { a: start, b: end, color: vec3(0.36, 1.4, 1.5), life: 0.079 });
                 self.sound(Sound::Shot(Style::Pistol), start);
-                // Award the player shared XP but leave their hit marker intact.
-                let marker = (self.hit, self.headshot, self.fatal);
-                self.hit_actor(w, id, 26., false, end);
-                (self.hit, self.headshot, self.fatal) = marker;
+                self.ally_shot(w, id, 26., start);
             }
         } else {
             let look = if advance > 0.0001 { bearing(next - p) } else { self.run.yaw };

@@ -84,7 +84,7 @@ fn scout_takes_enemy_fire_and_can_be_revived() {
     g.scan(w);
     advance(&mut g, Controls { crouch: true, ..Default::default() }, 63);
     let a = g.scout.as_ref().unwrap();
-    assert!(g.actors[0].target_scout);
+    assert_eq!(g.actors[0].ally_target, Some(AllyTarget::Scout));
     assert!(a.hp < g.run.scout_health(w));
     g.hurt_scout(200.);
     assert!(g.scout.as_ref().unwrap().down());

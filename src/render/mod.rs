@@ -8,6 +8,7 @@ mod landmarks;
 mod ravens;
 mod sleigh;
 mod specialists;
+mod support;
 mod tithe;
 mod tracking;
 mod weapon;

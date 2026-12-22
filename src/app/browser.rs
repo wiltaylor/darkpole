@@ -151,6 +151,7 @@ impl BrowserGame {
             "knife" => Knife,
             "heal" => Heal,
             "scout" => Scout,
+            "beacon" => Beacon,
             "grenade" => Grenade,
             "bait" => Bait,
             "stone" => Distract,
