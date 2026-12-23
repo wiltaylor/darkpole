@@ -13,6 +13,7 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 - **Travel** — Drag the left stick. Push fully forward to sprint, boost the sled or dive while gliding. Swipe the right side to turn. Tap **Sled** to mount or dismount. The crouching elf toggles crouch or the brake. Tap the up arrow to jump and again during a high fall to glide.
 - **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit. For [Frostguard support](#frostguard-snowmobile), tap **Pack → Beacon**, swipe to mark open ground and tap the bullet.
 - **Exploration** — Tap **Use** for a nearby action. Open **Pack** for binoculars, throwables, a scout command, the arsenal, journal and skills. Tap Scan again to lower the binoculars.
+- **Town quests** — Tap **Use** beside an elf with a gold quill, then **Accept quest**. Open the folded map and tap **Town quests** to follow another story or **Show quest sites** to see every destination. Return to the elf and tap **Collect reward**.
 - **Shopping** — Tap **Use** at a counter. Tap **Guns** or **Armour**, then tap a row to inspect the item. Drag the model to turn it. For a gun, tap the slot you want. Tap **Buy and equip** to confirm. **Pack → Arsenal → Armour** lets you change suits later.
 - **Navigation** — Tap the folded map. Drag to pan, pinch to zoom and tap to mark a destination. **You** centres the map on the player. **All** restores the world view. The pause button also saves.
 
@@ -21,11 +22,12 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest beside Ivar's stall. You now have 90 scrap.
 2. Press **E** at the counter. Buy the Icicle for 85 scrap or switch to **Armour** with **Tab** and buy Courier mail for 80. For a quiet approach, you could spend 50 scrap on a Night shroud for the Vigil instead. Open the arsenal with **I**, highlight the Vigil and press **Tab** to visit the gunsmith.
 3. **M** opens the atlas. The gold diamond points to the next objective. The closest town, Briar's End, is about 440 m away as the crow flies. You can start in any region.
-4. Press **V** on the open street, steer through the north gate with the mouse and turn northwest. Keep the gold route on your radar. Dismount with **V** well short of the enemy.
+4. Press **E** beside the Last Hearth snowmobile. Drive through the north gate with **W** and turn northwest with the mouse. Keep the gold route on your radar. Dismount with **E** well short of the enemy.
 5. Hold **B** and look at the sentries to mark them. Find the red box on the horn post. Shoot the box or sneak close enough to cut the wire with **E**.
 6. Clear the garrison. If someone is hiding, walk to the soul bell and press **E** to reveal the remaining defenders for 24 seconds. Press **E** at the bell once no defenders remain. Its light turns blue, the town resupplies you and fast travel opens.
+7. Find the gold quill near the bell. Speak to Siv, accept **The last shift** and head to Sawtooth Vault. The ledger waits in a gold case. See [Town quests](#town-quests) for the route back.
 
-**F1** opens a five-page guide during play. Use the arrow keys to change pages. Open **Settings → Controls** with Tab to change bindings or use toggle aim, sprint and crouch.
+**F1** opens a six-page guide during play. Use the arrow keys to change pages. Open **Settings → Controls** with Tab to change bindings or use toggle aim, sprint and crouch.
 
 ## Keyboard and mouse
 
@@ -38,6 +40,7 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | Ctrl or C | Crouch, slide from a sprint or brake |
 | Space | Jump. In a high fall, tap again to open the glider. Tap once more to close it. |
 | V | Call and mount the iron sled on open ground, or dismount |
+| E by a snowmobile | Get on or off. W drives, S reverses, A/D and the mouse steer. |
 | E | Talk, loot, dress game, gather herbs, use a fire, climb a tower or perform the nearby action |
 | Left mouse | Fire. Hold for automatic weapons. |
 | Right mouse | Aim or use the mounted optic |
@@ -52,10 +55,21 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | M / I / K / J | Atlas / arsenal / skills / journal |
 | I then R / I then F | Change armour / mark the nearest open shop |
 | M then G | Mark the counter in a selected free town |
+| M then B | Locate the selected town's snowmobile, including one parked in the wilderness |
+| M then V | See all 48 quest sites. Tab cycles sites and Enter marks the selection. |
+| J then Q or M then Q | Town quests. W/S selects a town and Enter tracks the next step. |
 | J then H | Browse the four legendary hunts. Select with W/S and press Enter to track one. |
 | H / F1 / F3 | Toggle HUD / field guide / frame counter |
 | F5 / F11 | Save / toggle borderless fullscreen |
 | Esc | Pause and save, or close the current page |
+
+### Driving a snowmobile
+
+Look for the blue vehicle icon on your radar. Last Hearth has a machine on the street leading to the north gate. All twelve towns have one by the arch, even under occupation. You can drive away as soon as you reach the seat. The engine and a hard charge through the garrison will attract attention.
+
+Use **E** beside the machine. Hold **W** to drive, **Shift** to boost and **C** to brake. **S** reverses. Turn with the mouse or **A/D**. On a touchscreen tap **Use** and drive with the stick. Swipe to steer and tap the crouch control to brake. Stop and press **E** or **V** to leave the machine.
+
+The snowmobile stays where you park it. Driving into a dungeon parks it beside the arch facing out. To locate it, select its home town on the atlas and press **B** or tap **Snowmobile**. Fast travel or death while riding returns it to its own town. If you left it more than 120 metres away when you re-enter the settlement, it returns to its gate. Your iron sled remains available on open ground with **V**. The Frostguard bring their own vehicle.
 
 ### Frostguard snowmobile
 
@@ -74,7 +88,7 @@ Click a site, a moving flame or a point in the wilderness to set a waypoint. The
 | On the atlas | Action |
 |---|---|
 | Drag, wheel or + and − | Pan and zoom |
-| Tab, then Enter or E | Cycle settlements, then mark the selection |
+| Tab, then Enter or E | Cycle settlements, then mark the selection. In the quest site view this cycles dungeons and outdoor sites. |
 | C / R | Centre on yourself / reset zoom and position |
 | Backspace or Delete | Remove a custom waypoint and follow the next campaign objective |
 | Right click or F | Travel to a free settlement, visited camp or surveyed lookout outside combat |
@@ -120,6 +134,54 @@ After the victory screen, return to explore in daylight. For **New Game +**, ope
 - **Full assault.** Ramming a group with a boosted sled buys room to dismount. Use walls, market stalls and the two open halls as cover. Loot the fallen between engagements.
 - **Garrison record.** An unaware garrison earns you an extra 55 scrap and 75 XP on liberation. If the guards were alerted but reserves never arrived, you get 25 scrap and 35 XP. A full assault still earns the normal liberation reward. The atlas remembers the highest alert reached, including after a retreat.
 - **Specialists.** Thornwald sawyers throw three blades. Aim over the Rimeguard's shield or flank it. Cinder March powder bearers explode shortly after death. In the Spine, follow the violet healing threads back to the cantor.
+
+## Town quests
+
+Each town has **two quest givers**. Cut its bell, then find the **gold quill** near the square. Face the elf, press **E** and choose **Accept quest**. The two speakers take turns. When you finish a job, the quill turns teal. Speak to the same elf and choose **Collect reward**. Look across the square for your next job.
+
+Press **J then Q** or **M then Q** to see every town's progress. Choose a town and press **Enter** to track the next speaker, field objective or liberation. You can take work in several towns. Switching the tracked story keeps your progress in the others.
+
+![The town journal with Siv's first job underway](shots/town_quests.jpg)
+
+The atlas shows dungeon arches at world scale. Zoom in for nearby outdoor flags or press **M then V** to reveal all 48 locations. Pick a destination with the mouse or cycle with **Tab** and mark it with **Enter**. You can visit before accepting the job. The game remembers each rescue, recovered item, dead officer and broken binding. When that job comes up, accept it and speak again to collect payment.
+
+### Down into the vault
+
+Walk through the skull arch. The stair leads down twelve metres, directly into the galleries. You can turn back at any point. Watch the floor plan on the radar. The gold trail leads around walls and tombs to the next objective. Once you're done, follow the teal trail back up the same stairs. The Frostguard need an outdoor landing site.
+
+![The entrance to the Tooth Press in Cinder March](shots/coal_gate.jpg)
+
+| Objective | What to do |
+|---|---|
+| Recover | Open the gold case with **E**. |
+| Rescue | Cut the captive's bonds with **E**. The freed elf makes their own way home. Look for them in town afterwards. |
+| Slay | Kill the named officer. A kill by your ranger or the Frostguard counts. |
+| Break | Shoot, blow up or use **E** on all three red cores. The counter and compass update after each one. |
+
+Once clear of danger, open **M**, select your free town and press **F** to travel back. Underground jobs pay **75 scrap and 95 XP**. Outdoor jobs pay **50 scrap and 65 XP**. Return to the speaker for both.
+
+### The next bell
+
+The fifth quest sends you to free another town. It favours an unclaimed target in the same province and skips towns you've already freed. The order stays fixed once accepted. Clear the garrison and sever the soul bell for **95 scrap and 125 XP**, paid at the bell. If all the towns are free, the speaker pays you on the spot. The wardens still answer to the three bells in their own region. You can pursue them whenever the ward breaks.
+
+### Towns and locations
+
+The four locations appear in story order. **Bold** locations are underground. The first speaker also issues the final order.
+
+| Town | Speakers | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Briar's End | Siv and Torvi | **Sawtooth Vault** | Splinter Yard | **Redroot Mine** | Carrion Rise |
+| Wolfcross | Olin and Eydis | Hide Rack Hill | **Kennel Deep** | The Gallows Run | **The Skin Pits** |
+| Hallowpine | Maren and Iri | **The Heartwood** | Pitchblack Camp | **Moth Chapel** | The Axe Circle |
+| Glasswick | Frey and Svala | Widow's Mooring | **Keelgrave** | Broken Prow | **The Chainwell** |
+| Saltwake | Hilde and Vigdis | **White Sump** | The Vat Line | **The Pale Larder** | Grey Scale House |
+| Widow's Rest | Njal and Saga | The Wick Stones | **Waxen Hollow** | Dead Man's Quay | **The Sounding Tomb** |
+| Scoria | Liv and Orm | **The Tooth Press** | The Brass Fair | **The Lower Dies** | Copper Ridge |
+| Blackflue | Arne and Tora | Black Rain Yard | **Cinder Lung** | The Slag Crown | **The Soot Cellars** |
+| Ashen Row | Gerd and Ari | **The Dead Letter Office** | Sealwax Ford | **Ember Archive** | Postman's Pyre |
+| Choirfell | Vera and Kelda | The Empty Stalls | **The Wind Chest** | The Snow Choir | **Cantor's Abyss** |
+| Rook Pass | Erik and Asdis | **The Lower Roost** | Feather Pike | **The Blind Stair** | The Crooked Perch |
+| Dirge Vale | Jorun and Hedda | The Name Quarry | **The Chisel Vault** | The Last Cairn | **Tomb of the Nameless** |
 
 ## Town shops
 
@@ -225,6 +287,8 @@ Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophi
 Slot one lives in the data folder. Slots two and three live in its `slot-2` and `slot-3` subfolders. Each slot uses `campaign.json` and keeps the previous valid save as `campaign.bak`. If loading fails, the game tries the backup. The root folder also stores shared preferences in `options.json` and the last slot number in `last-slot.json`. Copy the whole folder with the game closed to keep a separate backup. Set `DARKPOLE_SAVE_DIR` to choose a different data folder.
 
 A checkpoint preserves your progress, equipment, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, your iron sled, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+
+Older campaigns gain quest givers in every town you've already freed. Saves remember quest progress, defeated site guards and where you rode or parked each town's snowmobile. You can save underground. If you travel or reload while a rescued elf is on the way home, you'll find them in their freed town. You can finish the stories after defeating Santa.
 
 **If the game runs slowly**, lower render scale to 70% and set World detail to Low. F3 shows frame rate. Lower camera shake in Settings if the view feels too lively. Pilgrim reduces incoming damage. Hunter is the default. Nightmare increases it.
 

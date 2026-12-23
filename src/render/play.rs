@@ -63,6 +63,30 @@ pub fn title(w: &World, time: f32, aspect: f32) -> Scene {
     scene
 }
 
+pub fn conversation(w: &World, g: &Game, camera: Camera, time: f32, n: usize) -> Scene {
+    let index = w.speaker(n, g.run.quests[n].stage);
+    let ally = &w.allies[index];
+    let pos = w.ground(ally.pos);
+    let face = (SITES[ally.site].pos - ally.pos).normalize();
+    let eye = pos + (face * 1.98).at(1.48);
+    let mut cam = Camera::new(eye, camera.aspect);
+    cam.fov = 39f32.to_radians();
+    cam.yaw = bearing(-face) + (0.49 * camera.aspect.min(16. / 9.) * (cam.fov * 0.5).tan()).atan();
+    cam.pitch = -0.112;
+    cam.time = time;
+    cam.quality = camera.quality;
+    cam.win = camera.win;
+    cam.exposure = camera.exposure;
+    let mut scene = Scene::new(cam);
+    scene.landscape(w, &g.run.free);
+    friendly(&mut scene, pos, index, super::townsfolk::Resident::get(w, index));
+    let side = face.perp().at(0.);
+    scene.light(eye + side * 1.19 + Vec3::Y * 0.46, 4.2, v(2.5, 1.11, 0.62));
+    scene.light(pos - side * 0.96 - face.at(-1.85) * 0.72, 2.6, v(0.46, 1.26, 1.64));
+    scene.snowfall();
+    scene
+}
+
 pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     let mut s = Scene::new(cam);
     s.landscape(w, &g.run.free);
@@ -77,6 +101,10 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         if pt.pos.distance_squared(eye) > 196. * 196.
             && !matches!(pt.kind, PointKind::Alarm(_) | PointKind::Barrel | PointKind::Seal(_))
         {
+            continue;
+        }
+        if let PointKind::Quest(i) = pt.kind {
+            super::barrows::objective(&mut s, *pt, i, g.run.used.contains(&id));
             continue;
         }
         if g.run.used.contains(&id) {
@@ -101,7 +129,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
                 s.glow(lamp, 2., v(0.14, 0.67, 0.69));
                 continue;
             }
-            PointKind::Ladder => continue,
+            PointKind::Ladder | PointKind::Quest(_) => continue,
             PointKind::Fire => Model::Fire,
             PointKind::Relic => Model::Idol,
             PointKind::Cache => Model::Chest,
@@ -135,10 +163,35 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     {
         s.object(Prop::new(Model::Sled, pos, yaw, 1.));
     }
+    super::support::parked(&mut s, w, g);
     super::outfitter::shops(&mut s, w, g);
+    for elf in &g.escaping {
+        if elf.pos.distance_squared(eye) < 124. * 124. {
+            let mut pose = Pose::idle(Kind::Musketeer, elf.pos, elf.yaw, t);
+            pose.ally = true;
+            pose.unarmed = true;
+            pose.seed = elf.id;
+            pose.step = elf.stride;
+            pose.pace = elf.pace;
+            pose.far = elf.pos.distance(eye) > 28.;
+            pose.draw(&mut s.moving);
+        }
+    }
+    for (n, &pos) in w.shelters.iter().enumerate() {
+        if pos.distance_squared(eye) < 124. * 124.
+            && let Some(id) = g.returned(w, n)
+        {
+            let mut pose = Pose::idle(Kind::Musketeer, pos, bearing(eye.flat() - pos.flat()), t);
+            pose.ally = true;
+            pose.unarmed = true;
+            pose.seed = id;
+            pose.far = pos.distance(eye) > 28.;
+            pose.draw(&mut s.moving);
+        }
+    }
     for (i, ally) in w.allies.iter().enumerate() {
-        if g.run.free[ally.site] {
-            friendly(&mut s, w.ground(ally.pos), i);
+        if g.run.free[ally.site] && ally.pos.distance_squared(eye.flat()) < 124. * 124. {
+            friendly(&mut s, w.ground(ally.pos), i, super::townsfolk::Resident::get(w, i));
         }
     }
     for (i, site) in SITES.iter().enumerate().skip(1) {
@@ -151,7 +204,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         let r = f.perp();
         for (j, (x, z)) in [(4.6, 4.1), (-3.2, -9.4), (3.2, -23.)].into_iter().enumerate() {
             let p = w.safe_pos(site.pos + r * x + f * z, 0.45);
-            friendly(&mut s, w.ground(p), i + j);
+            friendly(&mut s, w.ground(p), i + j, None);
         }
         // A sentry walks the lane. The short pauses at either end are part
         // of their stride cycle, so there is no foot sliding during turns.
@@ -384,7 +437,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     weapon::draw(&mut s.gun, g);
     s
 }
-fn friendly(s: &mut Scene, pos: Vec3, i: usize) {
+fn friendly(s: &mut Scene, pos: Vec3, i: usize, resident: Option<super::townsfolk::Resident>) {
     let d = pos.distance(s.cam.eye);
     if d > 124. {
         return;
@@ -393,6 +446,7 @@ fn friendly(s: &mut Scene, pos: Vec3, i: usize) {
     let mut pose = Pose::idle(Kind::Musketeer, pos, yaw, s.cam.time);
     pose.ally = true;
     pose.seed = i;
+    pose.resident = resident;
     pose.far = d > 28.;
     pose.draw(&mut s.moving);
 }

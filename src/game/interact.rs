@@ -7,7 +7,9 @@ pub enum Interaction {
     Meat(usize),
     Tithe(usize),
     Talk(usize),
+    Survivor(usize),
     Shop(usize),
+    Drive(usize),
     Loot(usize),
     Sign(usize),
     Point(usize),
@@ -17,12 +19,26 @@ pub enum Interaction {
 impl Interaction {
     pub fn text(self, g: &Game, w: &World) -> String {
         match self {
+            Self::Drive(_) => "Drive snowmobile".into(),
+            Self::Survivor(id) => format!("Talk to {}", job(id).target),
             Self::Launch => "Ride the updraft    /    launch glider".into(),
             Self::Meat(_) => "Recover bait".into(),
             Self::Revive => "Revive ranger    /    1 medkit".into(),
             Self::Tithe(r) if g.run.tithes[r].remaining() > 0 => "Slay the escort first".into(),
             Self::Tithe(r) => format!("Reclaim {}    /    +5 max health", FLAMES[r]),
-            Self::Talk(id) => format!("Talk to {}", w.allies[id].given_name()),
+            Self::Talk(id) => {
+                let name = w.allies[id].given_name();
+                if let Some(n) = g.run.giver(w, id) {
+                    let action = match g.run.quest_state(w, n) {
+                        QuestState::Offer => "New quest",
+                        QuestState::Return => "Turn in quest",
+                        _ => "Current quest",
+                    };
+                    format!("{action}    /    {name}")
+                } else {
+                    format!("Talk to {name}")
+                }
+            }
             Self::Shop(site) if !g.run.free[site] => "Shop closed    /    liberate the town".into(),
             Self::Shop(site) => {
                 format!("Trade with {}    /    guns and armour", w.shop(site).unwrap().merchant())
@@ -42,6 +58,7 @@ impl Interaction {
             Self::Takedown(_) => "Silent takedown".into(),
             Self::Refill(_) => "Rest and resupply".into(),
             Self::Point(i) => match w.points[i].kind {
+                PointKind::Quest(id) => format!("{} {}", job(id).kind.verb(), job(id).target),
                 PointKind::Prisoner(n) => format!("Free {}    /    elven scout", SCOUTS[n]),
                 PointKind::Ladder => "Climb lookout".into(),
                 PointKind::Fire => "Cook at fire".into(),
@@ -149,15 +166,28 @@ impl Game {
                 }
             }
             let r = if matches!(pt.kind, PointKind::Seal(_)) { 5.1 } else { 3.62 };
-            let priority = if matches!(pt.kind, PointKind::Prisoner(_)) { 0.43 } else { 1. };
+            let priority =
+                if matches!(pt.kind, PointKind::Prisoner(_) | PointKind::Quest(_)) { 0.43 } else { 1. };
             consider(Interaction::Point(i), pt.pos, r, priority);
         }
         for shop in &w.shops {
             consider(Interaction::Shop(shop.site), shop.counter(), 3.65, 0.86);
         }
+        if !self.motion.air && w.dungeon_at(self.run.pos).is_none() {
+            for (i, pos, _) in self.run.parked_machines(w) {
+                consider(Interaction::Drive(i), pos, 3.55, 0.89);
+            }
+        }
         for (i, a) in w.allies.iter().enumerate() {
             if self.run.free[a.site] && a.pos.distance_squared(p.flat()) < 19. {
                 consider(Interaction::Talk(i), w.ground(a.pos), 4.25, 1.03);
+            }
+        }
+        for (n, &q) in w.shelters.iter().enumerate() {
+            if q.distance_squared(p) < 15.
+                && let Some(id) = self.returned(w, n)
+            {
+                consider(Interaction::Survivor(id), q, 3.8, 1.14);
             }
         }
         if p.flat().distance(SITES[0].pos) < 72. {
@@ -178,6 +208,10 @@ impl Game {
         if !pressed || self.run.hp <= 0. || self.signal != Signal::None {
             return;
         }
+        if self.motion.mounted {
+            self.toggle_sled(w);
+            return;
+        }
         let Some(action) = self.prompt else { return };
         if !action.usable(self, w) {
             self.cue(Sound::Click);
@@ -185,6 +219,11 @@ impl Game {
         }
         self.prompt = None;
         match action {
+            Interaction::Drive(i) => self.drive_machine(w, i),
+            Interaction::Survivor(id) => {
+                self.say(job(id).target, STORIES[id / JOBS].homecoming);
+                self.cue(Sound::Page);
+            }
             Interaction::Launch => {
                 self.hands = Hands::default();
                 self.motion.air = true;
@@ -211,6 +250,12 @@ impl Game {
                 let ally = &w.allies[i];
                 let line = if ally.site == HOME { self.hearth_line(w, ally) } else { ally.line };
                 self.say(ally.name, line);
+                if let Some(n) = self.run.giver(w, i)
+                    && !self.motion.air
+                {
+                    self.hands.laser = None;
+                    self.signal = Signal::Quest(n);
+                }
                 self.cue(Sound::Page);
             }
             Interaction::Loot(i) => {
@@ -254,6 +299,7 @@ impl Game {
             Interaction::Point(id) => {
                 let pt = w.points[id];
                 match pt.kind {
+                    PointKind::Quest(_) => self.take_quest_point(w, id),
                     PointKind::Prisoner(n) => self.rescue(w, id, n),
                     PointKind::Ladder => self.climb(w, id),
                     PointKind::Fire => {
@@ -439,7 +485,10 @@ impl Game {
         let s = SITES[i];
         self.run.free[i] = true;
         self.run.visited[i] = true;
-        self.run.waypoint = None;
+        let tracked = self.run.tracking();
+        if tracked.is_none_or(|n| self.run.quests[n].destination == Some(i)) {
+            self.run.waypoint = None;
+        }
         self.alarm[i] = 0.;
         self.alarm_town = None;
         self.cue(Sound::Bell);
@@ -466,7 +515,7 @@ impl Game {
                 });
                 if self.run.town_count(s.region) == 3 {
                     let boss = keep(s.region);
-                    self.run.waypoint = Some(Waypoint::Site(boss));
+                    self.run.waypoint.get_or_insert(Waypoint::Site(boss));
                     self.say(
                         "Yrsa  /  Field report",
                         format!(
@@ -481,6 +530,9 @@ impl Game {
                         self.run.town_count(s.region)
                     ));
                 }
+                self.quest_bell(i);
+                let who = survivor(i).0.split_whitespace().next().unwrap();
+                self.message(format!("Town quests    /    Speak to {who} at the gold quill"));
             }
             SiteKind::Keep => {
                 let id = FIRST_RELIC + s.region;
@@ -491,7 +543,7 @@ impl Game {
                 );
                 self.message(format!("{} unlocked    /    [I] arsenal", WEAPONS[id].name));
                 if self.run.seals() == 4 {
-                    self.run.waypoint = Some(Waypoint::Site(CITADEL));
+                    self.run.waypoint.get_or_insert(Waypoint::Site(CITADEL));
                     self.say("Yrsa  /  Final order","The four bells have fallen silent. Santa can bleed again. Ride to the Crown of Midnight.");
                 }
             }

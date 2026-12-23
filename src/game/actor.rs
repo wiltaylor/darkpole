@@ -195,6 +195,7 @@ pub enum Group {
     Escort(usize, usize),
     Road(usize),
     Patrol,
+    Detail(usize, usize),
     Wildlife,
     Quarry(usize),
     Reserve(usize),
@@ -204,6 +205,7 @@ impl Group {
     pub fn pacified(self, run: &Run) -> bool {
         match self {
             Self::Road(r) => run.free[keep(r)],
+            Self::Detail(id, _) => run.free[CITADEL] && !run.active_job(id),
             Self::Patrol | Self::Escort(..) => run.free[CITADEL],
             _ => false,
         }
@@ -302,6 +304,8 @@ impl Actor {
             super::LEGENDS[r].name
         } else if self.hal {
             "Hal, mill hand"
+        } else if let Group::Detail(id, 0) = self.group {
+            job(id).target
         } else {
             self.kind.name()
         }
@@ -310,7 +314,11 @@ impl Actor {
         if let Group::Quarry(i) = self.group { Some(i) } else { None }
     }
     pub fn max_hp(&self) -> f32 {
-        self.quarry().map_or_else(|| self.kind.hp(), |r| super::LEGENDS[r].hp)
+        if matches!(self.group, Group::Detail(_, 0)) {
+            285. + self.kind.hp()
+        } else {
+            self.quarry().map_or_else(|| self.kind.hp(), |r| super::LEGENDS[r].hp)
+        }
     }
     pub fn scale(&self) -> f32 {
         self.quarry().map_or(1., |r| super::LEGENDS[r].scale)
@@ -367,7 +375,12 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
     let mut result = Vec::with_capacity(2200);
     let mut rng = Rng::new(0x1abe1);
     let mut spawn = |kind: Kind, group: Group, p: Vec2, rand: &mut Rng| {
-        let q = world.safe_pos(p, kind.radius() + 0.27);
+        let mut q = world.safe_pos(p, kind.radius() + 0.27);
+        if group == Group::Wildlife
+            && let Some(id) = world.dungeon_at(world.ground(q))
+        {
+            q = world.safe_pos(job(id).location.at(19., -14.), kind.radius() + 0.27);
+        }
         let mut a = Actor::new(kind, group, world.ground(q), rand);
         if let Some(i) = group.site() {
             if run.free[i] || run.dead.contains(&result.len()) || kind == Santa && run.heart.is_some() {
@@ -471,6 +484,42 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
     }
     if let Some(hal) = result.iter_mut().find(|a| a.group == Group::Guard(1) && a.kind == Thrall) {
         hal.hal = true;
+    }
+    // Keep local losses independent of the campaign's garrison identifiers.
+    for id in 0..LOCATIONS {
+        let j = job(id);
+        let loc = j.location;
+        let n = id / JOBS;
+        let region = n / 3;
+        for member in 0..=SENTRIES {
+            let (kind, p) = match member {
+                0 if j.kind != Errand::Slay => continue,
+                0 => (SPECIALISTS[region], loc.objective(0, j.kind)),
+                _ => {
+                    let group = [
+                        Thrall,
+                        Musketeer,
+                        if id % 2 == 0 { Hound } else { Hexer },
+                        if id == 0 {
+                            Thrall
+                        } else if run.veteran {
+                            Brute
+                        } else {
+                            SPECIALISTS[region]
+                        },
+                    ];
+                    (group[member - 1], loc.sentry(member - 1))
+                }
+            };
+            if run.quests[n].slain[id % JOBS] & (1 << member) != 0 {
+                continue;
+            }
+            let mut a = Actor::new(kind, Group::Detail(id, member), world.ground(p), &mut rng);
+            a.hp = a.max_hp();
+            a.enabled = !a.group.pacified(run);
+            a.yaw = loc.yaw();
+            result.push(a);
+        }
     }
     result
 }

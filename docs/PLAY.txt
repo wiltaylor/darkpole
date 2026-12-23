@@ -21,8 +21,13 @@ YOUR FIRST SORTIE
 Press Enter to begin. Move with W A S D and look with the mouse. The captain
 beside the fire is Yrsa. Press E to talk to her. The chest beside Ivar's
 shop on your right brings you to 90 scrap. Try Courier mail for 80 scrap
-or an Icicle machine pistol for 85. Press V in the street to call the iron
-sled. Head north through the gate. Briar's End lies to the northwest.
+or an Icicle machine pistol for 85. Head north through the gate.
+Briar's End lies to the northwest.
+
+Look for the blue snowmobile marker in Last Hearth or near any town gate.
+Use E to get on and off. W drives forward, S reverses, and the mouse or A/D
+turns. Hold Shift to boost. C brakes. On a phone, tap Use and drive with the
+stick. You can still call your own iron sled with V on open ground.
 
 Buy guns and armour at Last Hearth or any town you free. Look for the gold
 shop marker, dismount and press E at the counter. Tab switches between guns
@@ -32,6 +37,17 @@ price and equips the purchase. Change owned gear for free in the arsenal.
 Hold B to tag sentries. Cut or shoot the red alarm box before reinforcements
 arrive. Take out the garrison. Press E at the soul bell in the centre of town.
 If a guard is missing, using the bell reveals the remaining defenders.
+
+When the town is free, look for the gold quill. Press E to speak to an elf
+and choose Accept quest. In Briar's End, Siv sends you to Sawtooth Vault.
+Walk through the skull arch and down the stairs. Follow the gold route,
+press E to recover the ledger, then follow the teal route back outside.
+Talk to Siv again for your reward. The next job is across the square.
+
+Each of the twelve towns has two speakers and five quests. Search vaults,
+free prisoners, hunt officers and destroy bindings above and below ground.
+The last order sends you to free another town. You can work for several
+towns at once. Choose Town quests in the journal to switch between them.
 
 For backup, press L on foot. Aim at open ground 5 to 160 metres away.
 Left click on a teal ring to call the Frostguard. L cancels. On a phone,
@@ -57,14 +73,18 @@ QUICK KEYS
   R / F / Q       Reload / knife / medkit
   G / X / Z       Grenade / meat bait / stone. Hold to aim, release to throw.
   E               Talk, loot, harvest, cook, climb or take down a sentry
+  E / V           Ride a nearby snowmobile / call the iron sled in the open
   T               Find your first captive, then call or dismiss your ranger
   L               Aim or put away the laser beacon. Left click to call backup.
   M               Atlas. Click to mark. Right click on a friendly site to travel.
   M then G        Mark the shop in a selected free town or Last Hearth
+  M then B        Mark the selected town's snowmobile, even after parking
+  M then V        Browse quest sites. Tab cycles and Enter marks one.
   I then F        Mark the nearest open shop
   I then R        Compare armour and wear an owned suit
   I then Tab      Arsenal, then gunsmith
   K / J           Skills / journal. Press Tab in the journal to read letters.
+  J then Q        Town quests. Choose a town and press Enter to track it.
   J then H        The Old Hunt. Select a legendary animal and press Enter.
   F1              In-game field guide
   F5              Save

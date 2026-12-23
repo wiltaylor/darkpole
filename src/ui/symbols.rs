@@ -9,6 +9,7 @@ pub enum Glyph {
     Star,
     Ranger,
     Frostguard,
+    Snowmobile,
     Shop,
     Skull,
     Tower,
@@ -30,6 +31,9 @@ pub enum Glyph {
     Hide,
     Coin,
     Letter,
+    Quill,
+    Vault,
+    Pennant,
 }
 pub fn site_icon(kind: SiteKind) -> Glyph {
     match kind {
@@ -48,6 +52,37 @@ impl Canvas {
         let width = (r * 0.14).max(1.31);
         let line = |m: &mut Self, a: f32, b: f32, x: f32, y: f32| m.line(q(a, b), q(x, y), width, c);
         match style {
+            Snowmobile => {
+                self.tri(q(-0.93, -0.27), q(0.22, -0.27), q(-0.52, 0.26), c);
+                self.tri(q(-0.59, 0.27), q(0.26, -0.53), q(0.96, 0.27), c);
+                line(self, 0.24, -0.4, -0.07, -0.79);
+                line(self, -0.07, -0.79, -0.3, -0.79);
+                line(self, -0.91, 0.52, -0.39, 0.52);
+                line(self, -0.39, 0.52, -0.04, 0.21);
+                line(self, 0.46, 0.18, 0.57, 0.6);
+                line(self, 0.12, 0.6, 0.89, 0.6);
+                line(self, 0.89, 0.6, 1.05, 0.42);
+            }
+            Quill => {
+                line(self, -0.87, 0.98, 0.71, -0.81);
+                self.tri(q(-0.5, 0.36), q(0.03, -0.73), q(0.94, -1.), c);
+                self.tri(q(-0.26, 0.47), q(0.77, -0.21), q(0.94, -1.), c);
+                line(self, -0.11, 0.86, 0.73, 0.86);
+            }
+            Vault => {
+                for s in [-1., 1.] {
+                    line(self, 0., -0.93, s * 0.67, -0.46);
+                    line(self, s * 0.67, -0.46, s * 0.67, 0.87);
+                    line(self, s * 0.46, 0.84, s * 0.93, 0.84);
+                    line(self, 0., 0.53, s * 0.32, 0.19);
+                }
+                line(self, 0., -0.35, 0., 0.5);
+            }
+            Pennant => {
+                line(self, -0.59, -0.95, -0.59, 0.95);
+                self.tri(q(-0.58, -0.84), q(0.91, -0.4), q(-0.58, 0.13), c);
+                line(self, -0.92, 0.87, -0.25, 0.87);
+            }
             Shop => {
                 line(self, -0.78, 0., -0.78, 0.86);
                 line(self, 0.78, 0., 0.78, 0.86);

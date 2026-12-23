@@ -17,9 +17,12 @@ impl World {
             camps: vec![],
             posts: vec![],
             letters: [0; TOWNS],
+            quest_points: std::array::from_fn(|_| vec![]),
             prisons: [0; TOWNS],
             allies: vec![],
             shops: vec![],
+            motor_pools: vec![],
+            shelters: [Vec3::ZERO; TOWNS],
         };
         let mut rng = Rng::new(SEED);
         world.fortress();
@@ -33,10 +36,39 @@ impl World {
         world.hunt_tracks =
             world.hunt_paths.map(|[a, b, c, _]| [spoor::tracks(&world, a, b), spoor::tracks(&world, b, c)]);
         world.tithe_roads = std::array::from_fn(|i| TitheRoad::new(&world, i));
+        world.clear_gate_roads();
         world.roads = navigation::Roads::new(&world);
+        // Append the new loot after all original point and scout identifiers.
+        world.quest_sites();
         world
     }
-    fn solid(&mut self, pos: Vec3, yaw: f32, half: Vec2, height: f32) {
+    // Remove stray boulders and trees on the run out from the town arches
+    // after generating the wilderness. Skipping them in the random pass
+    // changes subsequent placements and breaks old collectible IDs.
+    fn clear_gate_roads(&mut self) {
+        for bay in &self.motor_pools[1..] {
+            let dir = heading(bay.yaw);
+            let center = bay.pos.flat() + dir * 43.;
+            let mut remove = Vec::new();
+            for i in self.near_tiles(center, 44.) {
+                for prop in &self.tiles[i].props {
+                    if !matches!(prop.model, Rock | Glacier | Stump | Pine | Fir | Snag | Grave | Gibbet) {
+                        continue;
+                    }
+                    let delta = prop.pos.flat() - bay.pos.flat();
+                    if (23. ..72.).contains(&delta.dot(dir)) && dir.perp_dot(delta).abs() < 5.5 {
+                        remove.push(prop.pos);
+                    }
+                }
+            }
+            for i in self.near_tiles(center, 44.) {
+                let tile = &mut self.tiles[i];
+                tile.props.retain(|p| !remove.contains(&p.pos));
+                tile.solids.retain(|s| !remove.contains(&s.pos));
+            }
+        }
+    }
+    pub(super) fn solid(&mut self, pos: Vec3, yaw: f32, half: Vec2, height: f32) {
         let solid = Solid { pos, axis: Vec2::from_angle(yaw), half, height };
         for idx in self.near_tiles(pos.flat(), half.length() + 2.5) {
             self.tiles[idx].solids.push(solid);
@@ -120,10 +152,10 @@ impl World {
         }
         self.tiles[tile_idx(p)].props.push(prop);
     }
-    fn prop(&mut self, model: Model, p: Vec2, yaw: f32, size: f32) {
+    pub(super) fn prop(&mut self, model: Model, p: Vec2, yaw: f32, size: f32) {
         self.place(model, p, yaw, Vec3::splat(size), 1.);
     }
-    fn point(&mut self, kind: PointKind, p: Vec2, yaw: f32) {
+    pub(super) fn point(&mut self, kind: PointKind, p: Vec2, yaw: f32) {
         let pos = self.ground(p);
         let id = self.points.len();
         self.points.push(Point { pos, kind, yaw });
@@ -207,6 +239,7 @@ impl World {
             self.prop(kind, c + vec2(x, y), a, size);
         }
         self.counter(HOME, c + vec2(6.8, 9.2), -0.3, 0.84);
+        self.motor_pools.push(MotorPool { site: HOME, pos: self.ground(c + vec2(3.28, 1.8)), yaw: -0.067 });
         self.point(PointKind::Fire, c + vec2(-4.2, 5.), 0.);
         self.point(PointKind::Cache, c + vec2(4.6, 7.), -0.45);
         for (x, z, name, line) in [
@@ -232,7 +265,7 @@ impl World {
                 -3.6,
                 -39.,
                 "Rune  /  Gatekeeper",
-                "Press {ride} to call your iron sled. West lies Thornwald, east the Mere. The dead won't stop at the border.",
+                "Take the snowmobile by the forge with {use}. There's one at every town gate. You can always call your own sled with {ride}.",
             ),
             (
                 3.7,
@@ -272,8 +305,17 @@ impl World {
         self.point(PointKind::Fire, local(-6., 4.), angle);
         self.point(PointKind::Cache, local(-8., 4.), angle);
         if town {
+            // Point down the clear lane through the town arch.
+            self.motor_pools.push(MotorPool {
+                site: i,
+                pos: self.ground(local(-3.1, 13.9)),
+                yaw: bearing(z + x * 0.146),
+            });
             let (name, line) = survivor(i);
             self.allies.push(Ally { site: i, pos: local(-4.34, 5.18), name, line });
+            let story = &STORIES[town_number(i).unwrap()];
+            self.shelters[town_number(i).unwrap()] = self.ground(local(8.9, 0.12));
+            self.allies.push(Ally { site: i, pos: local(6.45, 4.5), name: story.contact, line: story.line });
             let side = if i.is_multiple_of(2) { 1. } else { -1. };
             self.point(PointKind::Alarm(i), local(side * 14., 17.), angle);
             let landmark = match i {

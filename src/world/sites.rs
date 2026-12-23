@@ -272,7 +272,7 @@ pub(super) fn shopkeeper(i: usize) -> (&'static str, &'static str) {
     }
 }
 
-pub(super) fn survivor(i: usize) -> (&'static str, &'static str) {
+pub fn survivor(i: usize) -> (&'static str, &'static str) {
     match i {
         1 => (
             "Siv  /  Sawyer",

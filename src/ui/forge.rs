@@ -14,7 +14,9 @@ impl Ui {
     }
     pub fn scene(&self, w: &World, g: &Game, cam: Camera) -> crate::render::Scene {
         use crate::render;
-        if self.page == Hunts {
+        if let Conversation(n) = self.page {
+            render::conversation(w, g, cam, self.time, n)
+        } else if self.page == Hunts {
             render::hunt_portrait(cam.aspect, self.time, self.selected)
         } else if matches!(self.page, Trade(_) | Outfit) {
             render::stock_preview(cam.aspect, self.time, &g.run, self.stock(), self.shop.angle(self.time))

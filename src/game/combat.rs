@@ -6,6 +6,7 @@ enum Hit {
     Actor(usize, bool),
     Keg(usize),
     Wire(usize, usize),
+    Binding(usize),
     Heart,
 }
 impl Game {
@@ -154,6 +155,9 @@ impl Game {
         }
         if let Group::Escort(r, j) = group {
             self.escort_fell(r, j);
+        }
+        if let Group::Detail(id, member) = group {
+            self.quest_kill(w, id, member);
         }
         if let Some(i) = group.site() {
             if kind.boss() {
@@ -488,6 +492,7 @@ impl Game {
             let (hit, r, h) = match pt.kind {
                 PointKind::Barrel => (Hit::Keg(i), 0.63, 0.63),
                 PointKind::Alarm(s) if !self.run.free[s] => (Hit::Wire(i, s), 0.65, 1.46),
+                PointKind::Quest(id) if job(id).kind == Errand::Sever => (Hit::Binding(i), 0.68, 1.42),
                 _ => continue,
             };
             // Either the red wire at hand height or its flashing beacon
@@ -606,6 +611,7 @@ impl Game {
             Some(Hit::Tithe(r, lamp)) => self.hit_tithe(w, r, damage * if lamp { 3. } else { 1. }),
             Some(Hit::Heart) => self.strike_heart(w, damage),
             Some(Hit::Wire(i, s)) => self.cut_alarm(s, i),
+            Some(Hit::Binding(i)) => self.take_quest_point(w, i),
             Some(Hit::Keg(id)) => {
                 self.run.used.insert(id);
                 self.blast(w, w.points[id].pos + Vec3::Y * 0.68, 8.6, 227., true);
@@ -666,11 +672,18 @@ impl Game {
                 }
             }
             for (id, pt) in w.near_points(p.flat(), radius * 0.8) {
-                if self.run.used.contains(&id) {
+                // Objects in the crypt can share the blast's map position
+                // while separated by more than ten metres of stone.
+                if self.run.used.contains(&id) || p.distance_squared(pt.pos + Vec3::Y) > radius * radius {
                     continue;
                 }
                 match pt.kind {
-                    PointKind::Barrel => {
+                    PointKind::Quest(j)
+                        if job(j).kind == Errand::Sever && w.visible(p, pt.pos + Vec3::Y * 1.42) =>
+                    {
+                        self.take_quest_point(w, id)
+                    }
+                    PointKind::Barrel if w.visible(p, pt.pos + Vec3::Y * 0.68) => {
                         self.run.used.insert(id);
                         self.projectiles.push(Projectile {
                             kind: Missile::Grenade,

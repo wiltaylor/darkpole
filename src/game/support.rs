@@ -38,6 +38,7 @@ pub struct Landing {
 
 fn parkable(w: &World, p: Vec2) -> bool {
     p.abs().max_element() < LIMIT - 2.4
+        && w.dungeon_at(w.ground(p)).is_none()
         && w.terrain.slope(p).length_squared() < 0.52 * 0.52
         && w.clear(p, 2.15)
         && w.ray(w.ground(p) + Vec3::Y * 0.1, Vec3::Y, 8.) >= 8.
@@ -63,13 +64,17 @@ impl Laser {
         let range = w.ray(eye, dir, BEACON_RANGE);
         let point = eye + dir * range;
         let mark = point.flat();
-        let parked = g.motion.parked.map(|(pos, _)| pos.flat());
+        let parked = || {
+            g.run.parked_machines(w).map(|(_, p, _)| p.flat()).chain(g.motion.parked.map(|(pos, _)| pos.flat()))
+        };
         let residents = || w.allies.iter().filter(|a| g.run.free[a.site]).map(|a| a.pos);
-        let landing = if range >= BEACON_RANGE {
+        let landing = if w.dungeon_at(g.run.pos).is_some() {
+            Err("Frostguard needs open sky")
+        } else if range >= BEACON_RANGE {
             Err("Aim at ground within 160 m")
         } else if mark.distance_squared(eye.flat()) < 5. * 5. {
             Err("Aim at least 5 m away")
-        } else if parked.is_some_and(|p| mark.distance_squared(p) < 3.8 * 3.8) {
+        } else if parked().any(|p| mark.distance_squared(p) < 3.8 * 3.8) {
             Err("Move the mark clear of your sled")
         } else if residents().any(|p| mark.distance_squared(p) < 2.5 * 2.5) {
             Err("Keep clear of the townsfolk")
@@ -93,7 +98,7 @@ impl Laser {
                     closest.distance_squared(p)
                 };
                 if distance(eye.flat()) < 2.5 * 2.5
-                    || parked.is_some_and(|p| distance(p) < 2.8 * 2.8)
+                    || parked().any(|p| distance(p) < 2.8 * 2.8)
                     || residents().any(|p| distance(p) < 1.4 * 1.4)
                 {
                     continue;
@@ -268,6 +273,12 @@ impl Game {
     /// Consume the trigger in laser mode. A held mouse button must never
     /// become automatic gunfire as the designator is put away.
     pub(super) fn beacon(&mut self, w: &World, input: Controls) -> bool {
+        if (input.beacon || self.hands.laser.is_some()) && w.dungeon_at(self.run.pos).is_some() {
+            self.hands.laser = None;
+            self.hands.wait_for_release |= input.shot || input.fire;
+            self.message("Frostguard needs open sky");
+            return true;
+        }
         if input.beacon {
             if self.hands.laser.take().is_some() {
                 self.hands.wait_for_release = input.fire;

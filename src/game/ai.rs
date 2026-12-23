@@ -6,8 +6,16 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 /// Local A* guides investigators and combatants around obstacles. Nodes
 /// are tested lazily against the same geometry that blocks player movement.
 pub(super) fn route(w: &World, start: Vec2, goal: Vec2, r: f32) -> Vec<Vec2> {
-    const N: i32 = 63;
-    const MID: i32 = N / 2;
+    find_path(w, start, goal, r, false)
+}
+
+/// A freed prisoner only plans once. Expand the search to include the
+/// destination so they can round a whole hill on their way back to town.
+pub(super) fn route_home(w: &World, start: Vec2, goal: Vec2) -> Vec<Vec2> {
+    find_path(w, start, goal, 0.45, true)
+}
+
+fn find_path(w: &World, start: Vec2, goal: Vec2, r: f32, long: bool) -> Vec<Vec2> {
     // A street-size grid can skip a doorway entirely. Use closely spaced
     // samples near a hall, retaining the same search budget in both cases.
     let near_hall = |point: Vec2| {
@@ -18,17 +26,26 @@ pub(super) fn route(w: &World, start: Vec2, goal: Vec2, r: f32) -> Vec<Vec2> {
                 .any(|p| p.model == Model::Hall && p.pos.flat().distance_squared(point) <= 81.)
         })
     };
-    let indoor = r < 1.05 && (near_hall(start) || near_hall(goal));
-    let step = if indoor { 0.72 } else { 1.86 };
+    let indoor = !long && r < 1.05 && (near_hall(start) || near_hall(goal));
+    let step = if long {
+        1.5
+    } else if indoor {
+        0.72
+    } else {
+        1.86
+    };
     let pad = if indoor { 0.045 } else { 0.12 };
-    let to_id = |q: IVec2| (q.y * N + q.x) as usize;
-    let to_xy = |id: usize| IVec2::new(id as i32 % N, id as i32 / N);
-    let from = IVec2::splat(MID);
+    let extension = if long { ((goal - start) / step).round().as_ivec2() } else { IVec2::ZERO };
+    let size = IVec2::splat(63) + extension.abs();
+    let to_id = |q: IVec2| (q.y * size.x + q.x) as usize;
+    let to_xy = |id: usize| IVec2::new(id as i32 % size.x, id as i32 / size.x);
+    let from = IVec2::splat(31) - extension.min(IVec2::ZERO);
     let origin = start - from.as_vec2() * step;
-    let target = ((goal - origin) / step).round().as_ivec2().clamp(IVec2::ZERO, IVec2::splat(N - 1));
+    let target = ((goal - origin) / step).round().as_ivec2().clamp(IVec2::ZERO, size - IVec2::ONE);
     let index = to_id(from);
     let mut queue = BinaryHeap::new();
-    let mut cost = vec![i32::MAX; (N * N) as usize];
+    let mut cost = vec![i32::MAX; (size.x * size.y) as usize];
+    let mut closed = vec![false; if long { cost.len() } else { 0 }];
     let mut parent = vec![usize::MAX; cost.len()];
     let mut best = index;
     let heuristic = |v: IVec2| {
@@ -40,12 +57,15 @@ pub(super) fn route(w: &World, start: Vec2, goal: Vec2, r: f32) -> Vec<Vec2> {
     queue.push(Reverse((distance, index)));
     let mut attempts = 0;
     while let Some(Reverse((_, id))) = queue.pop() {
+        if long && std::mem::replace(&mut closed[id], true) {
+            continue;
+        }
         let node = to_xy(id);
         if heuristic(node) < distance {
             distance = heuristic(node);
             best = id;
         }
-        if distance <= 10 || attempts >= 670 {
+        if distance <= 10 || attempts >= if long { 28000 } else { 670 } {
             break;
         }
         attempts += 1;
@@ -55,23 +75,28 @@ pub(super) fn route(w: &World, start: Vec2, goal: Vec2, r: f32) -> Vec<Vec2> {
                     continue;
                 }
                 let next = node + IVec2::new(x, y);
-                if next.min_element() < 0 || next.max_element() >= N {
+                if next.min_element() < 0 || next.cmpge(size).any() {
                     continue;
                 }
                 let k = to_id(next);
                 let price = cost[id] + if x * y != 0 { 14 } else { 10 };
-                if cost[k] <= price {
+                if cost[k] <= price || long && closed[k] {
                     continue;
                 }
                 let p = origin + next.as_vec2() * step;
                 let prev = origin + node.as_vec2() * step;
                 let margin = if indoor && p.distance_squared(start) < 4. { 0. } else { pad };
-                if !w.clear(p, r + margin) || !w.clear((p + prev) * 0.5, r) {
+                if !w.clear(p, r + margin)
+                    || !w.clear((p + prev) * 0.5, r)
+                    || long && (1..8).any(|i| !w.clear(prev.lerp(p, i as f32 / 8.), r + margin))
+                {
                     continue;
                 }
                 cost[k] = price;
                 parent[k] = id;
-                queue.push(Reverse((price + heuristic(next), k)));
+                let estimate = heuristic(next);
+                let weight = if long { estimate * 3 / 2 } else { estimate };
+                queue.push(Reverse((price + weight, k)));
             }
         }
     }
@@ -377,6 +402,16 @@ impl Game {
                     let anchor = self.run.tithes[r].pos.flat();
                     dest = anchor + (dest - anchor).clamp_length_max(44.);
                 }
+                if let Group::Detail(id, member) = a.group {
+                    let leash = if member == 0 {
+                        13.
+                    } else if job(id).location.underground() {
+                        35.
+                    } else {
+                        43.
+                    };
+                    dest = a.home + (dest - a.home).clamp_length_max(leash);
+                }
                 if (!a.can_see || !a.moving)
                     && !prey
                     && a.repath <= 0.
@@ -436,7 +471,9 @@ impl Game {
                 if a.waypoint.distance(p) < 1.4 {
                     if a.dwell <= 0. {
                         a.waypoint = a.home
-                            + self.rng.offset(if boss {
+                            + self.rng.offset(if matches!(a.group, Group::Detail(..)) {
+                                3.5
+                            } else if boss {
                                 6.
                             } else if wild {
                                 29.

@@ -14,6 +14,7 @@ const Z: Vec3 = Vec3::Z;
 pub fn model(kind: Model, far: bool) -> Mesh {
     let mut m = Mesh::default();
     match kind {
+        Barrow(_) | Gallery(_) | TombWall | Sarcophagus | Niche(_) => super::barrows::build(&mut m, kind, far),
         Longship | Wreck | Woodpile | Tannery | Kiln | Chimes | Ossuary => {
             super::landmarks::build(&mut m, kind, far)
         }

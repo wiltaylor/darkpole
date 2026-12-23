@@ -77,6 +77,14 @@ The shared game loop limits a frame's simulated duration to 120 ms, then divides
 
 `World::shops` uses the settlement index for each counter and preserves point and actor ordering. `Game::purchase` checks the live interaction again before spending scrap. `Run::equip` and `Run::wear` can only select owned gear. Old campaigns start with the Watch coat. Armour modifiers used by the shop, arsenal, HUD and simulation share the data in `src/game/armour.rs`.
 
+### Town quests and vehicles
+
+Each entry in `src/world/quests.rs` has four orders and a rallying speech. A stable location ID combines the town number and the order's position. `src/game/quests.rs` records the current stage and the destination chosen for the fifth order. Defeated guards and used objects persist independently of acceptance. Append points after generating the original world so old saves still reference the right objects.
+
+`src/world/dungeons.rs` defines both walkable space and the floor plans. A dungeon lowers the terrain under its stair and galleries. The roof and walls use the same solid geometry as the outdoor buildings. `Location::route` finds paths through the open aisles for both the radar and escaping captives. Above ground, captives continue to their town using the paths in `src/game/rescue.rs`. Terrain, actors, bullets and lighting stay in the same world throughout the descent.
+
+`World::motor_pools` starts with Last Hearth followed by the twelve towns in story order. The corresponding `Run::snowmobiles` entries persist the parked position and heading, a riding state or a return to the original bay. A driver uses the player position and heading. The personal iron sled and the Frostguard each keep separate state.
+
 ## Verification
 
 Run `just test` to run the release tests and type-check the WebAssembly build. The Rust target must be installed first. Use the commands below for individual checks.
@@ -108,6 +116,8 @@ node tools/browser-check.cjs --headed --touch
 node tools/browser-check.cjs --headed --beacon
 node tools/browser-check.cjs --headed --shop
 node tools/browser-check.cjs --headed --shop --touch
+node tools/browser-check.cjs --headed --quests
+node tools/browser-check.cjs --headed --quests --touch
 ```
 
 Pass a full URL as an additional argument to exercise a deployed build. Each run creates its own temporary browser profile. The desktop check moves, turns, shoots, opens the atlas, saves and reloads. It then damages its own primary checkpoint and verifies recovery of the previous one. The touch check uses Chromium's two-finger input emulation, opens the atlas and checks that rotating to portrait pauses play. Run without `--headed` on a machine that supports 3D rendering in a headless browser. Set `BROWSER_EXE` to select a compatible browser binary.
@@ -115,6 +125,10 @@ Pass a full URL as an additional argument to exercise a deployed build. Each run
 The touch check also opens the pack, cancels the beacon and calls the Frostguard. The optional `--beacon` check runs a complete deployment in real time. It reloads the game during both the deployment and the cooldown, then calls a second team when the beacon recharges. Keep the browser focused for about three minutes.
 
 `--shop` walks from spawn to the chest, collects the scrap and trades with Ivar. The desktop version previews a suit, buys Courier mail and changes armour in the field. With `--touch`, it walks with keyboard input, taps Use, buys the Icicle for slot three and attempts an unaffordable second purchase. Both check the checkpoint after a reload.
+
+`--quests` imports a checkpoint without the new fields, accepts Siv's order in a freed Briar's End and drives its snowmobile. A second checkpoint starts outside Sawtooth Vault with the sentries defeated. The test walks through the arch, checks the drop in elevation, recovers the ledger and walks out on the same canvas. It then returns to Siv, claims payment and reloads. The last section marks the snowmobile, tracks Torvi through the journal and uses staged positions to test the outdoor rescue and payment. The touch variant taps interactions and dialogue buttons while using the keyboard to walk a repeatable path.
+
+The Rust tests cover all 60 quests, every gallery and exit, a full walk home for all twelve rescued elves, postgame orders and driving through all thirteen gates. The combat test stages a player at each of the 48 approaches and uses the starting rifle against live defenders while walking to each objective and back.
 
 ### Graphics verification
 
@@ -125,6 +139,9 @@ cargo run --release --locked -- --capture captures/check --size 1920x1080 --scen
 cargo run --release --locked -- --capture captures/flight --scene wind,wind_map,launch,dive,court,basilica,vespers,choir,crown
 cargo run --release --locked -- --capture captures/frostguard --scene beacon,blocked,snowmobile,dismount,frostguard,withdraw,cooldown
 cargo run --release --locked -- --capture captures/shops --scene stall,counter,shut,trader,shop,courier,veil,gunner,warden_mail,armour,outfit,trade_map
+cargo run --release --locked -- --capture captures/stories --scene quest_giver,quest_offer,town_quests,quest_sites,quest_map,quest_return,quest_guide,speaker_01,speaker_24
+cargo run --release --locked -- --capture captures/vaults --scene barrow,stairs,gallery,ledger,ice_gate,coal_gate,choir_gate,ice_vault,coal_vault,choir_vault
+cargo run --release --locked -- --capture captures/field --scene motor_pool,drive_town,snowmobile_gate,captive,rescue_run,rescue_home,fetters
 cargo run --release --locked -- --benchmark --size 1920x1080 --scale 70
 ```
 

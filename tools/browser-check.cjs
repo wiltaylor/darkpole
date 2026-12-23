@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Optional end-to-end test in an isolated Playwright browser profile.
-// Drive public controls and inspect the game's own checkpoints. No debug
-// commands, simulated saves on disk or modifications to the server.
+// Drive public controls and inspect checkpoints. The optional quest run
+// stages a few checkpoints in this browser profile's localStorage.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const playwright = require(require.resolve("playwright", {
@@ -12,6 +12,7 @@ const args = process.argv.slice(2);
 const url = args.find(arg => !arg.startsWith("--")) || "http://127.0.0.1:8000/";
 const touch = args.includes("--touch");
 const shop = args.includes("--shop");
+const quests = args.includes("--quests");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
@@ -292,7 +293,7 @@ async function main() {
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
-    const test = shop ? shopTest : touch ? touchTest : beacon ? beaconTest : desktopTest;
+    const test = quests ? questTest : shop ? shopTest : touch ? touchTest : beacon ? beaconTest : desktopTest;
     await test(page);
     assert.deepEqual(errors, []);
     console.log("Passed", engine.name(), renderer, test.name, url);
@@ -300,6 +301,234 @@ async function main() {
     await browser.close();
   }
 }
+// Import an older campaign at a liberated town, take Siv's job, drive the
+// town snowmobile and walk through her vault. The approach fixture has
+// the four sentries already slain so the walking test is independent of FPS.
+async function questTest(page) {
+  const pad = action => page.locator('[data-pad="' + action + '"]');
+  const screen = name => page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
+  const tap = (x, y) => page.touchscreen.tap(422 + (x - 800) * 390 / 900, y * 390 / 900);
+  const play = async () => {
+    if (touch) {
+      await page.touchscreen.tap(195, 198);
+      await screen("Play");
+    } else await resume(page);
+  };
+  const playing = async () => {
+    if (touch) return screen("Play");
+    await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
+    if (await page.isVisible("#grab")) await page.click("#resume");
+    await wait(page, () => document.pointerLockElement);
+  };
+  const pause = async () => {
+    await page.keyboard.press("Escape");
+    if (touch) await screen("Pause");
+    else await wait(page, () => !document.pointerLockElement);
+  };
+  const use = () => touch ? pad("use").tap() : page.keyboard.press("e");
+  const confirm = async () => {
+    if (touch) {
+      await screen("Conversation(0)");
+      await tap(1000, 789);
+    } else {
+      await wait(page, () => !document.pointerLockElement);
+      await page.keyboard.press("Enter");
+    }
+    await playing();
+  };
+  const checkpoint = async () => {
+    const seconds = (await read(page)).seconds;
+    await page.keyboard.press("F5");
+    await page.waitForFunction(t => JSON.parse(localStorage.getItem("darkpole/campaign.json")).seconds > t,
+      seconds, {timeout});
+    return read(page);
+  };
+  const load = async (name, run) => {
+    await page.addInitScript(([name, key, run]) => {
+      if (sessionStorage.getItem(name)) return;
+      sessionStorage.setItem(name, "1");
+      localStorage.setItem(key, JSON.stringify(run));
+    }, [name, key, run]);
+    await page.reload();
+    await ready(page);
+    await play();
+    await page.waitForTimeout(410);
+  };
+  await play();
+  await pause();
+  const legacy = await read(page);
+  delete legacy.quests;
+  delete legacy.snowmobiles;
+  legacy.visited[1] = legacy.free[1] = true;
+  const town = {pos: [-251.6, 62.316334, 1824.5], seconds: 150, yaw: 3.054, pitch: -.15};
+  await load("liberated", {...legacy, ...town});
+  await use();
+  await confirm();
+  const taken = await checkpoint();
+  assert.ok(taken.quests[0].accepted);
+  assert.equal(taken.quests[0].stage, 0);
+  assert.deepEqual(taken.waypoint.Quest, [0, [-272, 2088]]);
+  assert.deepEqual(taken.snowmobiles, Array(13).fill("InTown"));
+  await pause();
+
+  await load("motor-pool", {...taken, pos: [-242.87, 62.316334, 1830.04], yaw: -2.5});
+  await use();
+  await page.waitForTimeout(300);
+  const riding = await checkpoint();
+  assert.equal(riding.snowmobiles[1], "Riding");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1470);
+  await page.keyboard.up("w");
+  await page.waitForTimeout(400);
+  const moving = await checkpoint();
+  assert.ok(moving.pos[0] > riding.pos[0] + 3);
+  assert.ok(moving.pos[2] > riding.pos[2] + 3);
+  await use();
+  await page.waitForTimeout(300);
+  const parked = await checkpoint();
+  assert.ok(parked.snowmobiles[1].Parked);
+  await pause();
+
+  riding.quests[0].slain[0] = 30;
+  await load("cleared", {...riding, pos: [-272, 46.55, 2077], yaw: Math.PI, pitch: -.22});
+  // No reloads, level switches or input mode changes from the doorway
+  // to the back room and back to the snow.
+  const canvas = await page.locator("canvas").elementHandle();
+  const walk = async (axis, goal) => {
+    let run = await checkpoint();
+    for (let i = 0; i < 10; ++i) {
+      const d = goal - run.pos[axis];
+      if (Math.abs(d) < .95) return run;
+      const button = axis === 0 ? d > 0 ? "a" : "d" : d > 0 ? "w" : "s";
+      await page.keyboard.down(button);
+      await page.waitForTimeout(Math.max(72, Math.abs(d) * 1000 / 5.62));
+      await page.keyboard.up(button);
+      await page.waitForTimeout(370);
+      run = await checkpoint();
+    }
+    throw new Error("Walk stopped at " + run.pos + " on the way to " + axis + "=" + goal);
+  };
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1650);
+  await page.keyboard.up("w");
+  await page.waitForTimeout(420);
+  const doorway = await checkpoint();
+  assert.ok(doorway.snowmobiles[1].Parked, JSON.stringify(doorway.pos));
+  const below = await walk(2, 2125);
+  assert.ok(below.pos[1] > 34 && below.pos[1] < 35);
+  assert.deepEqual(below.waypoint.Quest, [0, [-252, 2165]]);
+  await walk(0, -262);
+  await walk(2, 2135);
+  await walk(0, -252);
+  await walk(2, 2163);
+  await use();
+  await page.waitForTimeout(420);
+  const recovered = await checkpoint();
+  assert.equal(recovered.used.length, taken.used.length + 1);
+  assert.ok(recovered.waypoint.Quest[1][1] < 1830);
+  await walk(2, 2135);
+  await walk(0, -262);
+  await walk(2, 2125);
+  await walk(0, -272);
+  const outside = await walk(2, 2084);
+  assert.ok(outside.pos[1] > 46 && outside.pos[1] < 47);
+  assert.ok(await canvas.evaluate(c => c.isConnected && c === document.querySelector("canvas")));
+  await page.keyboard.press("m");
+  if (touch) {
+    await screen("Map");
+    await tap(1320, 617);
+  } else {
+    await wait(page, () => !document.pointerLockElement);
+    await page.keyboard.press("f");
+  }
+  await playing();
+  const home = await checkpoint();
+  assert.ok(Math.abs(home.pos[2] - 1826) < .5);
+  assert.equal(home.snowmobiles[1], "InTown");
+  assert.equal(home.waypoint.Quest[0], 0);
+  await use();
+  await confirm();
+  const paid = await checkpoint();
+  assert.equal(paid.quests[0].stage, 1);
+  assert.equal(paid.quests[0].accepted, false);
+  assert.equal(paid.scrap, outside.scrap + 75);
+  assert.equal(paid.xp, outside.xp + 95);
+  await pause();
+  await page.reload();
+  await ready(page);
+  await play();
+  const saved = await checkpoint();
+  assert.deepEqual(saved.quests, paid.quests);
+  assert.equal(saved.scrap, paid.scrap);
+
+  // Find the town's snowmobile, then go back to the next job in the log.
+  const atlas = async () => {
+    if (touch) {
+      await pad("map").tap();
+      await screen("Map");
+    } else {
+      await page.keyboard.press("m");
+      await wait(page, () => !document.pointerLockElement);
+    }
+  };
+  await atlas();
+  if (touch) await tap(1411, 559);
+  else await page.keyboard.press("b");
+  await playing();
+  const marked = await checkpoint();
+  assert.equal(marked.waypoint.Snowmobile[0], 1);
+  await atlas();
+  if (touch) {
+    await tap(480, 864);
+    await tap(797, 864);
+    await screen("Quests");
+    await tap(505, 862);
+  } else {
+    for (const key of ["v", "q", "Enter"]) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(180);
+    }
+  }
+  await playing();
+  const tracked = await checkpoint();
+  assert.deepEqual(tracked.waypoint.Quest, paid.waypoint.Quest);
+  assert.equal(tracked.quests[0].accepted, false);
+  await pause();
+
+  // Approach the second speaker from the bell, then stage the outdoor
+  // rescue with the guards down. A freed captive can finish the trip home
+  // during a reload. Each location is taken from the game's actual pin.
+  const [x, z] = tracked.waypoint.Quest[1];
+  const torvi = {
+    pos: [x + (-252 - x) * .24, town.pos[1], z + (1820 - z) * .24],
+    yaw: Math.atan2(x + 252, 1820 - z),
+    pitch: -.16,
+  };
+  await load("torvi", {...tracked, ...torvi});
+  await use();
+  await confirm();
+  const second = await checkpoint();
+  assert.ok(second.quests[0].accepted);
+  const [east, north] = second.waypoint.Quest[1];
+  assert.deepEqual([east, north], [-92, 1568]);
+  await pause();
+  second.quests[0].slain[1] = 30;
+  await load("splinter-yard", {...second, pos: [east - 2.3, 0, north], yaw: Math.PI / 2, pitch: -.18});
+  await use();
+  await page.waitForTimeout(650);
+  const freed = await checkpoint();
+  assert.equal(freed.used.length, second.used.length + 1);
+  assert.deepEqual(freed.waypoint.Quest, tracked.waypoint.Quest);
+  await pause();
+  await load("homecoming", {...freed, ...torvi});
+  await use();
+  await confirm();
+  const payment = await checkpoint();
+  assert.equal(payment.quests[0].stage, 2);
+  assert.equal(payment.scrap, freed.scrap + 50);
+  assert.equal(payment.xp, freed.xp + 65);
+}
+
 main().catch(error => {
   console.error(error);
   process.exitCode = 1;

@@ -613,3 +613,117 @@ fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
     assert_eq!(h.game.run.armour.worn, Armour::Veil);
     assert_eq!(h.game.run.scrap, 950 - Armour::Veil.stats().price);
 }
+
+#[test]
+fn towns_offer_jobs_in_person_and_journal_tracks_without_accepting() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.press(Key::Enter);
+    h.press(Key::KeyJ);
+    h.press(Key::KeyQ);
+    assert_eq!(h.ui.page, Quests);
+    assert_eq!(h.game.run.quest_state(w, 0), QuestState::Occupied);
+    h.press(Key::Enter);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(1)));
+    let siv = w.allies[w.speaker(0, 0)].pos;
+    h.game.liberate(1);
+    h.game.travel(w, siv + (SITES[1].pos - siv).normalize() * 2.2, false);
+    h.game.run.yaw = bearing(siv - h.game.run.pos.flat());
+    assert_eq!(h.game.field_target(w), siv);
+    h.press(Key::KeyM);
+    h.press(Key::KeyQ);
+    assert_eq!(h.ui.page, Quests);
+    h.press(Key::Escape);
+    assert_eq!(h.ui.page, Map);
+    h.press(Key::KeyQ);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Quest(0, siv)));
+    assert!(!h.game.run.quests[0].accepted);
+    for key in [Key::Escape, Key::KeyE] {
+        h.game.update_interactions(w, true);
+        h.ui.signal(&mut h.game);
+        assert_eq!(h.ui.page, Conversation(0));
+        h.press(key);
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.game.run.quests[0].accepted, key == Key::KeyE);
+    }
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Quest(0, job(0).location.entrance)));
+    assert!(h.ui.save_requested);
+    h.press(Key::KeyJ);
+    h.press(Key::KeyQ);
+    h.press(Key::ArrowDown);
+    assert_eq!(h.ui.selected, 1);
+    h.press(Key::KeyQ);
+    assert_eq!(h.ui.page, Journal);
+    h.press(Key::KeyQ);
+    assert_eq!(h.ui.selected, 0);
+    h.press(Key::Enter);
+    assert_eq!(h.game.run.quest_state(w, 0), QuestState::Underway);
+}
+
+#[test]
+fn atlas_can_cycle_all_quest_sites_and_only_travel_to_havens() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.press(Key::Enter);
+    let pos = h.game.run.pos;
+    h.press(Key::KeyM);
+    h.press(Key::KeyV);
+    assert!(h.ui.map.quest_sites);
+    for id in 0..LOCATIONS {
+        h.press(Key::Tab);
+        h.press(Key::Enter);
+        assert_eq!(h.game.run.waypoint, Some(Waypoint::Location(id)));
+        h.press(Key::KeyF);
+        assert_eq!(h.ui.page, Map);
+        assert_eq!(h.game.run.pos, pos);
+    }
+    h.press(Key::Tab);
+    h.press(Key::Enter);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Location(0)));
+    h.press(Key::KeyV);
+    h.press(Key::KeyM);
+    h.press(Key::F1);
+    h.press(Key::ArrowLeft);
+    assert_eq!(h.ui.guide_tab, 5);
+    h.press(Key::F1);
+    assert_eq!(h.ui.page, Play);
+    assert!(h.game.run.valid(w));
+}
+
+#[test]
+fn the_atlas_can_locate_each_snowmobile_even_after_parking_outside_a_vault() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.press(Key::Enter);
+    let start = h.game.run.pos;
+    for m in &w.motor_pools {
+        h.game.run.waypoint = Some(Waypoint::Site(m.site));
+        h.press(Key::KeyM);
+        h.input(Commands {
+            keys: [Key::KeyB].into_iter().collect(),
+            pointer: Pointer { pos: v(428., 172.), moved: true, ..Default::default() },
+        });
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.game.run.waypoint, Some(Waypoint::Snowmobile(m.site, m.pos.flat())));
+        assert_eq!(h.game.run.pos, start);
+        assert!(h.game.run.valid(w));
+    }
+    let loc = job(0).location;
+    let pos = w.ground(loc.at(-2.5, -4.1));
+    h.game.run.snowmobiles[1] = Snowmobile::Parked { pos, yaw: loc.yaw() };
+    h.game.run.waypoint = Some(Waypoint::Site(1));
+    h.press(Key::KeyM);
+    h.press(Key::KeyB);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Snowmobile(1, pos.flat())));
+    assert!(h.game.run.valid(w));
+    h.game.travel(w, SITES[1].pos, false);
+    let bay = w.motor_pools[1];
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Snowmobile(1, bay.pos.flat())));
+    assert!(h.game.run.valid(w));
+    h.game.run.waypoint = Some(Waypoint::Snowmobile(1, pos.flat()));
+    assert!(!h.game.run.valid(w));
+    h.game.run.waypoint = Some(Waypoint::Snowmobile(usize::MAX, pos.flat()));
+    assert!(!h.game.run.valid(w));
+}

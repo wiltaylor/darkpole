@@ -26,6 +26,7 @@ pub struct Pose {
     pub hurt: f32,
     pub fallen: f32,
     pub ally: bool,
+    pub resident: Option<super::townsfolk::Resident>,
     /// Horizontal head turn for the merchant at a stall.
     pub merchant_glance: Option<f32>,
     pub guard: bool,
@@ -34,6 +35,7 @@ pub struct Pose {
     pub elevation: f32,
     pub hal: bool,
     pub bound: bool,
+    pub unarmed: bool,
     pub spectral: bool,
     pub quarry: Option<usize>,
     pub far: bool,
@@ -52,6 +54,7 @@ impl Pose {
             hurt: 0.,
             fallen: 0.,
             ally: false,
+            resident: None,
             merchant_glance: None,
             guard: false,
             riding: 0.,
@@ -59,6 +62,7 @@ impl Pose {
             elevation: 0.,
             hal: false,
             bound: false,
+            unarmed: false,
             spectral: false,
             quarry: None,
             far: false,
@@ -245,7 +249,9 @@ fn hood(m: &mut Mesh, p: &Pose, cloth: Paint) {
     let santa = p.kind == Santa;
     let priest = matches!(p.kind, Hexer | Matron | Bishop | Cantor);
     let helmet = matches!(p.kind, Brute | Founder | Musketeer | Sawyer | Rimeguard);
-    if p.guard {
+    if let Some(person) = p.resident {
+        person.hat(m, p.far);
+    } else if p.guard {
         // Black half-mask and lit brass brow mark the three riders even
         // in silhouette. Keep the ears clear of the helmet's flanges.
         m.frustum(Y * 0.057, 0.174, 0.206, 0.139, 8, BLACK);
@@ -309,7 +315,9 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
     let heavy = matches!(kind, Brute | Founder | Santa | Huntsman | Rimeguard);
     let robe = matches!(kind, Hexer | Bishop | Matron | Santa | Cantor);
     let ranged = kind.ranged() || p.ally;
-    let cloth = if merchant {
+    let cloth = if let Some(person) = p.resident {
+        person.cloth()
+    } else if merchant {
         [0x0655161d, 0x0618544e, 0x06343e54, 0x06432842][p.seed % 4]
     } else if p.guard {
         [0x06175c61, 0x06264256, 0x06174141][p.seed % 3]
@@ -397,7 +405,7 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
         m.cyl(Y * 0.031, 0.123, width * 0.99, 9, LEATHER);
         m.rect(v(0., 0.089, -width), 0.116, 0.101, 0.036, trim);
         m.cyl(Y * 0.53, 0.19, 0.098, 6, if p.ally { SKIN } else { SINEW });
-        if merchant && !p.far {
+        if (merchant || p.resident.is_some()) && !p.far {
             m.rect(v(0., 0.327, -0.218), 0.294, 0.377, 0.052, LEATHER);
             for s in [-1., 1.] {
                 m.beam(v(s * 0.12, 0.453, -0.232), v(s * 0.156, 0.59, -0.102), 0.048, 0.038, TIMBER);
@@ -445,6 +453,10 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                 m.tube(hand, hand + X * s * 0.71, 0.036, 0.033, 5, IRON);
                 m.hoop(hand, X, 0.112, 0.029, 7, BLACK);
                 hand
+            } else if p.resident.is_some() {
+                v(s * 0.335, if s > 0. { 0.187 } else { -0.025 }, if s > 0. { -0.381 } else { -0.194 })
+            } else if p.unarmed {
+                elbow + v(s * 0.033, -0.228 + p.pace * 0.27, -0.162 + s * sway * 0.27)
             } else if merchant {
                 // Hands on either side of the open ledger.
                 v(s * 0.294, 0.278, -0.342)
@@ -493,7 +505,11 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                     );
                 }
             }
-            if s > 0. && !p.bound && !merchant && p.riding < 0.5 {
+            if let Some(person) = p.resident {
+                if s > 0. {
+                    person.carry(m, hand);
+                }
+            } else if s > 0. && !p.bound && !p.unarmed && !merchant && p.riding < 0.5 {
                 if kind == Musketeer || p.ally {
                     m.at(hand, Quat::from_rotation_x(-0.44 + cast * (0.44 + p.elevation)), |m| {
                         m.rect(O, 0.091, 0.129, 0.66, PLANK);

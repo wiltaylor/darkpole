@@ -1,4 +1,4 @@
-//! The Frostguard travel three in tandem on a tracked snowmobile.
+//! Tracked snowmobiles for the towns and the three-man Frostguard patrol.
 //! Keep the ski runners, passengers and lights in the same terrain frame.
 use super::{Scene, figures::Pose, mesh::*, models::rune, weapon};
 use crate::{game::*, math::*, world::World};
@@ -11,7 +11,12 @@ const Z: Vec3 = Vec3::Z;
 const ENAMEL: Paint = 0x03185a59;
 const LAMP: Vec3 = v(0.24, 1.48, 1.37);
 
-fn machine(m: &mut Mesh, travel: f32, close: bool) {
+pub(super) fn enamel(id: usize) -> Paint {
+    if id == 0 { 0x03a32228 } else { [0x034c7956, 0x03387fb0, 0x03c35b29, 0x0387719f][(id - 1) / 3] }
+}
+
+fn machine(m: &mut Mesh, travel: f32, close: bool, town: Option<usize>) {
+    let paint = town.map_or(ENAMEL, enamel);
     // Caterpillar drive with sprung bogies and ribbed traction plates.
     m.rect(v(0., 0.253, 0.411), 0.584, 0.401, 1.85, BLACK);
     for j in 0..13 {
@@ -27,14 +32,17 @@ fn machine(m: &mut Mesh, travel: f32, close: bool) {
         }
     }
     m.rect(v(0., 0.522, 0.32), 0.891, 0.129, 2.396, IRON);
-    m.rect(v(0., 0.644, 0.12), 0.448, 0.23, 2.375, ENAMEL);
+    m.rect(v(0., 0.644, 0.12), 0.448, 0.23, 2.375, paint);
     for f in SEATS {
+        if town.is_some() && f < -0.51 {
+            continue;
+        }
         m.rect(v(0., 0.786, -f), 0.441, 0.143, 0.604, LEATHER);
         m.orb(v(0., 0.844, -f), v(0.216, 0.071, 0.284), 8, CLOTH);
     }
     // Reinforced prow, sloping engine cowl, headlamps and steering bar.
     m.rect(v(0., 0.653, -1.141), 0.872, 0.451, 0.935, BLACK);
-    m.beam(v(0., 0.717, -1.64), v(0., 1.013, -0.805), 0.944, 0.163, ENAMEL);
+    m.beam(v(0., 0.717, -1.64), v(0., 1.013, -0.805), 0.944, 0.163, paint);
     m.rect(v(0., 0.524, -1.596), 0.931, 0.088, 0.149, STEEL);
     m.rect(v(0., 0.774, -1.621), 0.516, 0.128, 0.067, WINDOW);
     m.rect(v(0., 0.901, -1.179), 0.952, 0.057, 0.046, GOLD);
@@ -63,7 +71,7 @@ fn machine(m: &mut Mesh, travel: f32, close: bool) {
             continue;
         }
         m.at(v(side * 0.445, 0.688, -1.152), rotate_y(side * TAU * 0.25), |m| {
-            m.rect(Vec3::ZERO, 0.841, 0.29, 0.039, ENAMEL);
+            m.rect(Vec3::ZERO, 0.841, 0.29, 0.039, paint);
             rune(m, -Z * 0.023, 0.13, GOLD);
             for j in 0..4 {
                 let a = -X * (0.156 + j as f32 * 0.067) * side - Z * 0.03;
@@ -71,10 +79,49 @@ fn machine(m: &mut Mesh, travel: f32, close: bool) {
             }
         });
     }
-    m.tube(v(0., 0.873, 1.328), v(0., 1.082, 1.328), 0.181, 0.181, 8, CLOTH);
+    if let Some(id) = town {
+        // Roll of canvas, freight panniers and a tally for the home town.
+        m.rect(v(0., 0.837, 0.941), 0.692, 0.317, 0.771, paint);
+        m.rect(v(0., 0.999, 0.941), 0.729, 0.057, 0.799, IRON);
+        let roll = v(0., 1.143, 0.99);
+        m.tube(roll - X * 0.413, roll + X * 0.413, 0.151, 0.151, 10, LINEN);
+        for side in [-1., 1.] {
+            let strap = roll + X * side * 0.24;
+            m.tube(strap - X * 0.038, strap + X * 0.038, 0.163, 0.163, 10, LEATHER);
+            let bag = v(side * 0.406, 0.788, 0.553);
+            m.rect(bag, 0.217, 0.381, 0.53, LEATHER);
+            m.rect(bag + Y * 0.088, 0.244, 0.18, 0.562, paint);
+            m.rect(bag + X * side * 0.125, 0.034, 0.089, 0.101, GOLD);
+            m.beam(v(side * 0.28, 0.826, -1.62), v(side * 0.28, 1.106, -0.825), 0.053, 0.024, GOLD);
+        }
+        for j in 0..if id == 0 { 4 } else { (id - 1) % 3 + 1 } {
+            let p = v(j as f32 * 0.083 - 0.13, 0.894, 1.343);
+            m.beam(p, p - Y * 0.143 + X * 0.069, 0.045, 0.019, SOUL);
+        }
+    } else {
+        m.tube(v(0., 0.873, 1.328), v(0., 1.082, 1.328), 0.181, 0.181, 8, CLOTH);
+    }
     m.rect(v(0., 0.965, 1.474), 0.26, 0.091, 0.045, SOUL);
     m.tube(v(-0.427, 0.733, 1.155), v(-0.427, 1.982, 1.314), 0.024, 0.012, 6, BLACK);
     m.orb(v(-0.427, 1.982, 1.314), Vec3::splat(0.04), 6, SOUL);
+}
+
+pub(super) fn parked(s: &mut Scene, w: &World, g: &Game) {
+    for (id, ground, yaw) in g.run.parked_machines(w) {
+        let d = ground.distance(s.cam.eye);
+        if d > 128. {
+            continue;
+        }
+        let normal = (-w.terrain.slope(ground.flat())).at(1.).normalize();
+        let rot = Quat::from_rotation_arc(Y, normal) * rotate_y(yaw);
+        s.moving.at(ground, rot, |m| machine(m, 0., d < 34., Some(id)));
+        if d < 54. {
+            let lamp = ground + rot * v(0., 0.83, -1.74);
+            s.light(lamp, 4.3, v(1.41, 1.06, 0.71));
+            s.glow(lamp, 0.48, v(0.83, 0.53, 0.24));
+            s.glow(ground + rot * v(-0.427, 1.982, 1.314), 0.41, LAMP);
+        }
+    }
 }
 
 fn powder(s: &mut Scene, pos: Vec3, rot: Quat, team: &Squad) {
@@ -163,7 +210,7 @@ fn transport(s: &mut Scene, w: &World, g: &Game, team: &Squad) {
     let normal = (-w.terrain.slope(p)).at(1.).normalize();
     let rot = Quat::from_rotation_arc(Y, normal) * rotate_y(team.yaw());
     let travel = p.distance(team.landing.mark);
-    s.moving.at(ground, rot, |m| machine(m, travel, d < 34.));
+    s.moving.at(ground, rot, |m| machine(m, travel, d < 34., None));
     riders(w, g, s, team, ground, rot);
     for side in [-1., 1.] {
         let lamp = ground + rot * v(side * 0.362, 0.83, -1.73);

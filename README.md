@@ -40,9 +40,29 @@ Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first buil
 
 ## First night
 
-Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Call your sled with **V** in the street and head through the north gate towards Briar's End.
+Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Take the snowmobile through the north gate towards Briar's End.
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
+
+### Ride a snowmobile
+
+Last Hearth and all twelve towns have a drivable snowmobile. Look for the blue vehicle marker near the gate. You can even steal a ride from an occupied town. Open **M**, select the town and press **B** to mark its machine wherever you parked it.
+
+Press **E** beside it, use **W/S** for forward and reverse, steer with the mouse or **A/D**, hold **Shift** to boost, brake with **C** and press **E** to get off. On touchscreens, tap **Use**, then drive with the stick and swipe to turn.
+
+![A snowmobile waiting beside the gate in Briar's End](docs/shots/motor_pool.jpg)
+
+### Town quests and dungeons
+
+Once Briar's End is free, find the gold quill by the fire. Speak to **Siv** with **E** and choose **Accept quest**. Her mill ledger is in Sawtooth Vault. Walk down through the skull arch and follow the gold route on your floor plan. Take the ledger, follow the teal route back to the snow and bring it to Siv. Your ride waits outside. You can walk in and out without a loading screen.
+
+![Siv asks for the ledger from the last shift at the mill](docs/shots/quest_offer.jpg)
+
+Each liberated town has two quest givers and a five-part story. Across all **60 quests** you'll find **24 dungeons** and **24 outdoor sites**. Recover stolen goods, rescue captives, destroy bindings and hunt officers. The fifth quest sends you to liberate another town. Follow the stories in any order.
+
+Press **J then Q** to track a story, or **M then V** to see all the locations. The [town guide](docs/FIELD_GUIDE.md#town-quests) lists the speakers, locations and rewards.
+
+![Frozen galleries under the Pale Mere](docs/shots/ice_vault.jpg)
 
 ### Town shops
 
@@ -69,9 +89,11 @@ Three elves ride in from Last Hearth, dismount and defend the marked position fo
 | Grenade, distraction, bait | G, Z or middle mouse, X |
 | Aim or cancel beacon, call Frostguard | L, then left click |
 | Interact, takedown, heal | E, E near an unaware enemy, Q |
+| Drive or leave a town snowmobile | E near the vehicle, W/S to drive, A/D to steer, C to brake |
 | Mount or leave sled, jump, glide | V, Space, Space again during a high fall |
 | Climb a lookout, launch, dive | E at the ladder, E on the deck, Shift in flight |
 | Atlas and fast travel | M, right click a haven, visited camp or surveyed lookout outside combat |
+| Town quests, quest sites | J then Q to track a town, M then V to browse locations |
 | Mark a shop | I then F for the closest shop, or M then G over a free town |
 | Open shop, switch guns / armour, buy | E at counter, Tab, E |
 | Change weapons, armour, gunsmith | I, then R for armour or Tab for the gunsmith |

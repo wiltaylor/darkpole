@@ -20,6 +20,12 @@ mod heart;
 pub use heart::*;
 mod interact;
 mod movement;
+mod snowmobile;
+pub use snowmobile::Snowmobile;
+mod quests;
+pub use quests::*;
+mod rescue;
+pub use rescue::Survivor;
 mod run;
 mod sleigh;
 pub use sleigh::*;
@@ -87,6 +93,7 @@ pub enum Sound {
     Brass,
     Step,
     IceStep,
+    StoneStep,
     March,
     Hoof,
     Land,
@@ -124,6 +131,7 @@ pub enum Signal {
     None,
     Cook,
     Shop(usize),
+    Quest(usize),
     Death,
     Victory,
 }
@@ -253,6 +261,7 @@ pub struct Game {
     pub hands: Hands,
     pub actors: Vec<Actor>,
     pub scout: Option<Scout>,
+    pub escaping: Vec<Survivor>,
     pub baits: VecDeque<Bait>,
     pub spoor: VecDeque<Spoor>,
     pub projectiles: Vec<Projectile>,
@@ -267,6 +276,7 @@ pub struct Game {
     pub cues: Vec<Cue>,
     pub alarm: [f32; SITE_COUNT],
     pub site: Option<usize>,
+    pub dungeon: Option<usize>,
     pub timesince_hit: f32,
     pub combat: f32,
     pub hurt: f32,
@@ -310,16 +320,13 @@ impl Game {
         } else {
             run.pos = w.ground(w.safe_pos(p, 0.43));
         }
+        let mounted = run.driving().is_some();
         let mut game = Self {
             run,
             actors,
             scout: None,
-            motion: Motion {
-                stamina: 100.,
-                shield: 2.,
-                parked: Some((w.ground(SITES[0].pos + vec2(3.45, -1.)), 0.)),
-                ..Default::default()
-            },
+            escaping: vec![],
+            motion: Motion { stamina: 100., shield: 2., mounted, ..Default::default() },
             baits: VecDeque::new(),
             spoor: VecDeque::new(),
             hands: Hands::default(),
@@ -335,6 +342,7 @@ impl Game {
             cues: vec![],
             alarm: [0.; SITE_COUNT],
             site: None,
+            dungeon: None,
             timesince_hit: 10.,
             combat: 0.,
             hurt: 0.,
@@ -376,6 +384,7 @@ impl Game {
         if game.run.hp <= 0. {
             game.respawn(w);
         }
+        game.dungeon = w.dungeon_at(game.run.pos);
         game.scan(w);
         if start {
             game.announce("Last Hearth", "NORTHERN FRONT     /     THE LAST FREE CITY");
@@ -505,12 +514,13 @@ impl Game {
         self.step = self.step.wrapping_add(1);
         self.place_tithes(w, false, dt);
         self.movement(w, input, dt);
-        if self.search <= 0. {
+        if self.search <= 0. || w.dungeon_at(self.run.pos) != self.dungeon {
             self.scan(w);
         }
         self.weapons(w, input, dt);
         self.support_turn(w, dt);
         self.scout_turn(w, input.command_scout, dt);
+        self.escape_turn(w, dt);
         while self.baits.front().is_some_and(|b| b.expires <= self.run.seconds) {
             self.baits.pop_front();
         }
@@ -521,7 +531,7 @@ impl Game {
         self.physics(w, dt);
         self.race_sleighs(w, dt);
         self.heartbeat(w, dt);
-        self.update_interactions(w, input.interact);
+        self.update_interactions(w, input.interact && !input.mount);
         self.contracts();
         let hp = self.run.max_hp();
         if self.run.hp <= 0. {
@@ -538,7 +548,9 @@ impl Game {
     }
     pub fn scan(&mut self, w: &World) {
         self.search = 0.21;
+        self.scan_quests(w);
         let p = self.run.pos.flat();
+        let eye = self.eye();
         let mut boss = None;
         self.active.clear();
         for (id, a) in self.actors.iter().enumerate() {
@@ -554,6 +566,13 @@ impl Game {
             {
                 continue;
             }
+            // Keep the arch transparent to combat. A sealed roof must
+            // block hearing, tags and the radar as well as projectiles.
+            if w.dungeon_at(a.pos) != self.dungeon
+                && (d > 106. * 106. || !(w.visible(eye, a.head()) || w.visible(eye, a.center())))
+            {
+                continue;
+            }
             self.active.push(id);
             if a.kind.boss() && a.alive() && !self.warded(id) {
                 boss = Some(id);
@@ -565,6 +584,7 @@ impl Game {
         let above = self.run.pos.y - w.height(p);
         let inside = above < 9. && site.pos.distance(p) < site.radius() + 24.;
         if inside && self.site != Some(id) {
+            self.run.return_machine(w, id);
             if !self.run.visited[id] {
                 self.run.visited[id] = true;
                 self.xp(32);
@@ -590,16 +610,21 @@ impl Game {
             }
         }
         self.site = inside.then_some(id);
-        if self.run.waypoint.is_some_and(|wp| !matches!(wp, Waypoint::Tithe(_) | Waypoint::Hunt(..)))
-            && self.run.target().distance(p)
-                < if matches!(self.run.waypoint, Some(Waypoint::Shop(..))) { 3. } else { 15. }
+        if self.run.waypoint.is_some_and(|wp| {
+            !matches!(wp, Waypoint::Tithe(_) | Waypoint::Hunt(..) | Waypoint::Quest(..) | Waypoint::Location(_))
+        }) && self.run.target().distance(p)
+            < if matches!(self.run.waypoint, Some(Waypoint::Shop(..) | Waypoint::Snowmobile(..))) {
+                3.
+            } else {
+                15.
+            }
             && above < 15.
         {
             self.run.waypoint = None;
         }
         self.markers.clear();
         for (i, pt) in w.near_points(p, 110.) {
-            if self.run.used.contains(&i) {
+            if self.run.used.contains(&i) || w.dungeon_at(pt.pos) != self.dungeon {
                 continue;
             }
             self.markers.push(i);
@@ -630,6 +655,9 @@ impl Game {
     }
     pub fn travel(&mut self, w: &World, to: Vec2, resupply: bool) {
         self.recall_squad();
+        if let Some(id) = self.run.driving() {
+            self.run.snowmobiles[id] = Snowmobile::InTown;
+        }
         self.return_king(w);
         for &id in &self.active {
             let a = &mut self.actors[id];
@@ -653,6 +681,7 @@ impl Game {
         self.deflected = 0.;
         self.baits.clear();
         self.spoor.clear();
+        self.escaping.clear();
         self.projectiles.clear();
         self.particles.clear();
         self.hazards.clear();

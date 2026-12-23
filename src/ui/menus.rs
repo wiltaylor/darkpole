@@ -198,6 +198,7 @@ impl Ui {
             Skills => "Skills",
             Arsenal => "Arsenal",
             Journal => "Journal",
+            Quests => "Town quests",
             Help => "Field guide",
             Settings if self.keys_open => "Controls",
             Settings => "Settings",
@@ -241,7 +242,8 @@ impl Ui {
         }
         c.edge(68., 120., 1460., FAINT);
         c.edge(68., 836., 1460., alpha(FAINT, 0.69));
-        let word = if matches!(self.page, Settings | Help | Campaigns) { "Back" } else { "Return to game" };
+        let word =
+            if matches!(self.page, Settings | Help | Campaigns | Quests) { "Back" } else { "Return to game" };
         c.key(75., 865., "ESC", IVORY);
         c.bold(136., 865., word, 19., SILVER);
         self.button(v(70., 841.), v(248., 47.), Action::Back);
@@ -632,7 +634,15 @@ impl Ui {
             true,
         );
         self.command(c, v(713., 843.), 320., "H", "The Old Hunt", Action::Page(Hunts), true);
-        c.right(1511., 867., "Contract rewards are collected automatically.", 18., SILVER);
+        self.command(
+            c,
+            v(1057., 843.),
+            451.,
+            "Q",
+            &format!("Town quests    /    {} of {}", g.run.quest_count(), TOWNS * CHAPTER),
+            Action::Page(Quests),
+            true,
+        );
     }
     pub(super) fn cook(&mut self, c: &mut Canvas, g: &Game) {
         c.label(177., 203., "THE KETTLE", 17., GOLD);
@@ -683,14 +693,15 @@ impl Ui {
         );
     }
     pub(super) fn guide(&mut self, c: &mut Canvas, b: &crate::controls::Bindings) {
-        for (i, name) in
-            ["Controls", "The campaign", "Survival", "The dead", "The wilds"].into_iter().enumerate()
+        for (i, name) in ["Controls", "The campaign", "Survival", "The dead", "The wilds", "Town quests"]
+            .into_iter()
+            .enumerate()
         {
-            let p = v(79. + i as f32 * 290., 164.);
+            let p = v(79. + i as f32 * 242., 164.);
             let selected = i == self.guide_tab;
-            self.button(p, v(270., 61.), Action::Choice(i));
-            c.center(p.x + 135., p.y + 29., name, 24., if selected { GOLD } else { SILVER });
-            c.rect(p.x, p.y + 59., 270., if selected { 3. } else { 1. }, if selected { GOLD } else { FAINT });
+            self.button(p, v(231., 61.), Action::Choice(i));
+            c.center(p.x + 115., p.y + 29., name, 24., if selected { GOLD } else { SILVER });
+            c.rect(p.x, p.y + 59., 231., if selected { 3. } else { 1. }, if selected { GOLD } else { FAINT });
         }
         if self.guide_tab == 0 {
             let rows = if self.touch {
@@ -851,6 +862,33 @@ impl Ui {
                     (
                         "The last post",
                         "Each town hides a letter in a hall chest. In the journal press Tab to read what the dead wrote or mark another hall to search.",
+                    ),
+                ]
+            } else if self.guide_tab == 5 {
+                [
+                    (
+                        "Find the gold quill",
+                        "Free a town and look near the soul bell. Two elves take turns giving you work. Press {use} to speak and choose Accept quest.",
+                    ),
+                    (
+                        "Follow a job",
+                        "Open Town quests in your journal or atlas. Choose Track quest to put the next step on your compass. In the atlas, Show quest sites reveals all 48 locations.",
+                    ),
+                    (
+                        "Borrow a snowmobile",
+                        "Select a town on the atlas and choose Snowmobile to find its ride. Press {use} to get on or off. Steer with {look}, boost with {sprint} and brake with {crouch}.",
+                    ),
+                    (
+                        "Descend a vault",
+                        "Walk through the skull arch. Your vehicle stays outside. Follow the gold route on the floor plan to the objective, then the teal route back up the stairs.",
+                    ),
+                    (
+                        "Break the chains",
+                        "Use {use} to recover a case or free a captive. Shoot red bindings to destroy them. Allies can kill marked officers. Work done before taking a job counts.",
+                    ),
+                    (
+                        "The next bell",
+                        "Return to the teal quill to collect your pay. The fifth job sends you to free another town. Sever its bell to finish the story and collect the bounty.",
                     ),
                 ]
             } else {

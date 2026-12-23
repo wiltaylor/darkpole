@@ -7,6 +7,7 @@ mod hunts;
 mod keymap;
 mod letters;
 mod menus;
+mod quests;
 mod symbols;
 mod trade;
 use crate::{game::*, math::*, render::Camera, save::Settings, world::*};
@@ -31,6 +32,8 @@ pub enum Page {
     Bench,
     Skills,
     Journal,
+    Quests,
+    Conversation(usize),
     Hunts,
     Help,
     Cook,
@@ -47,6 +50,7 @@ enum Action {
     StockTab(bool),
     Checkout,
     FindShop(Option<usize>),
+    FindSnowmobile(usize),
     Fit,
     NextGun(i32),
     Keymap,
@@ -63,6 +67,8 @@ enum Action {
     Archive,
     LetterPin,
     MarkHunt,
+    ConfirmQuest,
+    QuestSites,
 }
 struct Button {
     pos: Vec2,
@@ -120,6 +126,7 @@ pub struct Ui {
     hovered: Option<Action>,
     previous: Page,
     guide_tab: usize,
+    quest_parent: Page,
     feedback: Option<(String, f32)>,
 }
 impl Ui {
@@ -150,6 +157,7 @@ impl Ui {
             hovered: None,
             previous: Title,
             guide_tab: 0,
+            quest_parent: Journal,
             feedback: None,
         }
     }
@@ -157,6 +165,9 @@ impl Ui {
         !self.in_game
     }
     pub fn open(&mut self, page: Page, g: &mut Game) {
+        if page == Quests && matches!(self.page, Map | Journal) {
+            self.quest_parent = self.page;
+        }
         if self.page == Settings {
             self.settings_due = true;
         }
@@ -169,6 +180,17 @@ impl Ui {
         self.page = page;
         self.selected = match page {
             Campaigns => self.campaigns.active,
+            Quests => g
+                .run
+                .tracking()
+                .or_else(|| g.site.and_then(town_number))
+                .or_else(|| (0..TOWNS).find(|&n| g.run.quests[n].accepted))
+                .unwrap_or_else(|| {
+                    town_number(closest(g.run.pos.flat(), |site| {
+                        town_number(site).is_some_and(|n| g.run.free[site] && g.run.quests[n].stage < CHAPTER)
+                    }))
+                    .unwrap_or(0)
+                }),
             Hunts => match g.run.waypoint {
                 Some(Waypoint::Hunt(r, _)) => r,
                 _ => (0..4).find(|&r| !g.run.trophy(r)).unwrap_or(0),
@@ -207,6 +229,7 @@ impl Ui {
         match g.signal {
             Signal::Cook => self.open(Cook, g),
             Signal::Shop(i) => self.open(Trade(i), g),
+            Signal::Quest(n) => self.open(Conversation(n), g),
             Signal::Death => self.open(Dead, g),
             Signal::Victory => self.open(Won, g),
             Signal::None => return,
@@ -232,6 +255,7 @@ impl Ui {
             }
             Campaigns => Title,
             Hunts => Journal,
+            Quests => self.quest_parent,
             Outfit => Arsenal,
             Help | Settings => self.previous,
             _ => Play,
@@ -277,6 +301,7 @@ impl Ui {
             Campaigns => crate::save::SLOT_COUNT,
             Confirm | Dead | Won => 2,
             Journal if self.archive => TOWNS,
+            Quests => TOWNS,
             Hunts => LEGENDS.len(),
             Skills => SKILL_COUNT,
             Bench => OPTIONS,
@@ -291,7 +316,7 @@ impl Ui {
             Settings if self.keys_open => keymap::KEY_ROWS,
             Settings => 13,
             Cook => RECIPES.len(),
-            Help => 5,
+            Help => 6,
             _ => 1,
         }
     }
@@ -322,7 +347,10 @@ impl Ui {
             return;
         }
         let p = &input.pointer;
-        if matches!(self.page, Play | Map | Arsenal | Bench | Outfit | Skills | Journal | Hunts | Pause) {
+        if matches!(
+            self.page,
+            Play | Map | Arsenal | Bench | Outfit | Skills | Journal | Hunts | Quests | Pause
+        ) {
             for (k, page) in [
                 (Key::KeyM, Map),
                 (Key::KeyI, Arsenal),
@@ -346,7 +374,7 @@ impl Ui {
             self.hovered = self.hot.iter().rev().find(|b| b.contains(p.pos)).map(|b| b.action);
             // The cost button is below the kit list. Moving the pointer to it
             // must not replace the chosen preview with the last row.
-            if !matches!(self.page, Bench | Trade(_) | Outfit | Campaigns | Hunts)
+            if !matches!(self.page, Bench | Trade(_) | Outfit | Campaigns | Hunts | Quests)
                 && let Some(Action::Choice(i) | Action::Option(i, _)) = self.hovered
             {
                 self.selected = i;
@@ -409,13 +437,22 @@ impl Ui {
                 }
             }
             Journal => {
-                if key(Key::KeyH) {
+                if key(Key::KeyQ) {
+                    action = Some(Action::Page(Quests));
+                } else if key(Key::KeyH) {
                     action = Some(Action::Page(Hunts));
                 } else if key(Key::Tab) {
                     action = Some(Action::Archive);
                 }
                 if self.archive && confirm {
                     action = Some(Action::LetterPin);
+                }
+            }
+            Quests | Conversation(_) => {
+                if self.page == Quests && key(Key::KeyQ) {
+                    action = Some(Action::Back);
+                } else if confirm {
+                    action = Some(Action::ConfirmQuest);
                 }
             }
             Map => {
@@ -494,7 +531,12 @@ impl Ui {
             }
             _ => (),
         }
-        if confirm && !matches!(self.page, Map | Journal | Bench | Trade(_) | Outfit | Campaigns | Hunts) {
+        if confirm
+            && !matches!(
+                self.page,
+                Map | Journal | Bench | Trade(_) | Outfit | Campaigns | Hunts | Conversation(_) | Quests
+            )
+        {
             action = Some(Action::Choice(self.selected));
         }
         if let Some(a) = action {
@@ -515,7 +557,35 @@ impl Ui {
                 }
             }
             Action::Checkout => self.checkout(w, g),
+            Action::QuestSites => {
+                self.map.quest_sites = !self.map.quest_sites;
+                g.cue(Sound::Page);
+            }
+            Action::ConfirmQuest => {
+                match self.page {
+                    Conversation(n) => {
+                        g.dialogue = None;
+                        if !g.speak_quest(w, n) {
+                            g.message("Stand near the speaker to take this quest");
+                        }
+                    }
+                    Quests => g.pin_quest(w, self.selected),
+                    _ => return,
+                }
+                self.open(Play, g);
+                self.save_requested = true;
+            }
             Action::FindShop(site) => self.find_shop(w, g, site),
+            Action::FindSnowmobile(site) => {
+                let Some(p) = g.run.machine_position(w, site) else {
+                    self.hint("You're already driving this snowmobile");
+                    return;
+                };
+                g.run.waypoint = Some(Waypoint::Snowmobile(site, p));
+                g.message(format!("{}    /    Snowmobile marked", SITES[site].name));
+                self.save_requested = true;
+                self.open(Play, g);
+            }
             Action::Fit => self.install(g),
             Action::NextGun(delta) => {
                 let id = (self.forge.id as i32 + delta).rem_euclid(WEAPON_COUNT as i32) as usize;
@@ -702,6 +772,8 @@ impl Ui {
             Bench => self.draw_bench(c, g),
             Trade(_) | Outfit => self.draw_stock(c, w, g),
             Hunts => self.draw_hunts(c, g, &settings.bindings),
+            Quests => self.quest_log(c, g, w),
+            Conversation(n) => self.conversation(c, g, w, n),
             Play => self.hud(c, w, g, settings, cam),
             Title | Pause | Dead | Won => self.main_menu(c, g),
             Confirm => self.draw_confirm(c),

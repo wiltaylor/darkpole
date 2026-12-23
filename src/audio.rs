@@ -14,6 +14,7 @@ pub struct Ambience {
     pub volume: f32,
     pub music: f32,
     pub wind: f32,
+    vault: f32,
     pub rev: f32,
     guard_rev: f32,
     guard_pan: f32,
@@ -49,6 +50,10 @@ impl Ambience {
                 (rev, pan, gain)
             });
         Self {
+            vault: g.dungeon.map_or(0., |id| {
+                let depth = crate::world::job(id).location.local(g.run.pos.flat()).y;
+                crate::math::smooth(3., 25., depth)
+            }),
             guard_rev,
             guard_pan,
             guard_gain,
@@ -300,6 +305,11 @@ impl Synth {
                 tone(0.017, 0., 0., 0.12, 0.15, 1., 0.9, 0.014);
                 tone(0.035, 636., 369., 0.29, 0.045, 0.26, 0.46, 0.002);
             }
+            StoneStep => {
+                tone(0., 142., 71., 0.134, 0.146, 0.26, 0.23, 0.002);
+                tone(0.002, 817., 213., 0.068, 0.099, 0.76, 0.54, 0.001);
+                tone(0.047, 271., 124., 0.117, 0.084, 0.54, 0.28, 0.003);
+            }
             March => {
                 tone(0., 137., 58., 0.248, 0.22, 0.39, 0.16, 0.003);
                 tone(0.013, 397., 131., 0.16, 0.17, 0.87, 0.48, 0.015);
@@ -381,6 +391,7 @@ impl Synth {
         approach(&mut self.mix.volume, self.target.volume);
         approach(&mut self.mix.music, self.target.music);
         approach(&mut self.mix.wind, self.target.wind);
+        approach(&mut self.mix.vault, self.target.vault);
         approach(&mut self.mix.rev, self.target.rev);
         approach(&mut self.mix.guard_rev, self.target.guard_rev);
         approach(&mut self.mix.guard_pan, self.target.guard_pan);
@@ -394,6 +405,7 @@ impl Synth {
         let mix = self.mix;
         let gust = 0.66 + 0.22 * (t * 0.61).sin() + 0.17 * (t * 1.35).sin();
         let mut base = (self.wind * 0.089 + self.bass * 0.29) * gust * (0.87 + mix.wind * 2.1);
+        base *= 1. - mix.vault * 0.95;
         self.engine = (self.engine + (27. + mix.rev * 76.) * dt).fract();
         base += mix.rev
             * (0.117 * (self.engine * TAU).sin() + 0.045 * (self.engine * TAU * 2.).sin() + 0.19 * self.wind);
@@ -403,7 +415,8 @@ impl Synth {
         if mix.guard_rev > 0.001 {
             self.snowmobile = (self.snowmobile + (32. + mix.guard_rev * 66.) * dt).fract();
             let phase = TAU * self.snowmobile;
-            let rumble = mix.guard_gain
+            let rumble = (1. - mix.vault * 0.92)
+                * mix.guard_gain
                 * mix.guard_rev
                 * (0.26 * phase.sin() + 0.12 * (phase * 3.).sin() + 0.45 * self.wind);
             l += rumble * (1. - mix.guard_pan * 0.81);
@@ -429,8 +442,20 @@ impl Synth {
             r += val * (1. + v.pan * 0.69);
             true
         });
+        // Earlier stereo reflections bounce off stone a few metres away.
+        // Cross-fade them as the listener walks below the open stairwell.
         let delayed = self.delay[self.pointer];
-        self.delay[self.pointer] = 0.14 * (l + r) + delayed * 0.43;
+        if mix.vault > 0.001 {
+            let sample = |ms| {
+                let age = self.rate as usize * ms / 1000;
+                self.delay[(self.pointer + self.delay.len() - age) % self.delay.len()]
+            };
+            let early = sample(39);
+            let late = sample(77);
+            l += mix.vault * (0.59 * early + 0.36 * late);
+            r += mix.vault * (0.37 * early + 0.53 * sample(63));
+        }
+        self.delay[self.pointer] = 0.14 * (l + r) + delayed * (0.43 + 0.14 * mix.vault);
         self.pointer = (self.pointer + 1) % self.delay.len();
         let limit = |x: f32| (x * mix.volume * 0.96).tanh() * 0.89;
         (limit(l + delayed), limit(r + delayed * 0.91))
@@ -440,6 +465,24 @@ impl Synth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stone_reflections_build_on_the_stair_and_stop_above_the_roof() {
+        use crate::game::{Game, Run};
+        use crate::world::{self, DEPTH, LID};
+        let w = world::test_world();
+        let mut g = Game::new(w, Run::fresh(w));
+        let loc = world::job(0).location;
+        let mut reflections = |depth, height| {
+            g.run.pos = w.ground(loc.at(0., depth)) + glam::Vec3::Y * height;
+            g.scan(w);
+            Ambience::in_world(&g, w, &Default::default(), true).vault
+        };
+        assert_eq!(reflections(-1., 0.), 0.);
+        assert!((reflections(14., 0.) - 0.5).abs() < 0.001);
+        assert_eq!(reflections(37., 0.), 1.);
+        assert_eq!(reflections(37., DEPTH + LID), 0.);
+    }
+
     #[test]
     fn mixer_is_stereo_bounded_and_fades_to_silence() {
         let mut synth = Synth::new(48000);

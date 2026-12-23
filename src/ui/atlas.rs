@@ -12,10 +12,12 @@ enum Target {
     Pin(Vec2),
     Prison(usize),
     Hunt(usize, Vec2),
+    Location(usize),
 }
 impl Target {
     fn point(self, w: &World) -> Vec2 {
         match self {
+            Self::Location(id) => job(id).location.entrance,
             Self::Lookout(i) => w.points[i].pos.flat(),
             Self::Site(i) => SITES[i].pos,
             Self::Camp(i) => w.camps[i],
@@ -23,8 +25,12 @@ impl Target {
             Self::Prison(i) => w.points[w.prisons[i]].pos.flat(),
         }
     }
-    fn waypoint(self, w: &World) -> Waypoint {
+    fn waypoint(self, w: &World, g: &Game) -> Waypoint {
         match self {
+            Self::Location(id) if g.run.active_job(id) && !g.run.job_done(w, id) => {
+                Waypoint::Quest(id / JOBS, g.job_target(w, id))
+            }
+            Self::Location(id) => Waypoint::Location(id),
             Self::Hunt(r, p) => Waypoint::Hunt(r, p),
             Self::Tithe(r, _) => Waypoint::Tithe(r),
             Self::Site(i) => Waypoint::Site(i),
@@ -34,6 +40,7 @@ impl Target {
     }
 }
 pub struct Atlas {
+    pub(super) quest_sites: bool,
     center: Vec2,
     zoom: f32,
     selected: Target,
@@ -42,16 +49,39 @@ pub struct Atlas {
 }
 impl Default for Atlas {
     fn default() -> Self {
-        Self { center: Vec2::ZERO, zoom: 1., selected: Target::Site(0), hover: None, drag: None }
+        Self {
+            center: Vec2::ZERO,
+            zoom: 1.,
+            selected: Target::Site(0),
+            hover: None,
+            drag: None,
+            quest_sites: false,
+        }
     }
 }
 impl Atlas {
+    // Moving the mouse over blank snow leaves the selection in the side
+    // panel. Keyboard shortcuts must use that same visible selection.
+    fn focus(&self) -> Target {
+        self.hover.filter(|t| !matches!(t, Target::Pin(_))).unwrap_or(self.selected)
+    }
     pub fn enter(&mut self, g: &Game) {
         self.selected = match g.run.waypoint {
+            Some(Waypoint::Location(id)) => Target::Location(id),
+            Some(Waypoint::Quest(n, p)) => {
+                let q = g.run.quests[n];
+                if let Some(site) = q.destination {
+                    Target::Site(site)
+                } else if q.accepted && p.distance(SITES[town_site(n)].pos) > 70. {
+                    Target::Location(n * JOBS + q.stage)
+                } else {
+                    Target::Site(town_site(n))
+                }
+            }
             Some(Waypoint::Hunt(r, p)) => Target::Hunt(r, p),
             Some(Waypoint::Tithe(r)) => Target::Tithe(r, g.run.tithes[r].pos.flat()),
             Some(Waypoint::Rescue(i, _)) => Target::Prison(i),
-            Some(Waypoint::Site(i) | Waypoint::Shop(i, _)) => Target::Site(i),
+            Some(Waypoint::Site(i) | Waypoint::Shop(i, _) | Waypoint::Snowmobile(i, _)) => Target::Site(i),
             Some(Waypoint::Pin(p)) => Target::Pin(p),
             None => Target::Site(g.run.objective()),
         };
@@ -132,7 +162,23 @@ impl Atlas {
                 best = q.distance(p);
             }
         }
+        for id in 0..LOCATIONS {
+            if self.show_location(g, id)
+                && let Some(q) = self.project(job(id).location.entrance)
+                && q.distance(p) < best.min(if self.quest_sites { 12. } else { 9. })
+            {
+                selected = Target::Location(id);
+                best = q.distance(p);
+            }
+        }
         selected
+    }
+    fn show_location(&self, g: &Game, id: usize) -> bool {
+        self.quest_sites
+            || self.zoom > 1.3
+            || job(id).location.underground()
+            || g.run.active_job(id)
+            || matches!(self.selected, Target::Location(i) if i == id)
     }
 }
 pub fn site_color(g: &Game, i: usize) -> Color {
@@ -152,6 +198,12 @@ impl Ui {
         let pos = p.pos;
         let inside = (pos - MID).abs().max_element() < SIZE * 0.5;
         let a = &mut self.map;
+        if cmd.key(Key::KeyV) {
+            return Some(Action::QuestSites);
+        }
+        if cmd.key(Key::KeyQ) {
+            return Some(Action::Page(Quests));
+        }
         let plus = cmd.key(Key::Equal) || cmd.key(Key::NumpadAdd);
         let minus = cmd.key(Key::Minus) || cmd.key(Key::NumpadSubtract);
         let wheel = if inside { -p.scroll } else { 0 } + plus as i32 - minus as i32;
@@ -172,15 +224,21 @@ impl Ui {
             a.clamp();
         }
         if cmd.key(Key::Tab) {
-            let next = if let Target::Site(i) = a.selected { (i + 1) % SITE_COUNT } else { g.run.objective() };
-            a.selected = Target::Site(next);
-            a.center = SITES[next].pos;
+            a.selected = if a.quest_sites {
+                let next = if let Target::Location(i) = a.selected { (i + 1) % LOCATIONS } else { 0 };
+                Target::Location(next)
+            } else {
+                let next =
+                    if let Target::Site(i) = a.selected { (i + 1) % SITE_COUNT } else { g.run.objective() };
+                Target::Site(next)
+            };
+            a.center = a.selected.point(w);
             a.clamp();
         }
         if p.click && inside {
             a.drag = Some((pos, a.center, a.selected, g.run.waypoint));
             a.selected = a.identify(pos, g, w);
-            g.run.waypoint = Some(a.selected.waypoint(w));
+            g.run.waypoint = Some(a.selected.waypoint(w, g));
             g.cue(Sound::Click);
         }
         if p.held {
@@ -204,19 +262,23 @@ impl Ui {
             a.selected = a.identify(pos, g, w);
             return Some(Action::Travel);
         }
-        if (cmd.key(Key::KeyF) || cmd.key(Key::Enter) || cmd.key(Key::KeyE))
-            && let Some(target) = a.hover.filter(|t| !matches!(t, Target::Pin(_)))
-        {
-            a.selected = target;
+        if cmd.key(Key::KeyF) || cmd.key(Key::Enter) || cmd.key(Key::KeyE) {
+            a.selected = a.focus();
         }
         if cmd.key(Key::KeyF) {
             return Some(Action::Travel);
         }
         if cmd.key(Key::KeyG)
-            && let Target::Site(i) = a.hover.unwrap_or(a.selected)
+            && let Target::Site(i) = a.focus()
             && w.shop(i).is_some()
         {
             return Some(Action::FindShop(Some(i)));
+        }
+        if cmd.key(Key::KeyB)
+            && let Target::Site(i) = a.focus()
+            && w.motor_pools.iter().any(|m| m.site == i)
+        {
+            return Some(Action::FindSnowmobile(i));
         }
         if cmd.key(Key::Enter) || cmd.key(Key::KeyE) {
             return Some(Action::Mark);
@@ -227,7 +289,7 @@ impl Ui {
         None
     }
     pub(super) fn mark(&mut self, w: &World, g: &mut Game) {
-        g.run.waypoint = Some(self.map.selected.waypoint(w));
+        g.run.waypoint = Some(self.map.selected.waypoint(w, g));
         g.cue(Sound::Click);
         self.hint("Waypoint set");
     }
@@ -254,7 +316,9 @@ impl Ui {
                 return;
             }
         };
-        g.run.waypoint = None;
+        if g.run.tracking().is_none() {
+            g.run.waypoint = None;
+        }
         g.travel(w, pos, rest);
         self.open(Play, g);
     }
@@ -305,7 +369,7 @@ impl Ui {
             c.rect(BASE.x + offset, BASE.y, 1., SIZE, alpha(SILVER, 0.087));
         }
         draw_trail(c, &self.trail, MID, a.center, a.scale(), false);
-        if a.zoom < 1.55 {
+        if a.zoom < 1.55 && !a.quest_sites {
             for (i, xy) in
                 [v(-0.54, 0.21), v(0.59, 0.23), v(0.47, -0.53), v(-0.53, -0.44)].into_iter().enumerate()
             {
@@ -350,7 +414,7 @@ impl Ui {
             }
         }
         for &id in &g.run.discovered {
-            if g.run.used.contains(&id) || a.zoom < 1.7 {
+            if g.run.used.contains(&id) || a.zoom < 1.7 || w.dungeon_at(w.points[id].pos).is_some() {
                 continue;
             }
             let pt = w.points[id];
@@ -371,17 +435,56 @@ impl Ui {
                 c.icon(Glyph::Camp, q, 7.5, TEAL);
             }
         }
+        if a.quest_sites {
+            c.rect(BASE.x, BASE.y, SIZE, SIZE, alpha(INK, 0.49));
+        }
+        for id in 0..LOCATIONS {
+            let loc = job(id).location;
+            if a.show_location(g, id)
+                && let Some(q) = a.project(loc.entrance)
+            {
+                let tracked = g.run.active_job(id);
+                let color = if g.run.job_done(w, id) {
+                    TEAL
+                } else if tracked {
+                    GOLD
+                } else if loc.underground() {
+                    ICE
+                } else {
+                    IVORY
+                };
+                let focus = matches!(a.hover, Some(Target::Location(i)) if i == id);
+                let radius = if focus || tracked {
+                    12.
+                } else if a.quest_sites || a.zoom > 1.6 {
+                    10.
+                } else {
+                    7.6
+                };
+                c.disk(q, radius, INK);
+                if focus || tracked {
+                    c.ring(q, radius, 1.35, GOLD);
+                }
+                c.icon(quests::place_icon(loc), q, radius * 0.78, color);
+            }
+        }
         for (i, s) in SITES.iter().enumerate() {
             let Some(q) = a.project(s.pos) else { continue };
             let color = site_color(g, i);
-            let r = if s.kind == SiteKind::Town { 13.5 } else { 16.4 };
+            let r = if a.quest_sites && a.zoom < 1.6 {
+                9.
+            } else if s.kind == SiteKind::Town {
+                13.5
+            } else {
+                16.4
+            };
             if a.hover.is_some_and(|t| matches!(t,Target::Site(k) if k==i)) {
                 c.diamond(q, r + 6., alpha(color, 0.43));
             }
             c.diamond(q, r + 2., INK);
             c.rhombus(q, r, 1.65, color);
             c.icon(site_icon(s.kind), q, r * 0.67, color);
-            if g.run.free[i] && w.shop(i).is_some() {
+            if g.run.free[i] && w.shop(i).is_some() && (!a.quest_sites || a.zoom > 1.6) {
                 let badge = q + v(12., -10.);
                 c.disk(badge, 9., INK);
                 c.icon(Glyph::Shop, badge, 7., GOLD);
@@ -390,7 +493,10 @@ impl Ui {
                 c.disk(q + v(9., -9.), 7.2, DARK);
                 c.icon(Glyph::Lock, q + v(9., -9.), 6., IVORY);
             }
-            if (a.zoom > 1.6 || i == HOME || i == CITADEL) && q.y < MID.y + 293. && (q.x - MID.x).abs() < 258. {
+            if (a.zoom > 1.6 || !a.quest_sites && (i == HOME || i == CITADEL))
+                && q.y < MID.y + 293.
+                && (q.x - MID.x).abs() < 258.
+            {
                 let width = c.width(s.name, Face::Bold, 17., 0.) + 13.;
                 c.rect(q.x - width * 0.5, q.y + 19., width, 22., alpha(INK, 0.86));
                 c.center(q.x, q.y + 30., s.name, 17., IVORY);
@@ -412,6 +518,10 @@ impl Ui {
         if let Some(p) = a.project(g.run.target()) {
             c.rhombus(p, 21., 2.1, GOLD);
             c.rhombus(p, 24., 1., alpha(GOLD, 0.65));
+            if matches!(g.run.waypoint, Some(Waypoint::Snowmobile(..))) {
+                c.disk(p, 13., INK);
+                c.icon(Glyph::Snowmobile, p, 10., ICE);
+            }
         }
         if let Some(p) = a.project(g.run.pos.flat()) {
             cursor(c, p, g.run.yaw, 10., IVORY);
@@ -420,8 +530,24 @@ impl Ui {
         c.outline(BASE.x - 5., BASE.y - 5., SIZE + 10., SIZE + 10., FAINT);
         c.rect(BASE.x + 11., BASE.y + SIZE - 40., 126., 28., alpha(DARK, 0.89));
         c.bold(BASE.x + 24., BASE.y + SIZE - 26., &format!("N    /    {:.1}x", a.zoom), 17., IVORY);
-        let target = a.hover.filter(|t| !matches!(t, Target::Pin(_))).unwrap_or(a.selected);
+        let target = a.focus();
         let (title, tag, line, allowed) = match target {
+            Target::Location(id) => {
+                let j = job(id);
+                let area = if j.location.underground() { "DUNGEON" } else { "OPEN AIR" };
+                let tip = if g.run.quests[id / JOBS].stage > id % JOBS {
+                    "Quest complete. The reward has been paid. You can return here to look for supplies."
+                } else if g.run.job_done(w, id) && g.run.active_job(id) {
+                    "Objective complete. Return to the speaker in town for your reward."
+                } else if g.run.job_done(w, id) {
+                    "Objective complete. Your work will count when the speaker offers this quest."
+                } else if j.location.underground() {
+                    "Walk down the stairs at the stone arch. The passage stays open both ways. Follow the teal marker back to the snow."
+                } else {
+                    "An outdoor detachment. Approach from any side. Work done here counts even before you speak to the quest giver."
+                };
+                (j.place, area, tip, false)
+            }
             Target::Site(i) => {
                 let s = SITES[i];
                 let status = if g.run.free[i] {
@@ -506,6 +632,13 @@ impl Ui {
         c.text(x, 259., &info, 21., GOLD);
         c.edge(x, 295., 389., FAINT);
         let end = c.wrapped(x, 333., &b.explain(line), 23., 371., SILVER);
+        if let Target::Location(id) = target {
+            let n = id / JOBS;
+            let giver = &w.allies[w.speaker(n, id % JOBS)];
+            c.label(x, 469., "TOWN QUEST", 15., if g.run.job_done(w, id) { TEAL } else { GOLD });
+            c.bold(x, 503., job(id).title, 23., IVORY);
+            c.text(x, 537., &format!("{}    /    {}", giver.given_name(), SITES[giver.site].name), 21., SILVER);
+        }
         if let Target::Site(i) = target
             && let Some(boss) = SITES[i].boss()
         {
@@ -532,23 +665,33 @@ impl Ui {
         if let Target::Site(i) = target
             && w.shop(i).is_some()
         {
-            if g.run.free[i] {
-                self.command(
-                    c,
-                    v(x, 536.),
-                    386.,
-                    "G",
-                    "Mark guns and armour shop",
-                    Action::FindShop(Some(i)),
-                    true,
-                );
-            } else {
-                c.text(x, 557., "Free the town to reopen its shop.", 19., GREY);
-            }
-        } else {
+            self.command(
+                c,
+                v(x, 536.),
+                180.,
+                "G",
+                if g.run.free[i] { "Mark shop" } else { "Shop closed" },
+                Action::FindShop(Some(i)),
+                g.run.free[i],
+            );
+            let parked = g.run.machine_position(w, i).is_some();
+            self.command(
+                c,
+                v(x + 190., 536.),
+                196.,
+                "B",
+                if parked { "Snowmobile" } else { "Driving" },
+                Action::FindSnowmobile(i),
+                parked,
+            );
+        } else if !matches!(target, Target::Location(_)) {
             c.label(x, 565., "TRAVEL", 16., GOLD);
         }
-        self.command(c, v(x, 598.), 386., "F", "Fast travel", Action::Travel, allowed && !g.danger());
+        if matches!(self.map.selected, Target::Location(_)) && matches!(target, Target::Location(_)) {
+            self.command(c, v(x, 598.), 386., "Enter", "Mark quest site", Action::Mark, true);
+        } else {
+            self.command(c, v(x, 598.), 386., "F", "Fast travel", Action::Travel, allowed && !g.danger());
+        }
         self.command(c, v(x, 652.), 386., "DEL", "Clear waypoint", Action::Clear, g.run.waypoint.is_some());
         if self.touch {
             c.text(x, 724., "Tap to mark   /   Pinch to zoom   /   Drag to pan", 18., SILVER);
@@ -556,6 +699,23 @@ impl Ui {
             c.text(x, 734., "Left click to mark   /   Right click to travel", 19., SILVER);
             c.text(x, 763., "Scroll to zoom   /   Drag to pan", 19., SILVER);
             c.text(x, 792., "C to centre   /   R to reset   /   Tab to cycle", 19., SILVER);
+        }
+        let toggled = self.map.quest_sites;
+        self.command(
+            c,
+            v(339., 842.),
+            309.,
+            "V",
+            if toggled { "All landmarks" } else { "Show quest sites" },
+            Action::QuestSites,
+            true,
+        );
+        self.command(c, v(668., 842.), 264., "Q", "Town quests", Action::Page(Quests), true);
+        for (x, icon, label) in
+            [(1003., Glyph::Vault, "24 dungeons"), (1264., Glyph::Pennant, "24 outdoor sites")]
+        {
+            c.icon(icon, v(x, 866.), 13., ICE);
+            c.bold(x + 27., 866., label, 20., SILVER);
         }
     }
 }

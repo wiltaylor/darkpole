@@ -92,7 +92,7 @@ impl World {
                 for s in &self.tiles[z * TILES + x].solids {
                     // Tall towers can be hit near the roof far above their origin.
                     let delta = s.pos.flat() - o.flat();
-                    if delta.length_squared() > (t + 35.).powi(2) {
+                    if delta.length_squared() > (t + s.half.x + s.half.y).powi(2) {
                         continue;
                     }
                     t = s.ray(o, dir, t);

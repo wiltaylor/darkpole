@@ -4,6 +4,8 @@ use std::f32::consts::PI;
 mod campaign;
 mod fittings;
 mod legends;
+mod quests;
+mod snowmobile;
 mod stealth;
 mod support;
 mod trade;
@@ -277,7 +279,7 @@ fn sled_keeps_ground_contact_in_the_white_spine() {
     }
 }
 #[test]
-fn town_halls_can_be_entered_from_both_ends() {
+fn town_and_wilderness_halls_can_be_entered_from_both_ends() {
     let w = world();
     let mut halls = 0;
     for prop in w.tiles.iter().flat_map(|t| &t.props).filter(|p| p.model == Model::Hall) {
@@ -296,7 +298,7 @@ fn town_halls_can_be_entered_from_both_ends() {
         assert!(w.near_points(pos, 4.).any(|(_, p)| p.kind == PointKind::Cache));
         halls += 1;
     }
-    assert_eq!(halls, TOWNS * 2);
+    assert_eq!(halls, TOWNS * 2 + 1);
 }
 #[test]
 fn every_lookout_has_a_working_ladder_and_launch_point() {
@@ -336,15 +338,25 @@ fn burn_uses_game_time_independent_of_update_rate() {
     }
 }
 #[test]
-fn every_reclaimed_town_has_a_survivor() {
+fn both_townsfolk_appear_only_after_liberation() {
     let w = world();
     let mut g = fresh();
-    for (id, a) in w.allies.iter().enumerate().filter(|(_, a)| a.site != HOME) {
+    let townsfolk = w.allies.iter().enumerate().filter(|(_, a)| a.site != HOME);
+    assert_eq!(townsfolk.clone().count(), TOWNS * 2);
+    for (id, a) in townsfolk.clone() {
         let p = a.pos + (a.pos - SITES[a.site].pos).normalize() * 2.12;
         g.travel(w, p, true);
         aim(&mut g, w.ground(a.pos) + Vec3::Y * 1.56);
+        assert!(!g.run.free[a.site]);
         assert_ne!(g.interaction(w), Some(Interaction::Talk(id)));
-        g.liberate(a.site);
+    }
+    for n in 0..TOWNS {
+        g.liberate(town_site(n));
+    }
+    for (id, a) in townsfolk {
+        let p = a.pos + (a.pos - SITES[a.site].pos).normalize() * 2.12;
+        g.travel(w, p, true);
+        aim(&mut g, w.ground(a.pos) + Vec3::Y * 1.56);
         assert_eq!(g.interaction(w), Some(Interaction::Talk(id)), "{} in {}", a.name, SITES[a.site].name);
         advance(&mut g, Controls { interact: true, ..Default::default() }, 1);
         assert_eq!(g.dialogue.as_ref().unwrap().line, a.line);

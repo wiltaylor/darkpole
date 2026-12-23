@@ -359,11 +359,22 @@ fn knife(m: &mut Mesh, suit: Armour, t: f32) {
     });
 }
 fn bike(m: &mut Mesh, g: &Game) {
+    let machine = g.run.driving();
+    let paint = machine.map_or(WINE, super::support::enamel);
     let lean = (g.hands.sway.x * 3.).clamp(-0.17, 0.17);
     m.at(v(0., -0.54, -0.909), Quat::from_rotation_z(lean), |m| {
-        m.rect(v(0., -0.062, -0.33), 0.95, 0.279, 0.92, WINE);
+        m.rect(v(0., -0.062, -0.33), 0.95, 0.279, 0.92, paint);
         m.rect(v(0., 0.064, -0.23), 0.63, 0.096, 0.52, IRON);
         for s in [-1., 1.] {
+            if machine.is_some() {
+                m.rect(v(s * 0.352, 0.074, -0.343), 0.171, 0.106, 0.626, paint);
+                for i in 0..5 {
+                    let z = i as f32 * 0.099 - 0.552;
+                    m.rect(v(s * 0.352, 0.129, z), 0.128, 0.014, 0.061, BLACK);
+                }
+                let lamp = if g.motion.sprint { WINDOW } else { SOUL };
+                m.rect(v(s * 0.207, 0.148, 0.098), 0.082, 0.038, 0.056, lamp);
+            }
             let p = v(s * 0.476, 0.214, 0.176);
             m.tube(v(0., 0.032, 0.12), p, 0.036, 0.026, 8, STEEL);
             m.tube(p - X * s * 0.093, p + X * s * 0.122, 0.042, 0.042, 8, GLOVE);
@@ -379,7 +390,7 @@ fn bike(m: &mut Mesh, g: &Game) {
             }
             m.beam(
                 Z * 0.071,
-                Z * 0.071 + Quat::from_rotation_z(2.13 - g.speed() * 0.081) * Y * 0.098,
+                Z * 0.071 + Quat::from_rotation_z(2.13 - g.speed() * 0.072) * Y * 0.098,
                 0.007,
                 0.006,
                 EVIL,

@@ -21,6 +21,27 @@ pub fn capture(
     println!("Ready in {:.2}s", start.elapsed().as_secs_f32());
     let mut shots = vec![
         ("title", Page::Title),
+        ("quest_giver", Page::Play),
+        ("quest_offer", Page::Conversation(0)),
+        ("town_quests", Page::Quests),
+        ("quest_map", Page::Map),
+        ("quest_sites", Page::Map),
+        ("barrow", Page::Play),
+        ("ice_gate", Page::Play),
+        ("coal_gate", Page::Play),
+        ("choir_gate", Page::Play),
+        ("rescue_home", Page::Play),
+        ("rescue_run", Page::Play),
+        ("quest_return", Page::Conversation(0)),
+        ("quest_guide", Page::Help),
+        ("stairs", Page::Play),
+        ("gallery", Page::Play),
+        ("ledger", Page::Play),
+        ("fetters", Page::Play),
+        ("captive", Page::Play),
+        ("ice_vault", Page::Play),
+        ("coal_vault", Page::Play),
+        ("choir_vault", Page::Play),
         ("briarheart", Page::Hunts),
         ("ninth", Page::Hunts),
         ("kilnjaw", Page::Hunts),
@@ -54,6 +75,9 @@ pub fn capture(
         ("beacon", Page::Play),
         ("blocked", Page::Play),
         ("snowmobile", Page::Play),
+        ("motor_pool", Page::Play),
+        ("drive_town", Page::Play),
+        ("snowmobile_gate", Page::Play),
         ("dismount", Page::Play),
         ("frostguard", Page::Play),
         ("withdraw", Page::Play),
@@ -163,8 +187,10 @@ pub fn capture(
         "brimstone",
         "rites",
     ];
+    let portraits: Vec<_> = (0..TOWNS * 2).map(|i| format!("speaker_{:02}", i + 1)).collect();
     if only.is_some() {
         shots.extend(weapon_names.iter().map(|&name| (name, Page::Play)));
+        shots.extend(portraits.iter().enumerate().map(|(i, name)| (name.as_str(), Page::Conversation(i / 2))));
     }
     if let Some(names) = only {
         for name in names.split(',') {
@@ -193,6 +219,115 @@ pub fn capture(
             g.run.equip(id, 0);
         }
         match name {
+            name if name.starts_with("speaker_") => {
+                let person = portraits.iter().position(|p| p == name).unwrap();
+                let n = person / 2;
+                let stage = person % 2;
+                g.run.free[town_site(n)] = true;
+                if stage == 1 {
+                    if job(n * JOBS).kind == Errand::Slay {
+                        g.run.quests[n].slain[0] = 1;
+                    } else {
+                        g.run.used.extend(&world.quest_points[n * JOBS]);
+                    }
+                }
+                g.run.quests[n].stage = stage;
+                let pos = world.allies[world.speaker(n, stage)].pos;
+                g.run.pos = world.ground(pos.lerp(SITES[town_site(n)].pos, 0.28));
+            }
+            "motor_pool" | "drive_town" | "snowmobile_gate" => {
+                let home = world.motor_pools[1];
+                let f = heading(home.yaw);
+                g.run.free[home.site] = true;
+                let offset = if name == "snowmobile_gate" {
+                    f * 3.28 - f.perp() * 4.33
+                } else {
+                    f * 1.82 - f.perp() * 2.59
+                };
+                g.run.pos = world.ground(home.pos.flat() + offset);
+                g.run.yaw = bearing(-offset);
+                g.run.pitch = if name == "snowmobile_gate" { -0.104 } else { -0.266 };
+                g.scan(&world);
+                g.update_interactions(&world, name == "drive_town");
+                if name == "drive_town" {
+                    for _ in 0..33 {
+                        g.update(
+                            &world,
+                            Controls { movement: glam::Vec2::Y, sprint: true, ..Default::default() },
+                            1. / 60.,
+                        );
+                    }
+                }
+            }
+            "rescue_home" => {
+                g.run.free[1] = true;
+                g.run.used.insert(world.quest_points[1][0]);
+                let home = world.shelters[0].flat();
+                let front = (home - SITES[1].pos).normalize();
+                g.run.pos = world.ground(home - front * 2.91);
+                g.run.yaw = bearing(front);
+                g.run.pitch = -0.113;
+                g.update_interactions(&world, true);
+            }
+            "quest_giver" | "quest_offer" | "quest_return" => {
+                g.run.free[1] = true;
+                if name == "quest_return" {
+                    g.run.quests[0].accepted = true;
+                    g.run.used.insert(world.quest_points[0][0]);
+                }
+                let speaker = world.allies[world.speaker(0, 0)].pos;
+                let d = (speaker - SITES[1].pos).normalize();
+                g.run.pos = world.ground(speaker - d * 2.76);
+                g.run.yaw = bearing(d);
+                g.run.pitch = -0.156;
+                g.update_interactions(&world, false);
+            }
+            "town_quests" | "quest_map" | "quest_sites" | "barrow" | "stairs" | "gallery" | "ledger"
+            | "ice_gate" | "coal_gate" | "choir_gate" | "rescue_run" | "fetters" | "captive" | "ice_vault"
+            | "coal_vault" | "choir_vault" => {
+                let id = match name {
+                    "captive" | "rescue_run" => 1,
+                    "fetters" => 3,
+                    "ice_vault" | "ice_gate" => 13,
+                    "coal_vault" | "coal_gate" => 24,
+                    "choir_vault" | "choir_gate" => 37,
+                    _ => 0,
+                };
+                let n = id / JOBS;
+                g.run.free[town_site(n)] = true;
+                g.run.quests[n].stage = id % JOBS;
+                g.run.quests[n].accepted = true;
+                for previous in n * JOBS..id {
+                    if job(previous).kind == Errand::Slay {
+                        g.run.quests[n].slain[previous % JOBS] |= 1;
+                    } else {
+                        g.run.used.extend(&world.quest_points[previous]);
+                    }
+                }
+                let loc = job(id).location;
+                let at = loc.objective(0, job(id).kind);
+                let (from, to, pitch) = match name {
+                    "town_quests" | "quest_map" | "quest_sites" => (SITES[1].pos, loc.entrance, 0.),
+                    "barrow" => (loc.at(2.6, -14.8), loc.entrance, 0.16),
+                    "ice_gate" | "coal_gate" | "choir_gate" => (loc.at(-4.31, -19.3), loc.entrance, 0.215),
+                    "rescue_run" => (at - loc.right().perp() * 2.6, at, -0.165),
+                    "stairs" => (loc.at(-0.53, 4.1), loc.at(0., 32.), -0.36),
+                    "ledger" => (at - loc.right().perp() * 3.22, at, -0.131),
+                    "fetters" | "captive" => (at - loc.right().perp() * 6.81 + loc.right() * 0.9, at, -0.061),
+                    _ => (loc.at(-0.49, 32.7), loc.at(2., 55.), 0.039),
+                };
+                g.run.pos = world.ground(from);
+                g.run.yaw = bearing(to - from);
+                g.run.pitch = pitch;
+                g.scan(&world);
+                g.pin_quest(&world, n);
+                g.update_interactions(&world, name == "rescue_run");
+                if name == "rescue_run" {
+                    for _ in 0..68 {
+                        g.update(&world, Controls::default(), 1. / 60.);
+                    }
+                }
+            }
             "stall" | "trader" | "shut" | "counter" | "shop" | "courier" | "veil" | "gunner"
             | "warden_mail" | "armour" | "outfit" | "courier_field" | "veil_field" | "medic_field"
             | "bastion_field" => {
@@ -742,6 +877,21 @@ pub fn capture(
         }
         g.banner = None;
         ui.open(page, &mut g);
+        if name == "quest_guide" {
+            let mut cmd = Commands::default();
+            cmd.keys.insert(winit::keyboard::KeyCode::ArrowLeft);
+            ui.input(&world, &mut g, &mut settings.clone(), &cmd, 0.);
+        }
+        if name == "quest_map" || name == "quest_sites" {
+            for key in [winit::keyboard::KeyCode::KeyV, winit::keyboard::KeyCode::KeyC] {
+                let mut cmd = Commands::default();
+                cmd.keys.insert(key);
+                ui.input(&world, &mut g, &mut settings.clone(), &cmd, 0.);
+                if name == "quest_sites" {
+                    break;
+                }
+            }
+        }
         if page == Page::Trade(HOME) {
             if name == "shop" {
                 ui.selected = 2;

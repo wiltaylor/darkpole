@@ -2,6 +2,10 @@
 //! and save identifiers all refer to this same, immutable world.
 mod build;
 mod collision;
+mod dungeons;
+pub use dungeons::*;
+mod quests;
+pub use quests::*;
 mod navigation;
 pub use navigation::Trail;
 mod sites;
@@ -78,6 +82,11 @@ pub enum Model {
     Kiln,
     Chimes,
     Ossuary,
+    Barrow(usize),
+    Gallery(usize),
+    TombWall,
+    Sarcophagus,
+    Niche(usize),
 }
 use Model::*;
 impl Model {
@@ -134,6 +143,7 @@ impl Model {
     pub fn visibility(self) -> f32 {
         match self {
             Grass | Shrub | Herb | Blood => 80.,
+            Gallery(_) | TombWall | Sarcophagus | Niche(_) => 145.,
             Stump | Grave | Fence | Torch | ArrowSign | Boxes | Gibbet | Stocks | Shrine | Keg | Stakes
             | Barricade | Tent | Wagon | Cairn | Lamp | Altar | Market | Anvil | Fire | Chest | Idol | Sled
             | Alarm => 222.,
@@ -168,6 +178,7 @@ pub enum PointKind {
     Seal(usize),
     Ladder,
     Prisoner(usize),
+    Quest(usize),
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Point {
@@ -195,6 +206,13 @@ pub struct Ally {
     pub pos: Vec2,
     pub name: &'static str,
     pub line: &'static str,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct MotorPool {
+    pub site: usize,
+    pub pos: Vec3,
+    pub yaw: f32,
 }
 
 /// A tradesman's stall faces local +Z. The counter is outside the solid
@@ -232,8 +250,11 @@ pub struct World {
     pub posts: Vec<Vec2>,
     pub prisons: [usize; TOWNS],
     pub letters: [usize; TOWNS],
+    pub quest_points: [Vec<usize>; LOCATIONS],
     pub allies: Vec<Ally>,
     pub shops: Vec<Shop>,
+    pub motor_pools: Vec<MotorPool>,
+    pub shelters: [Vec3; TOWNS],
     pub hunt_tracks: [[Vec<Vec2>; 2]; 4],
     pub hunt_paths: [[Vec2; 4]; 4],
 }

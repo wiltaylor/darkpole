@@ -49,14 +49,21 @@ pub struct Statistics {
 pub enum Waypoint {
     Site(usize),
     Shop(usize, Vec2),
+    Snowmobile(usize, Vec2),
     Tithe(usize),
     Pin(Vec2),
     Rescue(usize, Vec2),
     Hunt(usize, Vec2),
+    Quest(usize, Vec2),
+    Location(usize),
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Run {
     pub version: u32,
+    #[serde(default)]
+    pub quests: [super::TownQuest; TOWNS],
+    #[serde(default)]
+    pub snowmobiles: [super::Snowmobile; TOWNS + 1],
     #[serde(default)]
     pub hunts: [super::HuntStage; 4],
     #[serde(default)]
@@ -131,6 +138,8 @@ impl Run {
     pub fn fresh(world: &World) -> Self {
         let mut run = Self {
             version: 1,
+            quests: Default::default(),
+            snowmobiles: Default::default(),
             hunts: Default::default(),
             veteran: false,
             tithes: Default::default(),
@@ -200,9 +209,11 @@ impl Run {
         let timers = [self.tea, self.broth, self.stew, self.seconds, self.stats.metres];
         self.version == 1
             && self.armour.valid()
+            && self.valid_quests(world)
             && self.pos.is_finite()
             && self.pos.flat().abs().max_element() <= LIMIT + 1.
             && self.pos.y.abs() < 4_000.
+            && self.valid_machines(world)
             && self.yaw.is_finite()
             && self.pitch.is_finite()
             && (0.0..=self.max_hp() + 0.01).contains(&self.hp)
@@ -248,9 +259,20 @@ impl Run {
                 .iter()
                 .all(|id| self.used.contains(id) && matches!(world.points[*id].kind, PointKind::Alarm(_)))
             && match self.waypoint {
+                Some(Waypoint::Quest(n, p)) => {
+                    n < TOWNS
+                        && self.free[town_site(n)]
+                        && self.quests[n].stage < CHAPTER
+                        && p.is_finite()
+                        && p.abs().max_element() <= LIMIT
+                }
+                Some(Waypoint::Location(id)) => id < LOCATIONS,
                 Some(Waypoint::Site(i)) => i < SITE_COUNT,
                 Some(Waypoint::Shop(i, p)) => {
                     world.shop(i).is_some_and(|s| self.free[i] && p.distance_squared(s.counter().flat()) < 0.01)
+                }
+                Some(Waypoint::Snowmobile(i, p)) => {
+                    self.machine_position(world, i).is_some_and(|q| p.distance_squared(q) < 0.01)
                 }
                 Some(Waypoint::Hunt(r, p)) => {
                     r < 4 && self.hunts[r].target(world, r).is_some_and(|q| q.distance_squared(p) < 0.25)
@@ -297,17 +319,28 @@ impl Run {
     }
     pub fn target(&self) -> Vec2 {
         match self.waypoint {
+            Some(Waypoint::Location(id)) => job(id).location.entrance,
+            Some(Waypoint::Quest(_, p)) => p,
             Some(Waypoint::Tithe(r)) => self.tithes[r].pos.flat(),
             Some(Waypoint::Site(i)) => SITES[i].pos,
-            Some(Waypoint::Pin(p) | Waypoint::Rescue(_, p) | Waypoint::Hunt(_, p) | Waypoint::Shop(_, p)) => p,
+            Some(
+                Waypoint::Pin(p)
+                | Waypoint::Rescue(_, p)
+                | Waypoint::Hunt(_, p)
+                | Waypoint::Shop(_, p)
+                | Waypoint::Snowmobile(_, p),
+            ) => p,
             None => SITES[self.objective()].pos,
         }
     }
     pub fn target_name(&self) -> &'static str {
         match self.waypoint {
+            Some(Waypoint::Location(id)) => job(id).place,
+            Some(Waypoint::Quest(n, _)) => self.quest_title(n),
             Some(Waypoint::Tithe(r)) => super::FLAMES[r],
             Some(Waypoint::Site(i)) => SITES[i].name,
             Some(Waypoint::Shop(i, _)) => SITES[i].name,
+            Some(Waypoint::Snowmobile(..)) => "Snowmobile",
             Some(Waypoint::Hunt(r, _)) => super::LEGENDS[r].name,
             Some(Waypoint::Pin(_)) => "Waypoint",
             Some(Waypoint::Rescue(n, _)) => SCOUTS[n],

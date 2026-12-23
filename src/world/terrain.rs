@@ -194,6 +194,30 @@ impl Terrain {
             s.height = mix(s.height, altitude, weight);
         });
     }
+    /// Keep the grid continuous through the mouth of a tomb. The steep
+    /// sides of the excavation fall entirely inside its retaining walls.
+    pub(super) fn excavate(&mut self, loc: super::Location) {
+        let h = self.height(loc.center());
+        samples_within(loc.center(), 76., |idx, p| {
+            let q = loc.local(p);
+            let apron = (q.x.abs() - 10.).max(-q.y - 10.).max(q.y - 30.);
+            let lid = (q.x.abs() - 34.).max(22. - q.y).max(q.y - 90.);
+            let blend = 1. - smooth(0., 12., lid.min(apron));
+            if blend <= 0. {
+                return;
+            }
+            let depth = if q.x.abs() <= STEP && (0. ..super::STAIR).contains(&q.y) {
+                super::DEPTH * q.y / super::STAIR
+            } else if (28. ..=84.).contains(&q.y) && q.x.abs() <= 28. {
+                super::DEPTH
+            } else {
+                0.
+            };
+            let sample = &mut self.samples[idx];
+            sample.height = mix(sample.height, h - depth, blend);
+            sample.ice *= 1. - blend;
+        });
+    }
     pub fn sample(&self, x: usize, z: usize) -> Sample {
         self.samples[z.min(N - 1) * N + x.min(N - 1)]
     }

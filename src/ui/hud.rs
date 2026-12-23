@@ -25,7 +25,7 @@ impl Ui {
                 false,
             );
             self.compass(c, w, g);
-            self.objective(c, b, g);
+            self.objective(c, b, g, w);
             self.support_status(c, b, g);
             self.status(c, w, g, b);
         }
@@ -72,7 +72,14 @@ impl Ui {
                     focus_score = aim;
                     closest_focused = Some((i, q));
                 }
-                if tagged || sighted {
+                if let Group::Detail(id, 0) = a.group
+                    && (run.active_job(id) || g.dungeon == Some(id) || d < 37.)
+                    && (g.dungeon == Some(id) || !job(id).location.underground())
+                {
+                    c.disk(q, 13., alpha(INK, 0.86));
+                    c.icon(Glyph::Skull, q, 10., GOLD);
+                    bar(c, q - v(24., -16.), v(48., 4.), a.hp / a.max_hp(), RED);
+                } else if tagged || sighted {
                     let size = if a.kind.boss() { 9. } else { 6. };
                     if focus && a.tagged <= 0. && !w.visible(cam.eye, a.head()) {
                         continue;
@@ -371,7 +378,7 @@ impl Ui {
         } else if cooldown > 0. {
             ("Cooldown", cooldown, 1. - cooldown / BEACON_COOLDOWN, GOLD)
         } else {
-            if g.motion.mounted || g.motion.gliding {
+            if g.motion.mounted || g.motion.gliding || g.dungeon.is_some() {
                 return;
             }
             c.fade(v(31., y - 19.), v(319., 39.), alpha(INK, 0.72), alpha(INK, 0.), true);
@@ -472,7 +479,7 @@ impl Ui {
                 c.icon(Glyph::Alarm, v(800. + a * 259., 74.), 8., RED);
             }
         }
-        let delta = g.run.target() - pos;
+        let delta = g.field_target(w) - pos;
         if delta.length() > 8. {
             let a = wrap(bearing(delta) - yaw).clamp(-1.22, 1.22);
             let x = 800. + a * 259.;
@@ -480,12 +487,13 @@ impl Ui {
             c.icon(Glyph::Pin, v(x, 59.), 9., GOLD);
         }
     }
-    fn objective(&self, c: &mut Canvas, b: &Bindings, g: &Game) {
+    fn objective(&self, c: &mut Canvas, b: &Bindings, g: &Game, w: &World) {
         let r = &g.run;
         let here = g.site.filter(|&i| !r.free[i]);
         let track = here.unwrap_or(r.objective());
         let s = SITES[track];
-        let delta = g.run.target() - r.pos.flat();
+        let delta = g.field_target(w) - r.pos.flat();
+        let local_job = g.local_job(w);
         let (line, name, detail, color) = if r.heart.is_some() {
             (
                 "THE LAST BELL",
@@ -516,6 +524,36 @@ impl Ui {
                     if n > 0 { RED } else { GOLD },
                 )
             }
+        } else if let Some(id) = local_job {
+            let done = r.job_done(w, id);
+            let goal = if done { "Exit to the snow".to_string() } else { r.job_goal(w, id) };
+            (
+                if job(id).location.underground() { "DUNGEON" } else { "OPEN AIR" },
+                job(id).place,
+                format!("{}    /    {goal}", distance(delta.length())),
+                if done { TEAL } else { GOLD },
+            )
+        } else if let Some(n) = r.tracking().or_else(|| g.local_quest(w)) {
+            let state = r.quest_state(w, n);
+            let title = match state {
+                QuestState::Return => "RETURN FOR PAYMENT",
+                QuestState::Offer => "NEW TOWN QUEST",
+                _ => "TOWN QUEST",
+            };
+            (
+                title,
+                r.quest_title(n),
+                format!("{}    /    {}", distance(delta.length()), r.quest_goal(w, n)),
+                if state == QuestState::Return { TEAL } else { GOLD },
+            )
+        } else if let Some(Waypoint::Location(id)) = r.waypoint {
+            let deep = job(id).location.underground();
+            (
+                if deep { "DUNGEON" } else { "OPEN AIR" },
+                job(id).place,
+                format!("{}    /    {}", distance(delta.length()), job(id).title),
+                ICE,
+            )
         } else if let Some(j) =
             r.tithes.iter().position(|s| !s.recovered && s.pos.distance(r.pos) < 90.).or(match r.waypoint {
                 Some(Waypoint::Tithe(j)) => Some(j),
@@ -533,6 +571,13 @@ impl Ui {
             ("TITHE SLED", FLAMES[j], hint, GOLD)
         } else if let Some(Waypoint::Shop(site, _)) = r.waypoint {
             ("GUNS AND ARMOUR", SITES[site].name, format!("{}    /    Shop", distance(delta.length())), GOLD)
+        } else if let Some(Waypoint::Snowmobile(site, _)) = r.waypoint {
+            (
+                "SNOWMOBILE",
+                SITES[site].name,
+                format!("{}    /    {} to drive", distance(delta.length()), b.name(Bind::Use)),
+                ICE,
+            )
         } else if let Some(Waypoint::Hunt(id, _)) = r.waypoint {
             (
                 "THE OLD HUNT",
@@ -562,7 +607,20 @@ impl Ui {
             )
         };
         c.fade(v(21., 24.), v(425., 121.), alpha(INK, 0.71), alpha(INK, 0.), true);
-        c.icon(if here.is_some() { site_icon(s.kind) } else { Glyph::Star }, v(58., 58.), 19., color);
+        let icon = if here.is_some() {
+            site_icon(s.kind)
+        } else if let Some(id) = local_job {
+            quests::place_icon(job(id).location)
+        } else if r.tracking().is_some() || g.local_quest(w).is_some() {
+            Glyph::Quill
+        } else if let Some(Waypoint::Location(id)) = r.waypoint {
+            quests::place_icon(job(id).location)
+        } else if matches!(r.waypoint, Some(Waypoint::Snowmobile(..))) {
+            Glyph::Snowmobile
+        } else {
+            Glyph::Star
+        };
+        c.icon(icon, v(58., 58.), 19., color);
         c.label(91., 51., line, 15., color);
         c.heading(89., 84., name, if name.len() > 19 { 22. } else { 27. }, IVORY);
         c.text(91., 118., &detail, 19., SILVER);
@@ -588,12 +646,55 @@ impl Ui {
                 c.icon(Glyph::Horn, q, 10., ICE);
             }
         }
-        let target = g.run.target();
+        let target = g.field_target(w);
         let tq = w.ground(target);
         let d = target.distance(p);
         let mut pin = None;
+        let mut place_marked = false;
+        for i in 0..LOCATIONS {
+            let loc = job(i).location;
+            let inside = g.dungeon == Some(i);
+            if g.dungeon.is_some() && !inside {
+                continue;
+            }
+            let delta = loc.entrance.distance(p);
+            if !inside && !(7. ..=109.).contains(&delta) {
+                continue;
+            }
+            let at = if inside && loc.local(p).y > STAIR { loc.at(0., STAIR) } else { loc.entrance };
+            let height = if inside {
+                2.72
+            } else if loc.underground() {
+                9.33
+            } else {
+                5.3
+            };
+            let color = if inside || g.run.job_done(w, i) {
+                TEAL
+            } else if g.run.active_job(i) {
+                GOLD
+            } else {
+                ICE
+            };
+            if let Some(q) = xy(w.ground(at) + Vec3::Y * height)
+                && (135. ..1465.).contains(&q.x)
+                && (137. ..729.).contains(&q.y)
+                && q.distance(CENTER) > 34.
+            {
+                let text = if inside { "Exit" } else { job(i).place };
+                let width = c.width(text, Face::Bold, 18., 0.) + 53.;
+                let x = q.x - width * 0.5;
+                c.rect(x, q.y - 15., width, 30., alpha(INK, 0.86));
+                c.icon(quests::place_icon(loc), v(x + 19., q.y), 10., color);
+                c.bold(x + 39., q.y, text, 18., color);
+                place_marked |= target.distance(loc.entrance) < 12.;
+            }
+        }
         if d > 22.
+            && g.dungeon.is_none()
+            && !place_marked
             && !(d < 95. && matches!(g.run.waypoint, Some(Waypoint::Shop(..))))
+            && !(d < 75. && matches!(g.run.waypoint, Some(Waypoint::Snowmobile(..))))
             && !(d < 110. && matches!(g.run.waypoint, Some(Waypoint::Tithe(_))))
             && g.combat <= 0.
             && g.hands.throw <= 0.
@@ -615,11 +716,39 @@ impl Ui {
                 pin = Some((p, half));
             }
         }
+        let quill = g.site.and_then(town_number).and_then(|n| {
+            let index = w.speaker(n, g.run.quests[n].stage);
+            g.run.giver(w, index)?;
+            xy(w.ground(w.allies[index].pos) + Vec3::Y * 2.08)
+        });
+        let clear_of_speaker = |pos: Vec2| {
+            quill.is_none_or(|q| (pos.x - q.x).abs() > 134. || !(-65. ..36.).contains(&(pos.y - q.y)))
+        };
+        for (_, pos, _) in g.run.parked_machines(w) {
+            let d = cam.eye.distance(pos);
+            if g.dungeon.is_none()
+                && !g.motion.mounted
+                && (3.5..76.).contains(&d)
+                && let Some(q) = xy(pos + Vec3::Y * 2.51)
+                && clear_of_speaker(q)
+                && (135. ..1465.).contains(&q.x)
+                && (162. ..760.).contains(&q.y)
+                && q.distance(CENTER) > 24.
+            {
+                c.disk(q, 15., alpha(INK, 0.89));
+                c.icon(Glyph::Snowmobile, q, 11., ICE);
+                if d < 14. && g.combat <= 0. {
+                    c.center(q.x + 1., q.y - 26., "Snowmobile", 17., INK);
+                    c.center(q.x, q.y - 27., "Snowmobile", 17., IVORY);
+                }
+            }
+        }
         for stall in &w.shops {
             let d = stall.counter().flat().distance(p);
             if g.run.free[stall.site]
                 && (3.4..95.).contains(&d)
                 && let Some(q) = xy(stall.pos + Vec3::Y * 3.78)
+                && clear_of_speaker(q)
                 && (130.0..1470.).contains(&q.x)
                 && (145.0..762.).contains(&q.y)
             {
@@ -638,6 +767,12 @@ impl Ui {
             let pt = w.points[id];
             let d = pt.pos.distance(cam.eye);
             let (icon, color, h, range) = match pt.kind {
+                PointKind::Quest(j) => (
+                    quests::objective_icon(job(j).kind),
+                    GOLD,
+                    if job(j).kind == Errand::Rescue { 3.2 } else { 2.41 },
+                    63.,
+                ),
                 PointKind::Alarm(i) if !g.run.free[i] => (Glyph::Alarm, RED, 5.42, 84.),
                 PointKind::Prisoner(_) => (Glyph::Ranger, GOLD, 3.78, 103.),
                 PointKind::Ladder => (Glyph::Eye, TEAL, 3.91, 75.),
@@ -706,16 +841,35 @@ impl Ui {
                 c.icon(Glyph::Ranger, q, 8., TEAL);
             }
         }
+        for (n, &pos) in w.shelters.iter().enumerate() {
+            if pos.distance_squared(cam.eye) < 11. * 11.
+                && let Some(id) = g.returned(w, n)
+                && let Some(q) = xy(pos + Vec3::Y * 2.14)
+            {
+                c.diamond(q, 5.7, TEAL);
+                c.center(q.x + 1., q.y - 19., job(id).target, 18., INK);
+                c.center(q.x, q.y - 20., job(id).target, 18., TEAL);
+            }
+        }
         for (i, ally) in w.allies.iter().enumerate() {
-            if !g.run.free[ally.site] || p.distance(ally.pos) > 18. {
+            let speaker = g.run.giver(w, i);
+            if !g.run.free[ally.site] || p.distance(ally.pos) > if speaker.is_some() { 73. } else { 18. } {
                 continue;
             }
             if let Some(q) = xy(w.ground(ally.pos) + Vec3::Y * 2.08) {
-                c.diamond(q, 5.7, TEAL);
-                if p.distance(ally.pos) < 6. || i == 0 && g.run.seconds < 60. {
+                if let Some(n) = speaker {
+                    let color = if g.run.quest_state(w, n) == QuestState::Return { TEAL } else { GOLD };
+                    c.disk(q, 16., alpha(INK, 0.86));
+                    c.ring(q, 16., 1.2, color);
+                    c.icon(Glyph::Quill, q, 10.5, color);
+                } else {
+                    c.diamond(q, 5.7, TEAL);
+                }
+                if speaker.is_some() || p.distance(ally.pos) < 6. || i == 0 && g.run.seconds < 60. {
                     let name = ally.given_name();
-                    c.center(q.x + 1., q.y - 19., name, 18., INK);
-                    c.center(q.x, q.y - 20., name, 18., IVORY);
+                    let y = q.y - if speaker.is_some() { 31. } else { 20. };
+                    c.center(q.x + 1., y + 1., name, 18., INK);
+                    c.center(q.x, y, name, 18., IVORY);
                 }
             }
         }
@@ -724,24 +878,67 @@ impl Ui {
         let r = &g.run;
         let p = r.pos.flat();
         let radar = v(130., 765.);
-        let range = if g.motion.mounted || g.motion.gliding { 265. } else { 103. };
+        let range = if g.dungeon.is_some() {
+            51.
+        } else if g.motion.mounted || g.motion.gliding {
+            265.
+        } else {
+            103.
+        };
+        let origin = g.dungeon.map_or(p, |id| job(id).location.at(0., 45.));
+        let at = |q: Vec2| radar + (q - origin) * 82. / range;
+        let player = at(p);
+        let target = g.field_target(w);
+        let mut pin_color = GOLD;
         c.disk(radar, 90., alpha(INK, 0.83));
-        c.radar(radar, 82., p / (2. * LIMIT) + 0.5, range / (2. * LIMIT));
+        if let Some(id) = g.dungeon {
+            let loc = job(id).location;
+            c.disk(radar, 82., DARK);
+            for (x, z, t) in loc.rooms() {
+                let q = at(loc.room(x, z));
+                if t != b'#' {
+                    c.rect(q.x - 8.1, q.y - 8.1, 16.2, 16.2, 0x43545cff);
+                    if t == b'+' {
+                        c.rect(q.x - 3., q.y - 2., 6., 4., INK);
+                    }
+                }
+            }
+            c.line(at(loc.entrance), at(loc.room(2, 0)), 9., 0x43545cff);
+            if r.job_done(w, id) {
+                pin_color = TEAL;
+            }
+            for pair in loc.route(p, target).windows(2) {
+                c.line(at(pair[0]), at(pair[1]), 2., alpha(pin_color, 0.83));
+            }
+            c.disk(at(loc.entrance), 8.1, INK);
+            c.icon(Glyph::Vault, at(loc.entrance), 6.7, TEAL);
+        } else {
+            c.radar(radar, 82., p / (2. * LIMIT) + 0.5, range / (2. * LIMIT));
+            for id in 0..LOCATIONS {
+                let loc = job(id).location;
+                let q = at(loc.entrance);
+                if q.distance(radar) < 75. {
+                    let col = if r.job_done(w, id) { TEAL } else { ICE };
+                    c.disk(q, 9., INK);
+                    c.icon(quests::place_icon(loc), q, 7., col);
+                }
+            }
+        }
         c.ring(radar, 83., 1.3, FAINT);
         c.ring(radar, 87., 1.2, alpha(GOLD, 0.86));
         c.center(130., 665., "N", 16., IVORY);
         let dir = heading(r.yaw);
+        let sight = if g.dungeon.is_some() { (81. - player.distance(radar)).clamp(7., 29.) } else { 81. };
         c.tri(
-            radar,
-            radar + heading(r.yaw - 0.63) * 81.,
-            radar + heading(r.yaw + 0.63) * 81.,
+            player,
+            player + heading(r.yaw - 0.63) * sight,
+            player + heading(r.yaw + 0.63) * sight,
             alpha(IVORY, 0.14),
         );
-        c.line(radar, radar + dir * 78., 1., alpha(IVORY, 0.29));
+        c.line(player, player + dir * sight, 1., alpha(IVORY, 0.29));
         if g.motion.mounted {
             super::atlas::draw_trail(c, &self.trail, radar, p, 82. / range, true);
         }
-        let at = |q: Vec2| radar + (q - p) * 82. / range;
         for (i, site) in SITES.iter().enumerate() {
             let q = at(site.pos);
             if q.distance(radar) < 78. {
@@ -758,6 +955,7 @@ impl Ui {
                 continue;
             }
             let (icon, color) = match pt.kind {
+                PointKind::Quest(j) => (quests::objective_icon(job(j).kind), GOLD),
                 PointKind::Prisoner(_) => (Glyph::Ranger, GOLD),
                 PointKind::Fire => (Glyph::Camp, GOLD),
                 PointKind::Ladder => (Glyph::Eye, TEAL),
@@ -769,6 +967,15 @@ impl Ui {
                 _ => continue,
             };
             c.icon(icon, q, 6.3, color);
+        }
+        if g.dungeon.is_none() && !g.motion.mounted {
+            for (_, pos, _) in r.parked_machines(w) {
+                let q = at(pos.flat());
+                if q.distance(radar) < 75. {
+                    c.disk(q, 9., INK);
+                    c.icon(Glyph::Snowmobile, q, 7., ICE);
+                }
+            }
         }
         for s in &r.tithes {
             let q = at(s.pos.flat());
@@ -833,10 +1040,10 @@ impl Ui {
             c.disk(q, 8., INK);
             c.icon(Glyph::Frostguard, q, 7., TEAL);
         }
-        let q = radar + (at(r.target()) - radar).clamp_length_max(82.);
+        let q = radar + (at(target) - radar).clamp_length_max(82.);
         c.diamond(q, 7., INK);
-        c.icon(Glyph::Pin, q, 6.8, GOLD);
-        cursor(c, radar, r.yaw, 8., IVORY);
+        c.icon(Glyph::Pin, q, 6.8, pin_color);
+        cursor(c, player, r.yaw, 8., IVORY);
         let col = if r.hp < 36. { RED } else { IVORY };
         c.icon(Glyph::Cross, v(251., 764.), 12., col);
         c.bold(272., 764., &format!("{:.0}", r.hp.ceil()), 29., col);
@@ -872,12 +1079,17 @@ impl Ui {
             if g.motion.gliding {
                 let altitude = (r.pos.y - w.height(p)).max(0.);
                 c.right(1537., 708., &format!("{altitude:.0} m above ground"), 21., IVORY);
+            } else if let Some(id) = r.driving() {
+                let town = SITES[w.motor_pools[id].site].name;
+                c.right(1537., 708., &format!("{town}    /    Snowmobile"), 21., ICE);
             }
             c.right(1537., 760., &format!("{}  km/h", (g.speed() * 3.6) as u32), 45., IVORY);
             c.right(
                 1537.,
                 817.,
-                &b.explain(if g.motion.mounted {
+                &b.explain(if r.driving().is_some() {
+                    "{sprint}   Boost      /      {crouch}   Brake      /      {use}   Dismount"
+                } else if g.motion.mounted {
                     "{sprint}   Boost      /      {ride}   Dismount"
                 } else {
                     "{sprint}   Dive      /      {jump}   Close glider"

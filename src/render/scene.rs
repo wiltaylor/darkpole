@@ -140,6 +140,7 @@ pub struct Scene {
     pub sprites: Vec<Sprite>,
     lights: Vec<Light>,
     roofs: Vec<(Vec3, Vec2)>,
+    tomb: Option<(Vec3, Vec2)>,
     forward: Vec2,
     fov_cos: f32,
 }
@@ -154,6 +155,7 @@ impl Scene {
             sprites: Vec::with_capacity(1800),
             lights: vec![],
             roofs: vec![],
+            tomb: None,
             forward: heading(cam.yaw),
             fov_cos: ((cam.fov * 0.5).tan().mul_add(cam.aspect, 0.).atan() + 0.15 + cam.pitch.abs() * 0.54)
                 .min(std::f32::consts::PI)
@@ -270,6 +272,14 @@ impl Scene {
         let red = vec3(1., 0.034, 0.012);
         let cyan = vec3(0.09, 1., 0.77);
         match model {
+            Model::Barrow(region) => {
+                if range < 149. {
+                    self.tomb = Some((prop.pos, Vec2::from_angle(prop.yaw)));
+                    super::barrows::entrance_lights(self, prop, region);
+                }
+            }
+            Model::Gallery(biome) if range < 56. => super::barrows::lamp(self, prop.pos, biome),
+            Model::Niche(biome) if range < 37. => super::barrows::sconce(self, prop, biome),
             Model::Mill => {
                 let t = self.cam.time;
                 let angle = t * 0.33 + (t * 0.41).sin() * 0.34 + prop.pos.x * 0.18;
@@ -399,7 +409,8 @@ impl Scene {
                 if d > range + 96. || off.length_squared() > range.powi(2) {
                     continue;
                 }
-                if off.length_squared() > 110. * 110. && !self.in_cone(off, 29.) {
+                let size = if matches!(prop.model, Model::Barrow(_)) { 95. } else { 29. };
+                if off.length_squared() > 110. * 110. && !self.in_cone(off, size) {
                     continue;
                 }
                 let mut prop = prop;
@@ -464,6 +475,16 @@ impl Scene {
             }
             d.x += (t * 1.57 + i as f32).sin() * 0.37;
             let p = self.cam.eye + d;
+            if let Some((origin, right)) = self.tomb {
+                let delta = p - origin;
+                let x = right.dot(delta.flat()).abs();
+                let z = right.perp_dot(delta.flat());
+                if delta.y < LID
+                    && ((10. ..32.).contains(&z) && x <= 8. || (32. ..82.).contains(&z) && x <= 25.)
+                {
+                    continue;
+                }
+            }
             if self.roofs.iter().any(|&(center, right)| {
                 let delta = p - center;
                 let x = right.dot(delta.flat()).abs();
