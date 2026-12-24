@@ -143,6 +143,7 @@ node tools/browser-check.cjs --headed --classes --firefox
 node tools/browser-check.cjs --headed --vehicles
 node tools/browser-check.cjs --headed --vehicles --touch
 node tools/browser-check.cjs --headed --vehicles --firefox
+node tools/browser-check.cjs --headed --network --touch
 node tools/browser-check.cjs --headed --levels
 node tools/browser-check.cjs --headed --levels --touch
 ```
@@ -158,6 +159,8 @@ The touch check also opens the pack, cancels the beacon and calls the Frostguard
 `--classes` checks mandatory selection, chooses Engineer, deploys a sentry, uses the biome guide to mark the Crown and checks that progression is read-only. It reloads, checks cooldown, ammunition, scrap and waypoint, cancels a replacement, then starts a Marksman in slot two and compares slot one with the original.
 
 `--vehicles` walks to Rune and the wreck, reloads with the starter, turns in the quest and pays for a Rook. It verifies locked previews, free remounts and cancelling a replacement. Staged high-level saves check the Harrier and Reaver, including a paid upgrade, firing, heat, personal ammo and reload. The touch test uses the keyboard to walk, then taps the action buttons and drives the Reaver with the touch stick.
+
+`--network` interrupts game downloads inside the test browser. It checks recovery after temporary errors, a three-attempt limit during an outage, the connection message and the retry button with an existing save. The touch variant also interrupts the touch controls module.
 
 `--levels` places a level four Engineer in Briar's End with the Lamp hunter still alive. The test deploys a sentry, waits for the kill, checks the base XP, first-kill bonus, level and unspent ammunition, then reloads to verify the saved result.
 

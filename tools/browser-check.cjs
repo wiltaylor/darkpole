@@ -16,6 +16,7 @@ const quests = args.includes("--quests");
 const classes = args.includes("--classes");
 const levels = args.includes("--levels");
 const vehicles = args.includes("--vehicles");
+const network = args.includes("--network");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
@@ -501,6 +502,48 @@ async function vehicleTest(page) {
   }
 }
 
+// Interrupt only this browser's asset requests. A failed download should
+// never switch renderers, lose progress, or leave the loading screen stuck.
+async function networkTest(page) {
+  let outage = false;
+  let failures = 0;
+  let controls = 0;
+  await page.route(/\/darkpole_bg\.wasm\?/, route => {
+    if (outage) {
+      failures++;
+      return route.abort("connectionreset");
+    }
+    if (!route.request().url().includes("retry=")) {
+      return route.fulfill({status: 503, body: "Temporary outage"});
+    }
+    return route.continue();
+  });
+  await page.route(/\/darkpole\.js\?.*&retry=1$/, route => route.abort("connectionreset"));
+  await page.route(/\/touch\.js\?/, route => controls++ ? route.continue() : route.abort("connectionreset"));
+  await page.goto(url, {timeout});
+  await ready(page);
+  assert.equal(page.url(), new URL(url).href);
+  if (touch) assert.equal(controls, 2);
+  await resume(page);
+  await page.keyboard.press("Escape");
+  await onScreen(page, "Pause");
+  const saved = await read(page);
+
+  outage = true;
+  await page.reload();
+  await page.waitForSelector('body[data-state="error"]', {timeout});
+  assert.equal(failures, 3);
+  assert.equal(page.url(), new URL(url).href);
+  assert.match(await page.locator("#note").innerText(), /connection/i);
+  assert.deepEqual(await read(page), saved);
+  outage = false;
+  await page.locator("#restart").click();
+  await ready(page);
+  await resume(page);
+  assert.equal((await read(page)).class, saved.class);
+  console.log("Passed download retries, bounded outage, retry button and save recovery", url);
+}
+
 async function main() {
   if (beacon && touch) throw new Error("The full cooldown test uses desktop controls.");
   if (firefox && touch) throw new Error("The two-finger check requires Chromium's DevTools protocol.");
@@ -515,6 +558,11 @@ async function main() {
       ? {viewport: {width: 844, height: 390}, deviceScaleFactor: 2, hasTouch: true, isMobile: true}
       : {viewport: {width: 1280, height: 720}});
     page.on("pageerror", error => errors.push(error.message));
+    if (network) {
+      await networkTest(page);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await page.goto(url, {timeout});
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
