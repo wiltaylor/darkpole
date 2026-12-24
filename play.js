@@ -32,6 +32,8 @@ function notify(message, duration = 4000) {
   alertTimer = setTimeout(() => banner.hidden = true, duration);
 }
 
+class DownloadError extends Error {}
+
 function stop(error) {
   if (stopped) return;
   stopped = true;
@@ -45,7 +47,7 @@ function stop(error) {
     console.error("Darkpole", error);
     // A failed WebGPU canvas cannot change its context type. A single
     // clean navigation also releases its device and WASM allocation.
-    if (!forceGL && (!game || canvas.dataset.renderer === "webgpu") && navigator.gpu) {
+    if (!(error instanceof DownloadError) && !forceGL && (!game || canvas.dataset.renderer === "webgpu") && navigator.gpu) {
       try { game?.checkpoint(); } catch { /* The WASM instance may have failed. */ }
       const retry = new URL(location.href);
       retry.searchParams.set("renderer", "webgl");
@@ -55,9 +57,11 @@ function stop(error) {
   }
   body.dataset.state = error ? "error" : "closed";
   progress(1, error ? "The game could not run" : "The watch has ended");
-  const message = error
-    ? "Reload with hardware acceleration enabled in a desktop browser that supports WebGPU or WebGL 2."
-    : "Return to the Pole whenever you’re ready.";
+  const message = error instanceof DownloadError
+    ? "The game download was interrupted. Check your connection and try again."
+    : error
+      ? "Reload with hardware acceleration enabled in a desktop browser that supports WebGPU or WebGL 2."
+      : "Return to the Pole whenever you’re ready.";
   element("note").textContent = navigator.onLine ? message : "Check your connection, then try again.";
   const restart = element("restart");
   restart.textContent = error ? "Try again" : "Play again";
@@ -321,9 +325,27 @@ function frame(time) {
   }
 }
 
-async function download() {
-  const response = await fetch("./darkpole_bg.wasm" + version);
-  if (!response.ok) throw new Error("Game download failed. HTTP " + response.status);
+// A network handover can interrupt either the module request or the stream
+// being compiled. A fresh URL avoids reusing a rejected dynamic import.
+async function loadAsset(load) {
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const suffix = version + (attempt ? "&retry=" + attempt : "");
+    try {
+      return await load(suffix, controller.signal);
+    } catch (error) {
+      controller.abort();
+      if (!(error instanceof TypeError || error instanceof DownloadError)) throw error;
+      if (attempt === 2) throw new DownloadError(error.message, {cause: error});
+      progress(.05, "Reconnecting to the North Pole");
+      await new Promise(resolve => setTimeout(resolve, attempt ? 1800 : 600));
+    }
+  }
+}
+
+async function download(suffix, signal) {
+  const response = await fetch("./darkpole_bg.wasm" + suffix, {signal});
+  if (!response.ok) throw new DownloadError("Game download failed. HTTP " + response.status);
   if (!window.TransformStream || !response.body) return response;
   const size = Number(body.dataset.bytes);
   let received = 0;
@@ -338,8 +360,11 @@ async function download() {
 }
 
 async function start() {
-  const [module, bytes] = await Promise.all([import("./darkpole.js" + version), download()]);
-  await module.default({module_or_path: bytes});
+  const module = await loadAsset(async (suffix, signal) => {
+    const [bindings, bytes] = await Promise.all([import("./darkpole.js" + suffix), download(suffix, signal)]);
+    await bindings.default({module_or_path: bytes});
+    return bindings;
+  });
   progress(.72, "Building the North Pole");
   await paint();
   await paint();
@@ -355,7 +380,7 @@ async function start() {
   } while (!game.ready(true));
   progress(1, "Last Hearth");
   if (touch) {
-    const {attachPad} = await import("./touch.js" + version);
+    const {attachPad} = await loadAsset(suffix => import("./touch.js" + suffix));
     pad = attachPad(game, canvas, {unlockAudio, fullscreen, setCursor});
   }
   syncScreen();
