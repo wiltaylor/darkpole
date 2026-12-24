@@ -238,16 +238,21 @@ body[data-state="ready"] #pad,
 #pad [data-pad="reload"] { right: calc(var(--right) + 23vh); top: 47%; }
 #pad [data-pad="jump"] { right: calc(var(--right) + 24vh); top: 66%; }
 #pad [data-pad="use"] { right: calc(var(--right) + 4vh); top: 75%; }
-#pad [data-pad="sled"] { left: calc(var(--left) + 3vh); top: 33%; }
 #pad [data-pad="heal"] { left: calc(var(--left) + 23vh); top: 33%; }
 #pad [data-pad="crouch"] { left: calc(var(--left) + 32vh); top: 65%; }
-#pad [data-pad="use"], #pad [data-pad="sled"] {
+#pad [data-pad="use"] {
   border-color: #e5bf83d9;
   border-radius: 3px;
   width: calc(var(--tap) * 1.42);
   gap: 2%;
 }
-#pad :is([data-pad="use"], [data-pad="sled"], [data-pad="pack"]) svg { height: 46%; }
+#pad :is([data-pad="use"], [data-pad="pack"]) svg { height: 46%; }
+#pad .driving :is([data-pad="crouch"], [data-pad="reload"]) {
+  width: calc(var(--tap) * 1.42);
+  border-radius: 3px;
+  border-color: var(--gold);
+}
+#pad .driving :is([data-pad="crouch"], [data-pad="reload"]) svg { height: 44%; }
 #pad :is([data-pad="pack"], [data-pad="pause"], [data-pad="map"], [data-pad="full"]) { top: max(7%, 21px); border-radius: 3px; }
 #pad [data-pad="pack"] { right: calc(var(--right) + (var(--tap) + 1.5vh) * 2); }
 #pad [data-pad="map"] { right: calc(var(--right) + var(--tap) + 1.5vh); }
