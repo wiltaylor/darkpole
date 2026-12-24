@@ -42,15 +42,18 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   stick.innerHTML = "<i></i>";
   const field = document.createElement("div");
   field.id = "field";
-  field.append(stick);
+  const power = control("power");
+  power.ariaLabel = "Use class power";
+  power.hidden = true;
+  field.append(stick, power);
   for (const name of ["jump", "crouch", "heal", "fire", "reload", "aim", "use", "sled", "swap", "pack", "map", "pause"]) {
     field.append(control(name, ["use", "sled", "pack"].includes(name) ? name : ""));
   }
   const kit = document.createElement("div");
   kit.id = "kit";
   kit.hidden = true;
-  for (const name of ["beacon", "scan", "scout", "knife", "grenade", "stone", "bait", "arsenal", "skills", "journal"]) {
-    kit.append(control(name, name));
+  for (const name of ["beacon", "ability", "scan", "scout", "knife", "grenade", "stone", "bait", "arsenal", "skills", "journal"]) {
+    kit.append(control(name, name === "ability" ? "Power" : name));
   }
   field.append(kit);
   const zoom = document.createElement("div");
@@ -65,7 +68,7 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   const toggled = new Set();
   const menu = () => Array.from(pointers.values()).filter(p => p.action === "menu");
   const radius = () => stick.clientWidth * .5;
-  let screen, pinch;
+  let screen, pinch, powerRow;
   function setLatch(name, active) {
     if (active) toggled.add(name);
     else toggled.delete(name);
@@ -87,6 +90,12 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   }
   function sync() {
     const page = game.screen;
+    const row = game.power_row;
+    if (row !== powerRow) {
+      powerRow = row;
+      power.hidden = !row;
+      power.style.setProperty("--row", row);
+    }
     if (page === screen) return;
     reset();
     pad.dataset.screen = screen = page;

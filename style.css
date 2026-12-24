@@ -209,8 +209,21 @@ body[data-state="ready"] #pad,
 }
 #pad button svg { width: 51%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 #pad button:active, #pad button.on { border-color: #ffe2a5; color: #fff3ca; background: #8b1b17d4; }
-#pad [data-pad="swap"] { right: calc(var(--right) + 31vh); top: 26%; }
-#pad [data-pad="aim"] { right: calc(var(--right) + 5vh); top: 30%; width: calc(var(--tap) * 1.15); height: calc(var(--tap) * 1.15); }
+/* Use the power directly without covering the sights with the pack.
+   This row uses the top edge of the game and its centred 1600-unit width. */
+#pad [data-pad="power"] {
+  --unit: min(100vh / 900, 100vw / 1600);
+  top: calc(var(--row) * var(--unit));
+  left: calc(50% - 769 * var(--unit));
+  width: calc(338 * var(--unit));
+  height: calc(45 * var(--unit));
+  background: #09111b14;
+  border-color: #e5bf8366;
+  border-radius: 2px;
+}
+#pad [data-pad="power"]:active { border-color: var(--gold); background: #e5bf832a; }
+#pad [data-pad="swap"] { right: calc(var(--right) + 31vh); top: 31%; }
+#pad [data-pad="aim"] { right: calc(var(--right) + 5vh); top: 32%; width: calc(var(--tap) * 1.15); height: calc(var(--tap) * 1.15); }
 #pad [data-pad="fire"] {
   right: calc(var(--right) + 2.6vh);
   top: 55%;
@@ -222,10 +235,10 @@ body[data-state="ready"] #pad,
   background: #5c1616ab;
 }
 #pad [data-pad="fire"] svg { transform: rotate(38deg); }
-#pad [data-pad="reload"] { right: calc(var(--right) + 23vh); top: 44%; }
+#pad [data-pad="reload"] { right: calc(var(--right) + 23vh); top: 47%; }
 #pad [data-pad="jump"] { right: calc(var(--right) + 24vh); top: 66%; }
 #pad [data-pad="use"] { right: calc(var(--right) + 4vh); top: 75%; }
-#pad [data-pad="sled"] { left: calc(var(--left) + 3vh); top: 28%; }
+#pad [data-pad="sled"] { left: calc(var(--left) + 3vh); top: 33%; }
 #pad [data-pad="heal"] { left: calc(var(--left) + 23vh); top: 33%; }
 #pad [data-pad="crouch"] { left: calc(var(--left) + 32vh); top: 65%; }
 #pad [data-pad="use"], #pad [data-pad="sled"] {
@@ -314,10 +327,14 @@ body[data-state="ready"] #pad,
   font-size: clamp(12px, 3.6vh, 22px);
 }
 #kit [data-pad="beacon"] {
-  grid-column: 1 / -1;
+  grid-column: span 2;
   width: 100%;
   color: #99e2d7;
   border-color: #75cdc294;
+}
+#kit [data-pad="ability"] {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 #rotate {
   background: linear-gradient(180deg, #03070b81, #040509e6 80%), url("./hearth.webp") 72% center / cover;
