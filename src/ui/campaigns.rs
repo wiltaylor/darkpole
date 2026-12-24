@@ -7,8 +7,14 @@ use crate::save::{SLOT_COUNT, Slot};
 pub(super) struct Restart {
     pub destination: usize,
     pub source: Option<usize>,
+    pub class: Class,
 }
 impl Ui {
+    pub(super) fn new_run(&self, w: &World) -> Run {
+        let mut run = Run::fresh(w);
+        run.class = self.restart.class;
+        run
+    }
     /// Pick up the current hunter's gear when several campaigns are complete.
     pub(super) fn plus_source(&self) -> Option<usize> {
         let won = |&i: &usize| self.campaigns.slots[i].run.as_ref().is_some_and(|r| r.free[CITADEL]);
@@ -32,7 +38,7 @@ impl Ui {
             self.hint("Unable to load this slot. Restore a backup or select New campaign.");
             return;
         } else {
-            *g = Game::new(w, Run::fresh(w));
+            *g = Game::new(w, self.new_run(w));
         }
         self.enter_campaign(id, g);
     }
@@ -46,7 +52,7 @@ impl Ui {
         } else {
             None
         };
-        self.restart = Restart { destination: self.selected, source };
+        self.restart = Restart { destination: self.selected, source, class: self.restart.class };
         self.open(Confirm, g);
     }
     pub(super) fn restart_campaign(&mut self, w: &World, g: &mut Game) {
@@ -58,7 +64,7 @@ impl Ui {
                 };
                 r.reprise(w)
             }
-            None => Run::fresh(w),
+            None => self.new_run(w),
         };
         *g = Game::new(w, run);
         self.enter_campaign(self.restart.destination, g);
@@ -82,13 +88,24 @@ impl Ui {
             c.center(
                 800.,
                 464.,
-                &format!("Carry over weapons, armour, upgrades, XP and skills from slot {}.", source + 1),
+                &format!(
+                    "Carry over your class, weapons, armour, upgrades, XP and skills from slot {}.",
+                    source + 1
+                ),
                 22.,
                 SILVER,
             );
-            c.center(800., 496., "Enemies hit harder and bring extra guards.", 22., SILVER);
+            c.center(800., 496., "Enemy levels rise by 20. Extra guards defend each bell.", 22., SILVER);
         } else {
-            c.center(800., 477., "You will begin at Last Hearth with your starting equipment.", 22., SILVER);
+            self.command(
+                c,
+                v(593., 457.),
+                414.,
+                "Tab",
+                &format!("Choose class    /    {}", self.restart.class.name()),
+                Action::Page(Classes),
+                true,
+            );
         }
         c.divider(v(800., 540.), 532., FAINT);
         self.rows(c, &["Go back", if replace { "Replace save" } else { "Begin" }], 633., 594., 68.);
@@ -119,6 +136,16 @@ impl Ui {
         );
         if !empty {
             self.command(c, v(414., 718.), 235., "N", "New campaign", Action::Restart(false), true);
+        } else {
+            self.command(
+                c,
+                v(414., 718.),
+                414.,
+                "Tab",
+                &format!("Choose class    /    {}", self.restart.class.name()),
+                Action::Page(Classes),
+                true,
+            );
         }
         if let Some(i) = self.plus_source() {
             self.command(c, v(1238., 718.), 274., "G", "New Game +", Action::Restart(true), true);
@@ -188,7 +215,13 @@ fn slot_row(c: &mut Canvas, p: Vec2, slot: &Slot, id: usize, selected: bool, hov
     c.text(
         x + 421.,
         y + 109.,
-        &format!("Level {}      /      {} h {:02} min", run.level(), minutes / 60, minutes % 60),
+        &format!(
+            "{}    /    Level {}    /    {} h {:02} min",
+            run.class.name(),
+            run.level(),
+            minutes / 60,
+            minutes % 60
+        ),
         18.,
         SILVER,
     );

@@ -1,5 +1,7 @@
 //! The Pole is built once from a fixed seed. Geometry, collision, AI, the atlas
 //! and save identifiers all refer to this same, immutable world.
+mod biomes;
+pub use biomes::*;
 mod build;
 mod collision;
 mod dungeons;
@@ -20,6 +22,9 @@ pub use tithe::TitheRoad;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 pub enum Model {
+    Grove(Biome),
+    Outcrop(Biome),
+    Drift(Biome),
     Pine,
     Fir,
     Snag,
@@ -93,7 +98,17 @@ impl Model {
     /// Local half-width, half-depth and full height. The mesh's origin sits on the ground.
     pub fn bounds(self) -> Option<(Vec2, f32)> {
         let (w, d, h) = match self {
-            Pine | Fir => (0.30, 0.30, 8.),
+            Pine | Fir | Grove(_) => (0.30, 0.30, 8.),
+            Outcrop(b) => (
+                1.65,
+                1.4,
+                match b {
+                    Biome::Lanternwood | Biome::Bloodthorn | Biome::Whitebark => 3.2,
+                    Biome::Leviathan | Biome::Bloom => 4.2,
+                    Biome::Foundry | Biome::Rookery | Biome::Crown => 10.6,
+                    _ => 7.3,
+                },
+            ),
             Snag => (0.32, 0.32, 5.),
             Rock => (1.65, 1.4, 2.1),
             Glacier => (1.42, 1.38, 6.8),
@@ -142,7 +157,9 @@ impl Model {
     }
     pub fn visibility(self) -> f32 {
         match self {
-            Grass | Shrub | Herb | Blood => 80.,
+            Grass | Shrub | Herb | Blood | Drift(_) => 80.,
+            Grove(_) => 560.,
+            Outcrop(_) => 880.,
             Gallery(_) | TombWall | Sarcophagus | Niche(_) => 145.,
             Stump | Grave | Fence | Torch | ArrowSign | Boxes | Gibbet | Stocks | Shrine | Keg | Stakes
             | Barricade | Tent | Wagon | Cairn | Lamp | Altar | Market | Anvil | Fire | Chest | Idol | Sled

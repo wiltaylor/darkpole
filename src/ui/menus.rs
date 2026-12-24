@@ -76,12 +76,24 @@ impl Ui {
                 &["Begin campaign", "Field guide", "Settings", "Quit"]
             };
             self.rows(c, rows, 143., 459., 62.);
+            if self.new_hunter() {
+                self.command(
+                    c,
+                    v(116., 689.),
+                    409.,
+                    "TAB",
+                    &format!("Choose class    /    {}", g.run.class.name()),
+                    Action::Page(Classes),
+                    true,
+                );
+            }
             if saved {
                 c.label(
                     116.,
                     789.,
                     &format!(
-                        "LEVEL {}     /     {} OF {TOWNS} TOWNS     /     {} OF 4 SEALS",
+                        "{}    /    LEVEL {}    /    {} OF {TOWNS} TOWNS    /    {} OF 4 SEALS",
+                        g.run.class.name().to_uppercase(),
                         g.run.level(),
                         g.run.towns(),
                         g.run.seals()
@@ -117,7 +129,8 @@ impl Ui {
                     "DARKPOLE     /     CAMPAIGN",
                     "Paused",
                     format!(
-                        "Level {}     /     {} towns free     /     {} seals broken",
+                        "{}    /    Level {}    /    Towns  {} of {TOWNS}    /    Seals  {} of 4",
+                        g.run.class.name(),
                         g.run.level(),
                         g.run.towns(),
                         g.run.seals()
@@ -236,7 +249,7 @@ impl Ui {
             }
             c.right(1506., 63., &format!("Level {}     /     {} XP", g.run.level(), g.run.xp), 21., IVORY);
             c.rect(1280., 91., 226., 4., 0x383f46ff);
-            c.rect(1280., 91., 226. * (g.run.xp % 260) as f32 / 260., 4., GOLD);
+            c.rect(1280., 91., 226. * g.run.progress(), 4., GOLD);
         } else {
             c.right(1512., 78., "D A R K P O L E     /     T H E   H O L L O W   K I N G", 17., GREY);
         }
@@ -372,11 +385,12 @@ impl Ui {
             let col = if self.equipped == i { GOLD } else { SILVER };
             c.rect(p.x, p.y, 211., 54., if self.equipped == i { alpha(WINE, 0.53) } else { 0x1c2228ff });
             c.key(p.x + 13., p.y + 27., &format!("{}", i + 1), col);
-            c.bold(p.x + 51., p.y + 27., WEAPONS[run.slots[i]].name, 20., col);
+            c.bold(p.x + 51., p.y + 27., run.issued(run.slots[i]).name, 20., col);
             c.outline(p.x, p.y, 211., 54., alpha(col, 0.57));
             self.button(p, v(211., 54.), Action::Slot(i));
         }
-        for (i, gun) in WEAPONS.iter().enumerate() {
+        for i in 0..WEAPON_COUNT {
+            let gun = run.issued(i);
             let x = 78. + (i % 2) as f32 * 452.;
             let y = 276. + (i / 2) as f32 * 77.;
             let sel = self.selected == i;
@@ -501,8 +515,25 @@ impl Ui {
         );
     }
     pub(super) fn skills(&mut self, c: &mut Canvas, g: &Game) {
-        c.label(87., 169., &format!("{} SKILL POINTS AVAILABLE", g.run.points()), 17., GOLD);
-        c.right(1508., 169., &format!("{} XP until next level", 260 - g.run.xp % 260), 21., SILVER);
+        self.command(
+            c,
+            v(583., 142.),
+            440.,
+            "TAB",
+            &format!("{}    /    Class & progression", g.run.class.name()),
+            Action::Page(Classes),
+            true,
+        );
+        let points = g.run.points();
+        let noun = if points == 1 { "POINT" } else { "POINTS" };
+        c.label(87., 169., &format!("{points} SKILL {noun} AVAILABLE"), 17., GOLD);
+        c.right(
+            1508.,
+            169.,
+            &format!("{} XP until next level", XP_PER_LEVEL - g.run.xp % XP_PER_LEVEL),
+            21.,
+            SILVER,
+        );
         for r in 0..3 {
             let x = 86. + r as f32 * 487.;
             c.icon([Glyph::Knife, Glyph::Shield, Glyph::Horn][r], v(x + 29., 234.), 22., GOLD);
@@ -554,7 +585,13 @@ impl Ui {
                 c.wrapped(x + 79., y + 14., skill.text, 19., 355., if sel || owned { SILVER } else { GREY });
             }
         }
-        c.right(1508., 866., "Earn one point per level   /   Learn each branch from the top down", 18., SILVER);
+        c.right(
+            1508.,
+            866.,
+            "First 15 levels gained grant a skill point    /    Gear improves every level",
+            18.,
+            SILVER,
+        );
     }
     pub(super) fn journal(&mut self, c: &mut Canvas, w: &World, g: &Game, b: &crate::controls::Bindings) {
         let stats = &g.run.stats;
@@ -568,7 +605,7 @@ impl Ui {
         );
         if g.run.free[CITADEL] {
             c.wrapped(91.,300.,"The heart of the lich has shattered. Living elves keep the roads. Search the halls for lost letters, free the remaining prisoners and hunt under the sun.",23.,587.,SILVER);
-            c.wrapped(91.,435.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over weapons, armour and skills.",22.,586.,SILVER);
+            c.wrapped(91.,435.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over class, XP, gear and skills.",22.,586.,SILVER);
         } else {
             c.wrapped(91.,300.,"Santa returned as a lich and bound the elves of the North Pole to twelve soul bells. His four wardens guard the road to the Crown of Midnight.",23.,587.,SILVER);
             c.wrapped(91.,435.,"Cut each alarm before the horn sounds. Kill the garrison, then sever the bell at the centre. Three freed towns expose a warden.",22.,586.,SILVER);
@@ -693,15 +730,12 @@ impl Ui {
         );
     }
     pub(super) fn guide(&mut self, c: &mut Canvas, b: &crate::controls::Bindings) {
-        for (i, name) in ["Controls", "The campaign", "Survival", "The dead", "The wilds", "Town quests"]
-            .into_iter()
-            .enumerate()
-        {
-            let p = v(79. + i as f32 * 242., 164.);
+        for (i, name) in GUIDE_PAGES.into_iter().enumerate() {
+            let p = v(79. + i as f32 * 207.5, 164.);
             let selected = i == self.guide_tab;
-            self.button(p, v(231., 61.), Action::Choice(i));
-            c.center(p.x + 115., p.y + 29., name, 24., if selected { GOLD } else { SILVER });
-            c.rect(p.x, p.y + 59., 231., if selected { 3. } else { 1. }, if selected { GOLD } else { FAINT });
+            self.button(p, v(197., 61.), Action::Choice(i));
+            c.center(p.x + 98., p.y + 29., name, 24., if selected { GOLD } else { SILVER });
+            c.rect(p.x, p.y + 59., 197., if selected { 3. } else { 1. }, if selected { GOLD } else { FAINT });
         }
         if self.guide_tab == 0 {
             let rows = if self.touch {
@@ -715,6 +749,7 @@ impl Ui {
                     ("Interact / harvest", "Use"),
                     ("Heal", "Cross"),
                     ("Pause and save", "Pause"),
+                    ("Class power", "Pack / Power"),
                     ("Fire and aim", "Drag bullet"),
                     ("Toggle optic", "Crosshair"),
                     ("Reload", "Circular arrow"),
@@ -726,9 +761,11 @@ impl Ui {
                     ("Call scout", "Pack / Scout"),
                     ("Atlas", "Folded map"),
                     ("Zoom / pan", "Pinch / drag"),
+                    ("Biomes and enemies", "Atlas / Biomes & foes"),
                     ("Mark a destination", "Tap map"),
                     ("Arsenal", "Pack / Arsenal"),
                     ("Skills", "Pack / Skills"),
+                    ("Change class", "Skills / Class"),
                     ("Contracts", "Pack / Journal"),
                     ("Distract", "Pack / Stone"),
                     ("Guide", "Pause / Field guide"),
@@ -745,6 +782,7 @@ impl Ui {
                     ("Interact / harvest / takedown", "{use}"),
                     ("Heal with medkit", "{heal}"),
                     ("Pause / back", "Esc"),
+                    ("Class power", "{ability}"),
                     ("Fire", "Left mouse"),
                     ("Aim / use optic", "Right mouse"),
                     ("Reload", "{reload}"),
@@ -755,8 +793,10 @@ impl Ui {
                     ("Laser / call Frostguard", "{beacon}, then left click"),
                     ("Find / call / dismiss scout", "{scout}"),
                     ("Atlas / waypoint", "M"),
+                    ("Biomes and enemies", "M, then N"),
                     ("Arsenal / gunsmith / armour", "I, then Tab or R"),
                     ("Skills", "K"),
+                    ("Change class", "K, then Tab"),
                     ("Contracts / journal", "J"),
                     ("Bait / distraction stone", "{bait}  /  {distract} or middle mouse"),
                     ("Guide", "F1"),
@@ -766,14 +806,14 @@ impl Ui {
                 ]
             };
             for (i, (name, key)) in rows.iter().enumerate() {
-                let x = 88. + (i / 9) as f32 * 483.;
-                let y = 285. + (i % 9) as f32 * 58.;
+                let x = 88. + (i / 10) as f32 * 483.;
+                let y = 270. + (i % 10) as f32 * 53.;
                 c.text(x, y, name, 22., SILVER);
                 let key = b.explain(key);
                 let space = 400. - c.width(name, Face::Body, 22., 0.);
                 let size = 21. * (space / c.width(&key, Face::Body, 21., 0.)).min(1.);
                 c.right(x + 420., y, &key, size, GOLD);
-                c.edge(x, y + 26., 420., alpha(FAINT, 0.57));
+                c.edge(x, y + 23., 420., alpha(FAINT, 0.57));
             }
             c.center(
                 800.,
@@ -867,6 +907,33 @@ impl Ui {
             } else if self.guide_tab == 5 {
                 [
                     (
+                        "Choose your class",
+                        "Open Skills and choose Class & progression. Change class on foot at Last Hearth or a liberated town outside combat. Gear and XP carry over.",
+                    ),
+                    (
+                        "Thirteen snowfields",
+                        "Atlas / Biomes & foes shows local enemies. The first kill of each type earns 65 bonus XP. Red means at least six levels above you.",
+                    ),
+                    (
+                        "Soldier",
+                        "Move faster while aiming any gun. Use {ability} for Rally. Reload from reserves and restore stamina, then fire faster and take less damage.",
+                    ),
+                    (
+                        "Marksman",
+                        "The Vigil becomes a scoped rifle. Aim for the head. Use {ability} for Dead calm. Mark enemies in sight and aim to pierce shields and hit harder.",
+                    ),
+                    (
+                        "Engineer",
+                        "Grenades and launchers hit harder. Use {ability} on clear ground to deploy a sentry. It fires at enemies in sight up to 48 m away, even in a vault.",
+                    ),
+                    (
+                        "Earn experience",
+                        "Every 260 XP improves all your guns and armour. The first 15 levels gained also grant skill points. Class perks unlock at levels 5, 12, 25 and 40.",
+                    ),
+                ]
+            } else if self.guide_tab == 6 {
+                [
+                    (
                         "Find the gold quill",
                         "Free a town and look near the soul bell. Two elves take turns giving you work. Press {use} to speak and choose Accept quest.",
                     ),
@@ -930,6 +997,9 @@ impl Ui {
         c.right(1512., 866., "Left / right    Turn page", 18., SILVER);
     }
 }
+
+pub(super) const GUIDE_PAGES: [&str; 7] =
+    ["Controls", "The campaign", "Survival", "The dead", "The wilds", "Classes", "Town quests"];
 
 pub(super) fn silhouette(c: &mut Canvas, p: Vec2, size: f32, style: Style, col: Color) {
     use Style::*;

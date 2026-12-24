@@ -108,11 +108,12 @@ impl Game {
         self.say(format!("{}  /  Ranger",SCOUTS[id]),"They cut our names into the cages. I'll fight beside you. Crouch and I'll hold fire. Signal with {scout} to send me home or call me back.");
         self.save_due = true;
     }
-    pub fn hurt_scout(&mut self, damage: f32) {
+    pub fn hurt_scout(&mut self, damage: f32) -> f32 {
         if let Some(ally) = &mut self.scout
             && ally.targetable()
         {
-            ally.hp = (ally.hp - damage * self.difficulty).max(0.);
+            let lost = (damage * self.difficulty).min(ally.hp);
+            ally.hp -= lost;
             ally.hurt = 0.21;
             ally.recovery = 9.;
             if ally.down() {
@@ -120,7 +121,9 @@ impl Game {
                 ally.pace = 0.;
                 self.message("Ranger down    /    {use} with a medkit or leave combat");
             }
+            return lost;
         }
+        0.
     }
     pub fn revive(&mut self, w: &World) {
         if let Some(ally) = &mut self.scout

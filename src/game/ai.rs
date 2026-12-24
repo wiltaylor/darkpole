@@ -210,7 +210,7 @@ impl Game {
                 if a.burn_tick >= 0.2 - 0.00001 {
                     a.burn_tick -= 0.2;
                     let p = a.center();
-                    self.hit_actor(w, id, 9., false, p);
+                    self.hit_actor(w, id, 9. * self.run.growth().damage, false, p);
                     if !self.alive(id) {
                         continue;
                     }
@@ -256,6 +256,7 @@ impl Game {
                 a.moving = false;
                 a.can_see = false;
                 a.windup = 0.;
+                a.burst_left = 0;
                 a.charge = 0.;
                 decay(&mut a.notice, dt * 0.66);
                 continue;
@@ -279,6 +280,8 @@ impl Game {
             };
             let vision = if boss {
                 96.
+            } else if kind == Revenant(Biome::Glassfall) {
+                98.
             } else if wild {
                 if prey { 31. } else { 25. }
             } else if kind.ranged() {
@@ -315,6 +318,7 @@ impl Game {
                 a.alert = 0.;
                 a.notice = 0.;
                 a.windup = 0.;
+                a.burst_left = 0;
                 a.charge = 0.;
             }
             let alert = a.aware();
@@ -349,16 +353,17 @@ impl Game {
                 wish = heading(a.yaw);
                 speed = 21.8;
                 if dist < 2.74 && a.can_see {
-                    a.charge = 0.;
                     attacks.push(id);
                 }
             } else if alert {
                 let mut dest = a.last_seen;
                 let reach = if boss { 3.56 } else { 1.86 + kind.radius() };
                 let ranged = kind.ranged();
-                let dash = kind == Huntsman && dist < 34. && dist > 6.;
+                let dash = a.charge_attack() && dist < 34. && dist > 6.;
                 let ready = dist
-                    < if ranged {
+                    < if let Revenant(b) = kind {
+                        b.foe().reach
+                    } else if ranged {
                         if boss { 75. } else { 55. }
                     } else if dash {
                         34.
@@ -372,8 +377,11 @@ impl Game {
                     }
                 } else if a.can_see && a.cooldown <= 0. && ready {
                     a.aim = player.flat();
+                    a.sightline = player + Vec3::Y * (eye.y - player.y) * 0.67;
                     a.yaw = bearing(unit);
-                    a.windup = if boss {
+                    a.windup = if let Revenant(b) = kind {
+                        b.foe().windup
+                    } else if boss {
                         if kind == Huntsman { 0.76 } else { 0.62 }
                     } else if ranged {
                         0.49
@@ -383,6 +391,10 @@ impl Game {
                         0.337
                     };
                     a.moving = false;
+                    if let Revenant(b) = kind {
+                        let origin = a.attack_origin();
+                        self.sound(Sound::Windup(b), origin);
+                    }
                     continue;
                 } else if ranged && a.can_see && dist < if boss { 33. } else { 24. } {
                     let lateral = if id.is_multiple_of(2) { 1. } else { -1. };
@@ -636,7 +648,7 @@ impl Game {
             remaining: delay,
             duration: delay,
             damage,
-            cold,
+            element: if cold { Element::Ice } else { Element::Fire },
         });
     }
     fn mend(&mut self, w: &World, id: usize) -> bool {
@@ -645,14 +657,14 @@ impl Game {
         for &target in &self.active {
             let a = &mut self.actors[target];
             // Cantors cannot sustain one another, wildlife or their bishop.
-            if !a.alive() || a.kind.wild() || a.kind.boss() || a.kind == Cantor || a.hp >= a.kind.hp() {
+            if !a.alive() || a.kind.wild() || a.kind.boss() || a.kind == Cantor || a.hp >= a.max_hp() {
                 continue;
             }
             let q = a.center();
             if q.distance_squared(origin) > 27. * 27. || !w.visible(origin, q) {
                 continue;
             }
-            a.hp = (a.hp + 42.).min(a.kind.hp());
+            a.hp = (a.hp + 42. * a.toughness()).min(a.max_hp());
             a.tagged = a.tagged.max(1.7);
             self.traces.push(Trace { a: origin, b: q, color: vec3(1.57, 0.68, 4.), life: 0.43 });
             healed += 1;
@@ -679,12 +691,20 @@ impl Game {
         };
         let a = &mut self.actors[id];
         let k = a.kind;
-        let start = a.head() - Vec3::Y * (0.14 * a.kind.height());
+        let start = a.attack_origin();
         let dist = start.distance(eye);
         let phase = a.phase;
         let shot = a.attack_count;
-        a.attack_count += 1;
+        let dash = a.charge_attack();
+        let scale = a.force();
+        let name = a.name();
+        if a.charge > 0. {
+            a.charge = 0.;
+        } else {
+            a.attack_count += 1;
+        }
         a.cooldown = match k {
+            Revenant(b) => b.foe().recovery,
             Musketeer => 1.79,
             Hexer => 2.45,
             Brute | Bear => 1.66,
@@ -702,7 +722,7 @@ impl Game {
         if k == Cantor && self.mend(w, id) {
             return;
         }
-        if k == Huntsman && dist > 5. {
+        if dash && dist >= 3.45 {
             self.actors[id].charge = ((dist + 2.) / 21.8).min(1.49);
             self.sound(Sound::Boss, start);
             return;
@@ -718,17 +738,21 @@ impl Game {
                     Huntsman => 30.,
                     _ if k.boss() => 26.,
                     _ => 14.,
-                };
+                } * scale;
                 if let Some(ally) = ally {
                     self.hurt_ally(ally, amount);
                 } else {
                     if k == Rimeguard && self.motion.shield <= 0. {
                         self.motion.slowing = 1.23;
                     }
-                    self.damage(amount, start, k.name());
+                    self.damage(amount, start, name);
                 }
             }
             self.sound(Sound::Knife, start);
+            return;
+        }
+        if let Revenant(b) = k {
+            self.revenant_attack(w, id, b, start, body);
             return;
         }
         if k == Santa && phase > 0 && shot % 6 == 5 && self.processions.is_empty() {
@@ -745,11 +769,11 @@ impl Game {
             } else {
                 4
             };
-            self.warning(w, aim, 5.68, 1.48, 47., ice);
+            self.warning(w, aim, 5.68, 1.48, 47. * scale, ice);
             for i in 0..count {
                 let d = heading(i as f32 * std::f32::consts::TAU / count as f32);
                 let q = aim + d * (if ice { 6.9 } else { 9.3 });
-                self.warning(w, q, if ice { 4.6 } else { 5.88 }, 1.83 + i as f32 * 0.13, 42., ice);
+                self.warning(w, q, if ice { 4.6 } else { 5.88 }, 1.83 + i as f32 * 0.13, 42. * scale, ice);
             }
             return;
         }
@@ -780,7 +804,14 @@ impl Game {
         for j in 0..count {
             let offset = j as f32 - (count as f32 - 1.) * 0.5;
             let velocity = glam::Quat::from_rotation_y(offset * 0.128) * dir * speed;
-            self.projectiles.push(Projectile { kind, pos: start, velocity, life: 4.72, damage, radius });
+            self.projectiles.push(Projectile {
+                kind,
+                pos: start,
+                velocity,
+                life: 4.72,
+                damage: damage * scale,
+                radius,
+            });
         }
     }
     fn summon(&mut self, w: &World, id: usize, n: usize) {
@@ -802,6 +833,7 @@ impl Game {
                 _ => Thrall,
             };
             let mut a = Actor::new(k, Group::Summoned(site), w.ground(spawn), &mut self.rng);
+            a.enlist(self.run.veteran);
             self.burst(a.center(), vec3(1.8, 0.14, 0.12), 31, 0.17, 4.);
             a.wake(self.run.pos.flat());
             self.actors.push(a);
@@ -812,7 +844,8 @@ impl Game {
     fn boss_phase(&mut self, w: &World, id: usize) {
         let a = &self.actors[id];
         let k = a.kind;
-        let ratio = a.hp / k.hp();
+        let ratio = a.hp / a.max_hp();
+        let scale = a.force();
         let stage = if ratio < 0.33 {
             2
         } else if ratio < 0.67 {
@@ -843,12 +876,12 @@ impl Game {
             Matron => {
                 let q = w.safe_pos(p + self.rng.dir() * 19., 1.4);
                 self.actors[id].pos = w.ground(q);
-                self.warning(w, p, 8., 1.37, 44., true);
+                self.warning(w, p, 8., 1.37, 44. * scale, true);
             }
             Founder | Huntsman => {
                 for j in 0..10 {
                     let q = p + heading(j as f32 * 0.628) * (if k == Huntsman { 10. } else { 15. });
-                    self.warning(w, q, 5.6, 1.83, 46., false);
+                    self.warning(w, q, 5.6, 1.83, 46. * scale, false);
                 }
             }
             _ => (),

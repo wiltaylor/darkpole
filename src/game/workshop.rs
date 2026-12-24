@@ -103,7 +103,7 @@ impl Run {
     }
     /// Both the gunsmith preview and the simulation use these stats.
     pub fn fitted(&self, id: usize, kit: Kit) -> Weapon {
-        let mut gun = WEAPONS[id];
+        let mut gun = self.issued(id);
         gun.load *= self.suit().reload;
         gun.kick *= self.suit().recoil;
         gun.kit = kit;
@@ -125,7 +125,8 @@ impl Run {
             gun.load *= 0.85;
         }
         let rank = self.ranks[id].saturating_sub(1);
-        gun.damage *= (1. + rank as f32 * 0.18)
+        gun.damage *= self.growth().damage
+            * (1. + rank as f32 * 0.18)
             * if self.has(super::Skill::Rifleman) { 1.2 } else { 1. }
             * if self.stew > 0. { 1.3 } else { 1. };
         gun

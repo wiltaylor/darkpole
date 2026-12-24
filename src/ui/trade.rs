@@ -180,10 +180,14 @@ impl Ui {
             let y = 206. + 94. * i as f32;
             let (name, info, cost, owned, wearing) = if suits {
                 let suit = SUITS[i];
-                let stats = suit.stats();
+                let stats = run.armour_stats(suit);
                 (
                     stats.name,
-                    format!("{}% damage reduction", stats.reduction),
+                    format!(
+                        "{:.1}% block   /   {} HP",
+                        stats.reduction,
+                        super::classes::extra_hp(stats.health)
+                    ),
                     stats.price,
                     run.armour.has(suit),
                     run.armour.worn == suit,
@@ -246,7 +250,13 @@ impl Ui {
                 (a.name, "Body armour", a.description, a.price, run.armour.has(s), run.armour.worn == s)
             }
         };
-        c.center_label(800., 174., &category.to_uppercase(), 17., GOLD);
+        c.center_label(
+            800.,
+            174.,
+            &format!("{}    /    LEVEL {}", category.to_uppercase(), run.level()),
+            17.,
+            GOLD,
+        );
         c.title(800., 226., name, 40., IVORY);
         let x = 1125.;
         c.label(x, 169., if suits { "PROTECTION" } else { "WEAPON STATS" }, 17., GOLD);
@@ -262,7 +272,12 @@ impl Ui {
             c.center(
                 800.,
                 762.,
-                &format!("{}    /    {}% reduction", run.suit().name, run.suit().reduction),
+                &format!(
+                    "{}    /    {:.1}% reduction    /    {} HP",
+                    run.suit().name,
+                    run.suit().reduction,
+                    super::classes::extra_hp(run.suit().health)
+                ),
                 21.,
                 IVORY,
             );
@@ -277,7 +292,7 @@ impl Ui {
                 c.center(
                     pos.x + 68.,
                     pos.y + 28.,
-                    &format!("{}  {}", i + 1, WEAPONS[run.slots[i]].name),
+                    &format!("{}  {}", i + 1, run.issued(run.slots[i]).name),
                     17.,
                     col,
                 );
@@ -324,19 +339,20 @@ impl Ui {
     }
 
     fn armour_stats(&self, c: &mut Canvas, r: &Run, s: Armour) {
-        let a = s.stats();
-        let change = a.reduction as i32 - r.suit().reduction as i32;
-        let col = match change.cmp(&0) {
+        let a = r.armour_stats(s);
+        let change = a.reduction - r.suit().reduction;
+        let col = match change.total_cmp(&0.) {
             std::cmp::Ordering::Greater => TEAL,
             std::cmp::Ordering::Less => RED,
             _ => IVORY,
         };
-        stat(c, 345., "Damage reduction", &format!("{}%", a.reduction), col);
-        stat(c, 391., "With skills and trophies", &format!("{:.0}%", 100. * (1. - r.damage_taken(s))), IVORY);
-        c.label(1125., 457., "SUIT TRAITS", 16., GOLD);
+        stat(c, 320., "Damage reduction", &format!("{:.1}%", a.reduction), col);
+        stat(c, 360., "With skills and trophies", &format!("{:.1}%", 100. * (1. - r.damage_taken(s))), IVORY);
+        stat(c, 400., "Max health from armour", &super::classes::extra_hp(a.health), TEAL);
+        c.label(1125., 458., "SUIT TRAITS", 16., GOLD);
         let percent = |f: f32| format!("{:+.0}%", (f - 1.) * 100.);
         let lines = match s {
-            Armour::Watch => [("Standard issue", "No bonuses".into()), ("", "".into())],
+            Armour::Watch => [("Standard issue", "Light wool".into()), ("", "".into())],
             Armour::Courier => [("Sprint speed", percent(a.sprint)), ("Stamina cost", percent(a.stamina_cost))],
             Armour::Veil => {
                 [("Footstep range", percent(a.noise)), ("Enemy sight range", percent(a.visibility))]
@@ -346,7 +362,7 @@ impl Ui {
                 [("Health per medkit", format!("+{:.0}", a.healing)), ("Health recovery", percent(a.recovery))]
             }
             Armour::Bastion => {
-                [("Max health", format!("+{:.0}", a.health)), ("Speed on foot", percent(a.foot_speed))]
+                [("Plate health included", "+25".into()), ("Speed on foot", percent(a.foot_speed))]
             }
         };
         for (i, (label, text)) in lines.iter().enumerate() {
@@ -366,8 +382,8 @@ impl Ui {
                 );
             }
         }
-        if change != 0 {
-            c.text(1125., 612., &format!("{change:+} points of protection vs worn armour"), 19., col);
+        if change != 0. {
+            c.text(1125., 612., &format!("{change:+.1} points of protection vs worn armour"), 19., col);
         }
     }
     fn gun_stats(&self, c: &mut Canvas, r: &Run, id: usize) {
@@ -392,7 +408,7 @@ impl Ui {
         c.text(
             1125.,
             606.,
-            &format!("Slot {}    /    {}", self.equipped + 1, WEAPONS[r.slots[self.equipped]].name),
+            &format!("Slot {}    /    {}", self.equipped + 1, r.issued(r.slots[self.equipped]).name),
             20.,
             GOLD,
         );

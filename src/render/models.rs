@@ -14,6 +14,9 @@ const Z: Vec3 = Vec3::Z;
 pub fn model(kind: Model, far: bool) -> Mesh {
     let mut m = Mesh::default();
     match kind {
+        Grove(b) => super::biomes::grove(&mut m, b, far),
+        Outcrop(b) => super::biomes::outcrop(&mut m, b, far),
+        Drift(b) => super::biomes::drift(&mut m, b, far),
         Barrow(_) | Gallery(_) | TombWall | Sarcophagus | Niche(_) => super::barrows::build(&mut m, kind, far),
         Longship | Wreck | Woodpile | Tannery | Kiln | Chimes | Ossuary => {
             super::landmarks::build(&mut m, kind, far)

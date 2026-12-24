@@ -1,5 +1,7 @@
 mod atlas;
+mod biomes;
 mod campaigns;
+mod classes;
 mod draw;
 mod forge;
 mod hud;
@@ -18,6 +20,14 @@ use std::collections::HashSet;
 use symbols::{Glyph, site_icon};
 use winit::keyboard::KeyCode as Key;
 
+fn danger_tint(run: &Run, level: u32) -> Color {
+    match level.saturating_sub(run.level()) {
+        0..=2 => TEAL,
+        n if n < DANGEROUS_GAP => GOLD,
+        _ => RED,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Title,
@@ -26,11 +36,13 @@ pub enum Page {
     Play,
     Pause,
     Map,
+    Biomes,
     Arsenal,
     Trade(usize),
     Outfit,
     Bench,
     Skills,
+    Classes,
     Journal,
     Quests,
     Conversation(usize),
@@ -67,7 +79,9 @@ enum Action {
     Archive,
     LetterPin,
     MarkHunt,
+    MarkBiome,
     ConfirmQuest,
+    ChooseClass,
     QuestSites,
 }
 struct Button {
@@ -171,7 +185,13 @@ impl Ui {
         if self.page == Settings {
             self.settings_due = true;
         }
-        if matches!(page, Help | Settings) {
+        if page == Classes && self.page == Campaigns {
+            self.restart.destination = self.selected;
+        }
+        if page == Campaigns && self.page == Title {
+            self.restart = Default::default();
+        }
+        if matches!(page, Help | Settings) || page == Classes && !self.in_game {
             self.previous = self.page;
         }
         self.keys_open = false;
@@ -200,6 +220,9 @@ impl Ui {
             Trade(_) => trade::initial_row(&g.run, false),
             Help => self.guide_tab,
             Skills => (0..SKILL_COUNT).find(|&i| g.run.can_learn(i)).unwrap_or(0),
+            Classes if !self.in_game && self.previous != Title => self.restart.class as usize,
+            Classes => g.run.class as usize,
+            Biomes => g.biome as usize,
             _ => 0,
         };
         self.feedback = None;
@@ -254,6 +277,15 @@ impl Ui {
                 return;
             }
             Campaigns => Title,
+            Classes if !self.in_game => {
+                self.open(self.previous, g);
+                if self.page == Campaigns {
+                    self.selected = self.restart.destination;
+                }
+                return;
+            }
+            Classes => Skills,
+            Biomes => Map,
             Hunts => Journal,
             Quests => self.quest_parent,
             Outfit => Arsenal,
@@ -304,6 +336,8 @@ impl Ui {
             Quests => TOWNS,
             Hunts => LEGENDS.len(),
             Skills => SKILL_COUNT,
+            Classes => CLASSES.len(),
+            Biomes => BIOMES.len(),
             Bench => OPTIONS,
             Arsenal => WEAPON_COUNT,
             Trade(_) | Outfit => {
@@ -316,7 +350,7 @@ impl Ui {
             Settings if self.keys_open => keymap::KEY_ROWS,
             Settings => 13,
             Cook => RECIPES.len(),
-            Help => 6,
+            Help => menus::GUIDE_PAGES.len(),
             _ => 1,
         }
     }
@@ -349,8 +383,9 @@ impl Ui {
         let p = &input.pointer;
         if matches!(
             self.page,
-            Play | Map | Arsenal | Bench | Outfit | Skills | Journal | Hunts | Quests | Pause
-        ) {
+            Play | Map | Biomes | Arsenal | Bench | Outfit | Skills | Journal | Hunts | Quests | Pause
+        ) || self.page == Classes && self.in_game
+        {
             for (k, page) in [
                 (Key::KeyM, Map),
                 (Key::KeyI, Arsenal),
@@ -374,7 +409,7 @@ impl Ui {
             self.hovered = self.hot.iter().rev().find(|b| b.contains(p.pos)).map(|b| b.action);
             // The cost button is below the kit list. Moving the pointer to it
             // must not replace the chosen preview with the last row.
-            if !matches!(self.page, Bench | Trade(_) | Outfit | Campaigns | Hunts | Quests)
+            if !matches!(self.page, Bench | Trade(_) | Outfit | Campaigns | Hunts | Quests | Classes | Biomes)
                 && let Some(Action::Choice(i) | Action::Option(i, _)) = self.hovered
             {
                 self.selected = i;
@@ -419,14 +454,39 @@ impl Ui {
             }
         }
         match self.page {
+            Title if key(Key::Tab) && self.new_hunter() => action = Some(Action::Page(Classes)),
+            Confirm if key(Key::Tab) && self.restart.source.is_none() => action = Some(Action::Page(Classes)),
+            Classes => {
+                self.selected = (self.selected as i32 + dx).rem_euclid(CLASSES.len() as i32) as usize;
+                for (i, k) in [Key::Digit1, Key::Digit2, Key::Digit3].into_iter().enumerate() {
+                    if key(k) {
+                        self.selected = i;
+                    }
+                }
+                if confirm {
+                    action = Some(Action::ChooseClass);
+                } else if key(Key::Tab) {
+                    action = Some(Action::Back);
+                }
+            }
             Campaigns => {
                 self.selected = (self.selected as i32 + dx).rem_euclid(self.count() as i32) as usize;
-                if key(Key::KeyN) {
+                if key(Key::Tab) && self.campaigns.slots[self.selected].empty() {
+                    action = Some(Action::Page(Classes));
+                } else if key(Key::KeyN) {
                     action = Some(Action::Restart(false));
                 } else if key(Key::KeyG) {
                     action = Some(Action::Restart(true));
                 } else if confirm {
                     action = Some(Action::ResumeCampaign);
+                }
+            }
+            Biomes => {
+                self.selected = (self.selected as i32 + dx).rem_euclid(BIOMES.len() as i32) as usize;
+                if key(Key::KeyN) {
+                    action = Some(Action::Back);
+                } else if confirm {
+                    action = Some(Action::MarkBiome);
                 }
             }
             Hunts => {
@@ -498,6 +558,9 @@ impl Ui {
             }
             Skills => {
                 self.selected = (self.selected as i32 + dx * 5).rem_euclid(SKILL_COUNT as i32) as usize;
+                if key(Key::Tab) {
+                    action = Some(Action::Page(Classes));
+                }
             }
             Settings if self.keys_open => {
                 if dx != 0 {
@@ -534,7 +597,16 @@ impl Ui {
         if confirm
             && !matches!(
                 self.page,
-                Map | Journal | Bench | Trade(_) | Outfit | Campaigns | Hunts | Conversation(_) | Quests
+                Map | Journal
+                    | Bench
+                    | Trade(_)
+                    | Outfit
+                    | Campaigns
+                    | Hunts
+                    | Biomes
+                    | Conversation(_)
+                    | Quests
+                    | Classes
             )
         {
             action = Some(Action::Choice(self.selected));
@@ -545,6 +617,7 @@ impl Ui {
     }
     fn execute(&mut self, w: &World, g: &mut Game, settings: &mut Settings, a: Action) {
         match a {
+            Action::ChooseClass => self.choose_class(g),
             Action::ResumeCampaign => self.resume_campaign(w, g),
             Action::Restart(plus) => self.request_restart(g, plus),
             Action::Inspect => self.inspect(g, self.selected),
@@ -590,6 +663,11 @@ impl Ui {
             Action::NextGun(delta) => {
                 let id = (self.forge.id as i32 + delta).rem_euclid(WEAPON_COUNT as i32) as usize;
                 self.inspect(g, id);
+            }
+            Action::Page(Biomes) => {
+                let area = self.map.area(w);
+                self.open(Biomes, g);
+                self.selected = area as usize;
             }
             Action::Page(page) => self.open(page, g),
             Action::Back => self.back(g),
@@ -657,11 +735,18 @@ impl Ui {
                 }
             }
             Action::Travel => self.fast_travel(w, g),
+            Action::MarkBiome => {
+                let b = BIOMES[self.selected];
+                g.run.waypoint = Some(Waypoint::Site(b.seat()));
+                self.open(Map, g);
+                self.map.focus_area(b);
+                self.save_requested = true;
+            }
             Action::Mark => self.mark(w, g),
             Action::Clear => {
                 g.run.waypoint = None;
                 self.map.enter(g);
-                self.hint("Following the nearest available objective");
+                self.hint("Following a recommended objective");
             }
             Action::Choice(i) => {
                 self.selected = i;
@@ -680,7 +765,7 @@ impl Ui {
                             }
                         }
                     }
-                    Campaigns | Hunts => g.cue(Sound::Click),
+                    Campaigns | Hunts | Biomes => g.cue(Sound::Click),
                     Confirm if i == 1 => self.restart_campaign(w, g),
                     Confirm => self.back(g),
                     Pause => match i {
@@ -715,7 +800,7 @@ impl Ui {
                         g.cue(Sound::Click);
                     }
                     Arsenal => {
-                        let name = WEAPONS[i].name;
+                        let name = g.run.issued(i).name;
                         if g.run.equip(i, self.equipped) {
                             g.weapon_changed();
                             g.save_due = true;
@@ -770,6 +855,8 @@ impl Ui {
         }
         match self.page {
             Bench => self.draw_bench(c, g),
+            Classes => self.classes(c, w, g, &settings.bindings),
+            Biomes => self.biomes(c, g),
             Trade(_) | Outfit => self.draw_stock(c, w, g),
             Hunts => self.draw_hunts(c, g, &settings.bindings),
             Quests => self.quest_log(c, g, w),

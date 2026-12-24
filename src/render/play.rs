@@ -290,6 +290,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
             }
             let pos = a.head();
             let glow = match kind {
+                Kind::Revenant(b) => super::warbands::aura(&mut s, w, a, b),
                 Kind::Matron | Kind::Rimeguard => v(0.16, 0.92, 1.44),
                 Kind::Cantor => v(0.94, 0.41, 1.98),
                 _ => v(1.81, 0.04, 0.013),
@@ -359,6 +360,30 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
             s.glow(p.pos, 0.64, v(1.41, 0.22, 0.046));
             continue;
         }
+        if matches!(p.kind, Missile::Harpoon | Missile::Chime) {
+            let dir = p.velocity.normalize_or_zero();
+            if p.kind == Missile::Harpoon {
+                s.moving.tube(p.pos, p.pos - dir * 1.33, 0.049, 0.04, 6, IRON);
+                s.moving.tube(p.pos - dir * 0.28, p.pos + dir * 0.17, 0.146, 0., 4, SOUL);
+                for i in 0..4 {
+                    s.moving.hoop(p.pos - dir * (0.47 + i as f32 * 0.18), dir, 0.055, 0.026, 6, SOUL);
+                }
+                s.glow(p.pos, 0.87, v(0.11, 1.59, 1.36));
+            } else {
+                for i in 0..3 {
+                    s.moving.hoop(
+                        p.pos - dir * i as f32 * 0.39,
+                        dir,
+                        0.27 + i as f32 * 0.09,
+                        0.038,
+                        16,
+                        ARCANE,
+                    );
+                }
+                s.glow(p.pos, 0.79, v(0.81, 0.46, 2.14));
+            }
+            continue;
+        }
         let (color, r) = match p.kind {
             Missile::Grenade => (v(2.4, 0.52, 0.17), 0.083),
             Missile::Ice => (v(0.21, 1.69, 3.6), 0.142),
@@ -385,16 +410,32 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         }
     }
     for h in &g.hazards {
-        let c = if h.cold { SOUL } else { EVIL };
+        let (c, light) = match h.element {
+            Element::Ice => (SOUL, v(0.12, 1.5, 3.)),
+            Element::Fire => (EVIL, v(3.2, 0.07, 0.06)),
+            Element::Spores => (0x1092be3a, v(0.42, 0.85, 0.039)),
+        };
         let r = h.radius;
         let p = h.pos + Vec3::Y * 0.103;
-        s.moving.hoop(p, Vec3::Y, r, 0.143, 36, c);
         s.moving.hoop(p, Vec3::Y, (r * h.remaining / h.duration).max(0.15), 0.067, 28, c);
+        // The following pulses share this cloud. Only the next one
+        // needs lighting and motes. Each still has a timing ring.
+        if h.element == Element::Spores && h.duration > SPORE_DELAY && h.remaining > SPORE_INTERVAL {
+            continue;
+        }
+        s.moving.hoop(p, Vec3::Y, r, 0.143, 36, c);
         for i in 0..10 {
             let q = p + heading(t + i as f32 * TAU / 10.).at(0.) * r;
-            s.moving.frustum(q, 0.91, 0.108, 0., 4, c);
+            if h.element == Element::Spores {
+                let a = (t * 0.5 + i as f32 * 0.31 + h.duration).fract();
+                let q = q.lerp(p, a * 0.47) + Vec3::Y * a * 1.56;
+                s.moving.orb(q, Vec3::splat(0.059), 4, c);
+                s.glow(q, 1.53, light * (0.14 * (a * PI).sin()));
+            } else {
+                s.moving.frustum(q, 0.91, 0.108, 0., 4, c);
+            }
         }
-        s.light(p + Vec3::Y * 0.85, r, if h.cold { v(0.12, 1.5, 3.) } else { v(3.2, 0.07, 0.06) });
+        s.light(p + Vec3::Y * 0.85, r, light);
     }
     for p in &g.particles {
         let a = p.life / p.max;
@@ -433,6 +474,9 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     tracks(w, g, &mut s);
     super::tracking::draw(&mut s, w, g);
     super::quarry::trails(&mut s, w, g);
+    if let Some(gun) = g.run.power.gun {
+        super::classes::sentry(&mut s, gun);
+    }
     s.snowfall();
     weapon::draw(&mut s.gun, g);
     s

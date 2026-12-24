@@ -16,7 +16,7 @@ A single-player, open-world first-person shooter built in Rust. Santa has become
 
 ### Browser
 
-Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a browser with hardware acceleration. Click **Begin campaign** and allow mouse capture. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
+Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a browser with hardware acceleration. Pick **Choose class** or start as a Soldier. Click **Begin campaign** and allow mouse capture. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
 
 **Touchscreen** — Turn the device sideways. Move with the left stick and swipe on the right to look. Drag the bullet to fire and aim together. Tap **Use** to interact, **Sled** to ride, and **Pack** for equipment, skills and the journal. Touch controls are experimental. A physical keyboard and mouse give the most precise control.
 
@@ -43,6 +43,32 @@ Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first buil
 Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Take the snowmobile through the north gate towards Briar's End.
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
+
+### Choose a class
+
+Press **Tab** before starting a fresh campaign, or **K → Tab** on foot at Last Hearth or a liberated town outside combat. Pick **1**, **2** or **3** and press **Enter**. Use **Y** for your power. On a touchscreen, tap the **Power** row at the top left or choose **Pack → Power**.
+
+| Class | Specialty | Power |
+|---|---|---|
+| [Soldier](docs/shots/soldier.jpg) | Move faster while aiming any gun | **Rally** reloads from reserves, restores stamina, speeds up fire and cuts incoming damage. |
+| [Marksman](docs/shots/marksman.jpg) | A scoped Vigil DMR and stronger headshots | **Dead calm** tags visible enemies. Aimed shots punch through shields and deal extra damage. |
+| [Engineer](docs/shots/engineer.jpg) | More powerful grenades and rockets | **Sentry** plants a clockwork gun that covers a 48 m radius, even underground. |
+
+Every **260 XP** raises your level. All your weapons hit harder and every suit gains health and protection. Class perks unlock at **5, 12, 25 and 40**. Look at your wrist guard to see how many you've earned. The insignia lights up while your power is active. Older saves start as Soldier with their existing XP, skills and equipment.
+
+![The Engineer's sentry beside the bonfire at Last Hearth](docs/shots/sentry.jpg)
+
+### Read the snow
+
+All **13 biomes** stay snowbound. In Bloodthorn Weald, watch the red branches for the antlers of a charging Thorn hart. At Whalebone Strand, listen for a Keelhook winding its harpoon. In the Sulphur Gardens, the last cloud of spores comes when you kill the host.
+
+| Bloodthorn Weald | Whalebone Strand | Sulphur Gardens |
+|---|---|---|
+| ![Crimson branches heavy with snow](docs/shots/bloodthorn.jpg) | ![A whale skeleton by the frozen coast](docs/shots/leviathan.jpg) | ![Glowing fungi on a snowfield](docs/shots/bloom.jpg) |
+
+Press **M → N** to see the [biomes and their enemies](docs/FIELD_GUIDE.md#biomes-and-enemies). Pick one to see its local threat, how to counter it and what it pays. The first kill of each type earns **65 bonus XP** and a teal skull in your atlas. Press **Enter** to mark the town. Area levels stay fixed as you gain XP. You can ride into danger early or come back stronger.
+
+![A Prism eye lines up its shot through the Marksman's scope](docs/shots/dead_calm.jpg)
 
 ### Ride a snowmobile
 
@@ -87,6 +113,8 @@ Three elves ride in from Last Hearth, dismount and defend the marked position fo
 | Move, look, sprint, crouch | WASD, mouse, Shift, C (or Ctrl on desktop) |
 | Shoot, aim, reload, switch | Left mouse, right mouse, R, 1–4 or wheel |
 | Grenade, distraction, bait | G, Z or middle mouse, X |
+| Class power, class perks and gear growth | Y, K then Tab |
+| Biomes, local enemy guide and area levels | M then N |
 | Aim or cancel beacon, call Frostguard | L, then left click |
 | Interact, takedown, heal | E, E near an unaware enemy, Q |
 | Drive or leave a town snowmobile | E near the vehicle, W/S to drive, A/D to steer, C to brake |
@@ -113,7 +141,7 @@ Ride, walk or glide across **6.4 × 6.4 km** of continuous country. The land and
 | Cinder March | Scoria, Blackflue, Ashen Row | Voss the Bellfounder |
 | The White Spine | Choirfell, Rook Pass, Dirge Vale | The Starved Bishop |
 
-Choose any order or move between provinces. Three freed towns expose a warden. Each warden yields a weapon and breaks one seal on Santa's heart. After the fourth, ride to the Crown of Midnight. You can keep exploring after the ending or carry your weapons, armour and skills into New Game +.
+Choose any order or move between provinces. Three freed towns expose a warden. Each warden yields a weapon and breaks one seal on Santa's heart. After the fourth, ride to the Crown of Midnight. You can keep exploring after the ending or carry your class, level, weapons, armour and skills into New Game +.
 
 ![Flying towards Mother Rime's ice rose at Shard Basilica](docs/shots/basilica.jpg)
 
@@ -130,6 +158,6 @@ Look for the eye icons on the zoomed atlas. Press **E** by the ladder to survey 
 
 ## Presentation and credits
 
-The original low-poly models, landscape, sky, snow, special effects, game interface, sound effects and adaptive score are built in code. The live title scene, gunsmith, hunting journal and game use the same renderer.
+Rust builds the low-poly models, landscape, sky, snow and game interface. The live title scene, gunsmith, hunting journal and game use the same renderer. The stereo mixer combines the adaptive score and procedural effects with [16 embedded sound cues](assets/signals/) for regional attacks and class powers, generated with Sound and edited to match the animations.
 
 The fonts are [Cinzel](https://fonts.google.com/specimen/Cinzel) and Fira Sans Condensed. Both are distributed under the SIL Open Font License. See the [Cinzel notice](assets/fonts/Cinzel-OFL.txt) and [Fira notice](assets/fonts/FiraSans-OFL.txt). The binary packages include a `notices` folder for third-party code and typefaces.

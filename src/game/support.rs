@@ -150,8 +150,9 @@ impl Guard {
     pub fn condition(&self) -> f32 {
         self.armour / ARMOUR
     }
-    fn hit(&mut self, damage: f32) {
-        self.armour = (self.armour - damage).max(0.);
+    fn hit(&mut self, damage: f32) -> f32 {
+        let lost = damage.min(self.armour);
+        self.armour -= lost;
         self.hurt = 0.25;
         self.reload = self.reload.max(0.35);
         if self.armour <= 0. {
@@ -159,6 +160,7 @@ impl Guard {
             self.target = None;
             self.flash = 0.;
         }
+        lost
     }
 }
 
@@ -489,13 +491,12 @@ impl Game {
             .filter_map(|id| self.ally_position(id).map(|p| (id, p)))
     }
 
-    pub(super) fn hurt_ally(&mut self, ally: AllyTarget, damage: f32) {
+    /// A leech can only take what the ranger or guard has left.
+    pub(super) fn hurt_ally(&mut self, ally: AllyTarget, damage: f32) -> f32 {
         match ally {
             AllyTarget::Scout => self.hurt_scout(damage),
             AllyTarget::Guard(i) => {
-                if let Some(s) = &mut self.run.squad {
-                    s.guards[i].hit(damage * self.difficulty);
-                }
+                self.run.squad.as_mut().map_or(0., |s| s.guards[i].hit(damage * self.difficulty))
             }
         }
     }

@@ -46,7 +46,7 @@ pub struct ArmourStats {
     pub name: &'static str,
     pub description: &'static str,
     pub price: u32,
-    pub reduction: u8,
+    pub reduction: f32,
     pub sprint: f32,
     pub stamina_cost: f32,
     pub noise: f32,
@@ -65,7 +65,7 @@ impl Armour {
             name: "Watch coat",
             description: "The wool coat issued to every living soul who takes the night watch.",
             price: 0,
-            reduction: 0,
+            reduction: 0.,
             sprint: 1.,
             stamina_cost: 1.,
             noise: 1.,
@@ -83,7 +83,7 @@ impl Armour {
                 name: "Courier mail",
                 description: "Light rings sewn into reindeer hide. Made for messengers who outrun the dead.",
                 price: 80,
-                reduction: 12,
+                reduction: 12.,
                 sprint: 1.15,
                 stamina_cost: 0.7,
                 ..COAT
@@ -92,7 +92,7 @@ impl Armour {
                 name: "Ash veil",
                 description: "Soot-dark felt and sealskin soles. Walk between the sentries without stirring a bell.",
                 price: 135,
-                reduction: 16,
+                reduction: 16.,
                 noise: 0.65,
                 visibility: 0.82,
                 ..COAT
@@ -101,7 +101,7 @@ impl Armour {
                 name: "Gunner's coat",
                 description: "A braced shoulder and brass magazine clips cut from a fallen gunner's belt.",
                 price: 190,
-                reduction: 20,
+                reduction: 20.,
                 reload: 0.78,
                 recoil: 0.75,
                 ..COAT
@@ -110,7 +110,7 @@ impl Armour {
                 name: "Bloodwarden",
                 description: "An old surgeon's cuirass. Its redwort lining draws warmth back into a wound.",
                 price: 240,
-                reduction: 24,
+                reduction: 24.,
                 healing: 20.,
                 recovery: 1.5,
                 ..COAT
@@ -119,7 +119,7 @@ impl Armour {
                 name: "Black Bastion",
                 description: "Overlapping plates cast from the bells of a ruined chapel. Heavy enough to slow a charge.",
                 price: 340,
-                reduction: 35,
+                reduction: 35.,
                 health: 25.,
                 foot_speed: 0.88,
                 ..COAT
@@ -130,7 +130,14 @@ impl Armour {
 
 impl Run {
     pub fn suit(&self) -> ArmourStats {
-        self.armour.worn.stats()
+        self.armour_stats(self.armour.worn)
+    }
+    pub fn armour_stats(&self, suit: Armour) -> ArmourStats {
+        let mut stats = suit.stats();
+        let growth = self.growth();
+        stats.reduction += (100. - stats.reduction) * growth.protection;
+        stats.health += growth.health;
+        stats
     }
     pub fn wear(&mut self, armour: Armour) -> bool {
         if !self.armour.has(armour) {
@@ -144,7 +151,7 @@ impl Run {
     pub fn damage_taken(&self, suit: Armour) -> f32 {
         let grit = if self.has(Skill::Grit) { 0.76 } else { 1. };
         let trophy = if self.trophy(3) { 0.9 } else { 1. };
-        (1. - suit.stats().reduction as f32 * 0.01) * grit * trophy
+        (1. - self.armour_stats(suit).reduction * 0.01) * grit * trophy
     }
 }
 

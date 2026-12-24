@@ -102,6 +102,7 @@ impl Game {
             let dest = haul.pos.flat() + f * [2.6, -3.1, 4.7][j] + f.perp() * [2.9, -2.2, -1.6][j];
             let p = w.ground(w.safe_pos(dest, kind.radius() + 0.31));
             let mut a = Actor::new(kind, Group::Escort(r, j), p, &mut rng);
+            a.enlist(self.run.veteran);
             a.tagged = 35.;
             if alarm {
                 a.stagger = 0.63;

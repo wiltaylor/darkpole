@@ -22,7 +22,7 @@ pub fn stock_preview(aspect: f32, time: f32, r: &Run, stock: Stock, turn: f32) -
     })
 }
 
-fn studio(aspect: f32, time: f32, offset: Vec2, draw: impl FnOnce(&mut Mesh, Vec3)) -> Scene {
+pub(super) fn studio(aspect: f32, time: f32, offset: Vec2, draw: impl FnOnce(&mut Mesh, Vec3)) -> Scene {
     let mut camera = Camera::new(Vec3::ZERO, aspect);
     let screen = 900f32.max(1600. / aspect);
     let units = 0.00232;

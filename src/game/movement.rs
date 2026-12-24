@@ -108,7 +108,7 @@ impl Game {
         } else if crouching {
             if self.run.has(Skill::Prowler) { 4.86 } else { 3.02 }
         } else if input.aim || input.scope {
-            3.22
+            if self.run.class == Class::Soldier { 3.864 } else { 3.22 }
         } else {
             5.62
         };

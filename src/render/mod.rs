@@ -1,5 +1,8 @@
 mod barrows;
 mod bench;
+mod classes;
+pub use classes::class_preview;
+mod biomes;
 mod heart;
 mod outfitter;
 mod quarry;
@@ -14,6 +17,8 @@ mod support;
 mod tithe;
 mod townsfolk;
 mod tracking;
+mod warbands;
+pub use warbands::enemy_portrait;
 mod weapon;
 pub use bench::{stock_preview, workbench};
 mod figures;

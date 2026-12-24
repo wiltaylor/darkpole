@@ -23,11 +23,12 @@ pub enum Bind {
     Scout,
     Distract,
     Beacon,
+    Ability,
 }
 use Bind::*;
-pub const BINDS: [Bind; 18] = [
+pub const BINDS: [Bind; 19] = [
     Forward, Left, Back, Right, Sprint, Crouch, Jump, Use, Ride, Bait, Reload, Heal, Knife, Grenade, Scope,
-    Scout, Distract, Beacon,
+    Scout, Distract, Beacon, Ability,
 ];
 pub const CAPTIONS: [&str; BINDS.len()] = [
     "Move forward",
@@ -48,6 +49,7 @@ pub const CAPTIONS: [&str; BINDS.len()] = [
     "Scout command",
     "Distract / throw stone",
     "Frostguard laser beacon",
+    "Class ability",
 ];
 const DEFAULTS: [Key; BINDS.len()] = [
     Key::KeyW,
@@ -69,6 +71,7 @@ const DEFAULTS: [Key; BINDS.len()] = [
     Key::KeyT,
     Key::KeyZ,
     Key::KeyL,
+    Key::KeyY,
 ];
 const TOKENS: [&str; BINDS.len()] = [
     "{forward}",
@@ -89,6 +92,7 @@ const TOKENS: [&str; BINDS.len()] = [
     "{scout}",
     "{distract}",
     "{beacon}",
+    "{ability}",
 ];
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -128,6 +132,9 @@ fn read_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Key; BINDS.len()
     }
     if saved.len() == 17 {
         saved.push(spare(&saved, Key::KeyL));
+    }
+    if saved.len() == 18 {
+        saved.push(spare(&saved, Key::KeyY));
     }
     Ok(saved.try_into().unwrap_or(DEFAULTS))
 }
@@ -241,7 +248,7 @@ impl Bindings {
         if self.touch {
             return [
                 "Forward", "Left", "Back", "Right", "Stick up", "Crouch", "Jump", "Use", "Sled", "Bait",
-                "Reload", "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone", "Beacon",
+                "Reload", "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone", "Beacon", "Power",
             ][bind as usize];
         }
         self.key_name(bind)
@@ -266,6 +273,9 @@ impl Bindings {
             return Cow::Borrowed(line);
         }
         let mut line = line.replace("{look}", if self.touch { "Swipe" } else { "Mouse" });
+        if line.contains("{skills}") {
+            line = line.replace("{skills}", if self.touch { "Pack / Skills" } else { "K" });
+        }
         for (bind, token) in BINDS.into_iter().zip(TOKENS) {
             if line.contains(token) {
                 line = line.replace(token, self.name(bind));
@@ -284,13 +294,11 @@ mod tests {
         previous.rebind(Use, Key::KeyZ);
         previous.rebind(Scout, Key::KeyL);
         previous.toggle_sprint = true;
-        for n in [15, 16, 17] {
+        previous.rebind(Heal, Key::KeyY);
+        for n in [15, 16, 17, 18] {
             let mut old = serde_json::to_value(&previous).unwrap();
             let keys = old["keys"].as_array_mut().unwrap();
-            keys.pop();
-            if n < 17 {
-                keys.pop();
-            }
+            keys.truncate(n.max(16));
             if n == 15 {
                 keys.remove(Bait as usize);
             }
@@ -302,6 +310,8 @@ mod tests {
             assert_eq!(next.name(Bait), "X");
             assert_eq!(next.name(Scout), "L");
             assert_ne!(next.name(Beacon), "L");
+            assert_eq!(next.name(Heal), "Y");
+            assert_ne!(next.name(Ability), "Y");
         }
     }
 }

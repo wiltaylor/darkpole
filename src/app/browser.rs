@@ -66,6 +66,14 @@ impl BrowserGame {
     }
 
     #[wasm_bindgen(getter)]
+    pub fn power_row(&self) -> f32 {
+        if self.state.hide_hud || !self.playing() {
+            return 0.;
+        }
+        self.state.ui.power_row(&self.state.game).unwrap_or(0.)
+    }
+
+    #[wasm_bindgen(getter)]
     pub fn screen(&self) -> String {
         format!("{:?}", self.state.ui.page)
     }
@@ -152,6 +160,7 @@ impl BrowserGame {
             "heal" => Heal,
             "scout" => Scout,
             "beacon" => Beacon,
+            "power" | "ability" => Ability,
             "grenade" => Grenade,
             "bait" => Bait,
             "stone" => Distract,

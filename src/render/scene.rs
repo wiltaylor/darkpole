@@ -128,6 +128,9 @@ pub struct Globals {
     sun: Vec4,
     status: Vec4,
     params: Vec4,
+    horizon: Vec4,
+    aurora: Vec4,
+    frost: Vec4,
     lights: [Light; LIGHTS],
 }
 pub type Batch = (Model, bool);
@@ -180,6 +183,7 @@ impl Scene {
         // Inverse projection operates on directions at the origin to avoid
         // cancellation in the sky and at the edge of the playable map.
         let rotation = Mat4::from_mat3(glam::Mat3::from_mat4(c.view()));
+        let [horizon, aurora, frost] = super::biomes::light(c.eye.flat());
         Globals {
             vp: c.vp(),
             inv: (c.projection() * rotation).inverse(),
@@ -189,6 +193,9 @@ impl Scene {
             sun: c.sun().extend(n as f32),
             status: vec4(c.hurt, c.threat, c.storm, c.win),
             params: vec4(w as f32, h as f32, c.exposure, c.quality),
+            horizon,
+            aurora,
+            frost,
             lights,
         }
     }
@@ -272,6 +279,7 @@ impl Scene {
         let red = vec3(1., 0.034, 0.012);
         let cyan = vec3(0.09, 1., 0.77);
         match model {
+            Model::Outcrop(b) | Model::Grove(b) if range < 210. => super::biomes::effects(self, prop, b, range),
             Model::Barrow(region) => {
                 if range < 149. {
                     self.tomb = Some((prop.pos, Vec2::from_angle(prop.yaw)));
@@ -464,7 +472,7 @@ impl Scene {
         let t = self.cam.time;
         let storm = self.cam.storm;
         let wind = vec3(1.61 + storm * 7., -1.85, -0.64);
-        let ash = smooth(90., 600., self.cam.eye.x) * smooth(100., 600., -self.cam.eye.z) * (1. - self.cam.win);
+        let ash = super::biomes::light(self.cam.eye.flat())[1].w * (1. - self.cam.win);
         for i in 0..(2350. + storm * 2400.) as usize {
             let area = if i < 520 { 22. } else { 56. };
             let origin = vec3(rng.unit(), rng.unit(), rng.unit()) * area;

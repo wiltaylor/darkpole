@@ -16,16 +16,15 @@ pub(super) enum Theme {
 use Theme::*;
 impl Theme {
     pub(super) fn for_game(g: &crate::game::Game, playing: bool) -> Self {
-        use crate::math::Planar;
-        use crate::world::{CITADEL, region};
+        use crate::world::{CITADEL, SITES};
         if g.run.free[CITADEL] {
             Dawn
-        } else if !playing || g.site == Some(CITADEL) {
+        } else if !playing || g.biome == Biome::Crown {
             King
         } else if g.home() {
             Hearth
         } else {
-            [Thorn, Mere, March, Spine][region(g.run.pos.flat())]
+            [Thorn, Mere, March, Spine][SITES[g.biome.seat()].region]
         }
     }
     fn bass(self) -> [i32; 8] {

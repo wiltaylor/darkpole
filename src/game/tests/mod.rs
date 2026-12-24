@@ -4,11 +4,13 @@ use std::f32::consts::PI;
 mod campaign;
 mod fittings;
 mod legends;
+mod levels;
 mod quests;
 mod snowmobile;
 mod stealth;
 mod support;
 mod trade;
+mod warbands;
 use crate::world::test_world as world;
 fn fresh() -> Game {
     Game::new(world(), Run::fresh(world()))
@@ -96,8 +98,22 @@ fn pilot_glides_and_lands() {
     g.motion.air = true;
     advance(&mut g, Controls { jump: true, ..Default::default() }, 120);
     assert!(g.motion.gliding && g.run.pos.y > 90.);
-    advance(&mut g, Controls::default(), 600);
-    assert!(!g.motion.air && !g.motion.gliding);
+    // The new outcrops can change which side of a ridge we clear.
+    // Bound the descent even if the glider sails into the lower valley.
+    for _ in 0..24 {
+        if !g.motion.air {
+            break;
+        }
+        advance(&mut g, Controls::default(), 60);
+    }
+    assert!(
+        !g.motion.air && !g.motion.gliding,
+        "At {:?} terrain {}, vy {}, gliding {}",
+        g.run.pos,
+        world().height(g.run.pos.flat()),
+        g.motion.velocity.y,
+        g.motion.gliding
+    );
     assert!(g.run.hp > 0.);
 }
 #[test]
@@ -198,7 +214,7 @@ fn buying_slot_swaps_skill_gates_upgrades_and_recipes() {
         assert!(run.cook(i));
     }
     assert!(run.broth > 0. && run.stew > 0. && run.tea > 0.);
-    assert_eq!(run.hp, 140.);
+    assert_eq!(run.hp, 144.); // Level three coat and a hot broth.
     assert_eq!(run.kits, 3);
     assert_eq!(run.meat, 0);
     assert!(!run.cook(3));

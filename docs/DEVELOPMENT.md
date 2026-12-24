@@ -65,7 +65,7 @@ If Pages is disabled, choose **Settings → Pages → Deploy from a branch → g
 | `src/game/` | Persistent campaign data, movement, combat, AI, companion, travel, waypoints, loot, recipes, alarms, legendary hunts and bosses. |
 | `src/render/` | wgpu scene preparation, mesh construction, actor poses, weapon models, particles, shadows, sky, snow and post-processing. |
 | `src/ui/` | The font and terrain atlases, batched interface drawing, HUD, journal, campaign picker, settings, menus and keyboard navigation. |
-| `src/audio.rs`, `src/audio/score.rs` | Stereo synthesis, sound cues, environmental sounds, regional themes and combat layers for CPAL and Web Audio. |
+| `src/audio.rs`, `src/audio/` | Stereo mixer for CPAL and Web Audio, directional attack warnings, class abilities and adaptive province themes. |
 | `src/save.rs` | JSON validation, slots, file and browser storage, replacement and backup recovery. |
 | `src/capture.rs`, `tools/reel.rs` | Repeatable screenshot setups and a scripted demonstration of game actions. |
 
@@ -76,6 +76,16 @@ The shared game loop limits a frame's simulated duration to 120 ms, then divides
 `Run` is the checkpoint. `Game` carries active actors, effects, sounds and movement state. Opening a menu stops simulation. Some save fields refer to world point or actor indices. When editing generation order, preserve those identifiers or provide a save migration. New optional fields use Serde defaults. The first campaign slot is the original root data folder. Other slots have independent temporary files and backups.
 
 `World::shops` uses the settlement index for each counter and preserves point and actor ordering. `Game::purchase` checks the live interaction again before spending scrap. `Run::equip` and `Run::wear` can only select owned gear. Old campaigns start with the Watch coat. Armour modifiers used by the shop, arsenal, HUD and simulation share the data in `src/game/armour.rs`.
+
+### Biomes, enemies and progression
+
+`src/world/biomes.rs` assigns the twelve snowfields to the twelve town indices in campaign order. King's Hollow surrounds the final stronghold. The dominant area drives the atlas, enemy roster and choice of province theme. Blended weights control light, fog, snow and sky. The dressing pass changes the models on existing scatter points and updates collision heights after generation. This keeps roads, quest entrances, random seeds and save identifiers stable.
+
+`src/game/warbands.rs` defines the regional attacks, ranks, level adjustments and rewards. The field atlas looks up an actual garrison member to display the same numbers as the simulation. A local enemy replaces an existing guard in each settlement and at every quest site. The original roster order matters because saves remember defeated defenders. `src/render/warbands.rs` builds both in-game models and atlas portraits. `src/audio/signals.rs` plays the positional warning when the enemy commits to an attack.
+
+The 16 cues in `assets/signals/` were generated with Sound, edited for timing and level, then embedded with `include_bytes!`. Use mono 24 kHz 16-bit PCM WAV files with a standard 44-byte header. The compiler checks the format. Tests check the onset and length of each warning at five playback rates. Both the native and browser game mix the cues before applying vault reflections and the master volume.
+
+`src/game/progression.rs` derives the hunter's level and perks from campaign XP. `Run::issued` applies the current class to the base weapon, `Run::fitted` adds progression, weapon rank and kit, and `Run::armour_stats` computes health and protection. Use those methods for previews and combat. Class, power timers and a deployed sentry are checkpointed. Old checkpoints default to Soldier with a ready power. Earlier key layouts retain the player's bindings when the ability is added.
 
 ### Town quests and vehicles
 
@@ -99,9 +109,14 @@ cargo test --release --locked journey_from_the_fortress_to_the_throne -- --nocap
 cargo test --release --locked from_first_tracks_to_a_trophy -- --nocapture
 cargo test --release --locked lookout
 cargo test --release --locked trade
+cargo test --release --locked game::tests::levels
+cargo test --release --locked game::tests::warbands
+cargo test --release --locked world::biomes
 ```
 
-The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The separate journey test uses an automated navigator with knowledge of the world. It uses the game's movement, combat and interaction controls from spawn through victory. It can die and respawn. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest. These tests do not predict human completion times.
+The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest.
+
+The journey test runs the campaign twice per class. It uses an automated navigator with knowledge of the world and the game's movement, combat and interaction controls. The first run uses only the issued rifle and leaves skill points unspent. The Soldier also leaves Rally unused. After victory, the test spends the earned scrap at Ivar's shop, learns the skill tree and starts New Game +. The navigator can die and respawn. These tests do not predict human completion times.
 
 ### Browser verification
 
@@ -118,6 +133,11 @@ node tools/browser-check.cjs --headed --shop
 node tools/browser-check.cjs --headed --shop --touch
 node tools/browser-check.cjs --headed --quests
 node tools/browser-check.cjs --headed --quests --touch
+node tools/browser-check.cjs --headed --classes
+node tools/browser-check.cjs --headed --classes --touch
+node tools/browser-check.cjs --headed --classes --firefox
+node tools/browser-check.cjs --headed --levels
+node tools/browser-check.cjs --headed --levels --touch
 ```
 
 Pass a full URL as an additional argument to exercise a deployed build. Each run creates its own temporary browser profile. The desktop check moves, turns, shoots, opens the atlas, saves and reloads. It then damages its own primary checkpoint and verifies recovery of the previous one. The touch check uses Chromium's two-finger input emulation, opens the atlas and checks that rotating to portrait pauses play. Run without `--headed` on a machine that supports 3D rendering in a headless browser. Set `BROWSER_EXE` to select a compatible browser binary.
@@ -128,7 +148,11 @@ The touch check also opens the pack, cancels the beacon and calls the Frostguard
 
 `--quests` imports a checkpoint without the new fields, accepts Siv's order in a freed Briar's End and drives its snowmobile. A second checkpoint starts outside Sawtooth Vault with the sentries defeated. The test walks through the arch, checks the drop in elevation, recovers the ledger and walks out on the same canvas. It then returns to Siv, claims payment and reloads. The last section marks the snowmobile, tracks Torvi through the journal and uses staged positions to test the outdoor rescue and payment. The touch variant taps interactions and dialogue buttons while using the keyboard to walk a repeatable path.
 
-The Rust tests cover all 60 quests, every gallery and exit, a full walk home for all twelve rescued elves, postgame orders and driving through all thirteen gates. The combat test stages a player at each of the 48 approaches and uses the starting rifle against live defenders while walking to each objective and back.
+`--classes` chooses Engineer before starting, deploys a sentry, uses the biome guide to mark the Crown, switches to Marksman at Last Hearth and reloads. It checks the remaining cooldown, ammunition, scrap and waypoint. The touch version uses taps for the entire path.
+
+`--levels` places a level four Engineer in Briar's End with the Lamp hunter still alive. The test deploys a sentry, waits for the kill, checks the base XP, first-kill bonus, level and unspent ammunition, then reloads to verify the saved result.
+
+The Rust tests cover all 60 quests, every gallery and exit, a full walk home for all twelve rescued elves, postgame orders and driving through all thirteen gates. The combat test stages a player at each of the 48 approaches and uses the starting rifle against live defenders while walking to each objective and back. Isolated encounters check all 13 local attack patterns, timing and counterplay. The equipment tests cover all classes, weapon ranks, kits and suits at multiple player levels.
 
 ### Graphics verification
 
@@ -142,10 +166,13 @@ cargo run --release --locked -- --capture captures/shops --scene stall,counter,s
 cargo run --release --locked -- --capture captures/stories --scene quest_giver,quest_offer,town_quests,quest_sites,quest_map,quest_return,quest_guide,speaker_01,speaker_24
 cargo run --release --locked -- --capture captures/vaults --scene barrow,stairs,gallery,ledger,ice_gate,coal_gate,choir_gate,ice_vault,coal_vault,choir_vault
 cargo run --release --locked -- --capture captures/field --scene motor_pool,drive_town,snowmobile_gate,captive,rescue_run,rescue_home,fetters
+cargo run --release --locked -- --capture captures/classes --scene soldier,marksman,engineer,rally,dead_calm,sentry,class_guide
+cargo run --release --locked -- --capture captures/biomes --scene lanternwood,bloodthorn,whitebark,glassfall,leviathan,drowned,basalt,rustwind,bloom,choirstones,rookery,marrow,hollow
+cargo run --release --locked -- --capture captures/foes --scene foe_bloodthorn,duel_bloodthorn,foe_glassfall,duel_glassfall
 cargo run --release --locked -- --benchmark --size 1920x1080 --scale 70
 ```
 
-The benchmark draws a repeatable scene without desktop presentation, AI simulation, frame limiting or framebuffer readback. For the frame rate during play, press **F3**.
+Prefix any biome scene name with `foe_` for the atlas portrait or `duel_` for an encounter with the local enemy. The benchmark draws a repeatable scene without desktop presentation, AI simulation, frame limiting or framebuffer readback. For the frame rate during play, press **F3**.
 
 To regenerate the optional 68-second preview, install FFmpeg with H.264 and AAC encoding support, then run the ignored test explicitly.
 

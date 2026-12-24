@@ -335,6 +335,11 @@ fn beacon_can_be_rebound_and_both_columns_wrap_after_the_extra_row() {
     h.press(Key::KeyT);
     assert_eq!(h.options.bindings.explain("{beacon} / {scout}"), "T / L");
     assert_eq!(h.options.bindings.name(Scout), "L");
+    h.press(Key::ArrowDown);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.listening, Some(crate::controls::Bind::Ability as usize));
+    h.press(Key::KeyP);
+    assert_eq!(h.options.bindings.explain("{ability}"), "P");
     for _ in 0..3 {
         h.press(Key::ArrowDown);
     }
@@ -686,7 +691,7 @@ fn atlas_can_cycle_all_quest_sites_and_only_travel_to_havens() {
     h.press(Key::KeyM);
     h.press(Key::F1);
     h.press(Key::ArrowLeft);
-    assert_eq!(h.ui.guide_tab, 5);
+    assert_eq!(menus::GUIDE_PAGES[h.ui.guide_tab], "Town quests");
     h.press(Key::F1);
     assert_eq!(h.ui.page, Play);
     assert!(h.game.run.valid(w));
@@ -726,4 +731,105 @@ fn the_atlas_can_locate_each_snowmobile_even_after_parking_outside_a_vault() {
     assert!(!h.game.run.valid(w));
     h.game.run.waypoint = Some(Waypoint::Snowmobile(usize::MAX, pos.flat()));
     assert!(!h.game.run.valid(w));
+}
+
+#[test]
+fn class_choice_is_a_preview_until_committed_and_cannot_open_a_shop() {
+    let mut h = Harness::new();
+    h.press(Key::Tab);
+    assert_eq!(h.ui.page, Classes);
+    h.press(Key::Digit2);
+    assert_eq!(h.game.run.class, Class::Soldier);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.page, Title);
+    assert!(!h.ui.save_requested && !h.ui.in_game);
+    h.press(Key::Enter);
+    assert_eq!(h.game.run.class, Class::Marksman);
+    assert_eq!(h.ui.page, Play);
+    assert!(h.game.run.gun().scoped());
+    h.game.xp(932);
+    let (xp, ranks, scrap) = (h.game.run.xp, h.game.run.ranks, h.game.run.scrap);
+    for k in [Key::KeyK, Key::Tab, Key::KeyD, Key::Enter] {
+        h.press(k);
+    }
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.class, Class::Engineer);
+    assert_eq!((xp, ranks, scrap), (h.game.run.xp, h.game.run.ranks, h.game.run.scrap));
+    h.game.travel(test_world(), SITES[1].pos, false);
+    for k in [Key::KeyK, Key::Tab, Key::Digit1, Key::Enter] {
+        h.press(k);
+    }
+    assert_eq!(h.ui.page, Classes);
+    assert_eq!(h.game.run.class, Class::Engineer);
+    h.press(Key::Escape);
+    assert_eq!(h.ui.page, Skills);
+}
+
+#[test]
+fn atlas_browses_the_selected_biome_and_marks_its_town_without_travel() {
+    let mut h = Harness::new();
+    h.press(Key::Enter);
+    let start = h.game.run.pos;
+    h.game.run.waypoint = Some(Waypoint::Site(Biome::Glassfall.seat()));
+    h.press(Key::KeyM);
+    h.press(Key::KeyN);
+    assert_eq!(h.ui.page, Biomes);
+    assert_eq!(BIOMES[h.ui.selected], Biome::Glassfall);
+    h.press(Key::ArrowDown);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.page, Map);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(Biome::Leviathan.seat())));
+    assert_eq!(h.ui.map.area(test_world()), Biome::Leviathan);
+    h.press(Key::KeyN);
+    for _ in 0..8 {
+        h.press(Key::ArrowDown);
+    }
+    assert_eq!(BIOMES[h.ui.selected], Biome::Crown);
+    h.press(Key::Enter);
+    h.press(Key::KeyN);
+    h.press(Key::ArrowDown);
+    assert_eq!(BIOMES[h.ui.selected], Biome::Lanternwood);
+    h.press(Key::Escape);
+    assert_eq!(h.ui.page, Map);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(CITADEL)));
+    assert_eq!(h.game.run.pos, start);
+    assert!(!h.game.run.open(CITADEL));
+}
+
+#[test]
+fn a_second_hunter_can_start_in_another_class_without_touching_slot_one() {
+    for replace in [false, true] {
+        let mut h = Harness::new();
+        h.game.run.class = Class::Marksman;
+        h.game.run.xp = 4217;
+        h.ui.campaigns.slots[0].run = Some(h.game.run.clone());
+        h.press(Key::ArrowDown);
+        h.press(Key::Enter);
+        assert_eq!(h.ui.page, Campaigns);
+        if replace {
+            h.press(Key::KeyN);
+        } else {
+            h.press(Key::ArrowDown);
+        }
+        let parent = h.ui.page;
+        h.press(Key::Tab);
+        assert_eq!(h.ui.page, Classes);
+        assert_eq!(h.ui.selected, Class::Soldier as usize);
+        h.press(Key::Digit3);
+        h.press(Key::Enter);
+        assert_eq!(h.ui.page, parent);
+        assert_eq!(h.game.run.class, Class::Marksman);
+        assert_eq!(h.game.run.xp, 4217);
+        assert!(!h.ui.save_requested && !h.ui.in_game);
+        if replace {
+            assert_eq!(parent, Confirm);
+            h.press(Key::ArrowDown);
+        }
+        h.press(Key::Enter);
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.ui.campaigns.active, usize::from(!replace));
+        assert_eq!(h.game.run.class, Class::Engineer);
+        assert_eq!(h.game.run.xp, 0);
+        assert!(h.ui.save_requested);
+    }
 }

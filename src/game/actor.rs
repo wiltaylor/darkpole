@@ -1,9 +1,10 @@
-use super::Run;
+use super::{Rank, Run};
 use crate::{math::*, world::*};
 use glam::{Vec2, Vec3, vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    Revenant(Biome),
     Thrall,
     Musketeer,
     Hexer,
@@ -35,10 +36,11 @@ impl Kind {
         matches!(self, Stag | Hare)
     }
     pub fn ranged(self) -> bool {
-        matches!(self, Hexer | Musketeer | Matron | Founder | Bishop | Santa | Cantor | Sawyer)
+        matches!(self, Revenant(_) | Hexer | Musketeer | Matron | Founder | Bishop | Santa | Cantor | Sawyer)
     }
     pub fn name(self) -> &'static str {
         match self {
+            Revenant(b) => b.foe().name,
             Thrall => "Hollow elf",
             Musketeer => "Deadeye",
             Hexer => "Hex weaver",
@@ -61,6 +63,7 @@ impl Kind {
     }
     pub fn hp(self) -> f32 {
         match self {
+            Revenant(b) => b.foe().hp,
             Thrall => 84.,
             Musketeer => 75.,
             Hexer => 112.,
@@ -83,6 +86,7 @@ impl Kind {
     }
     pub fn height(self) -> f32 {
         match self {
+            Revenant(b) => b.foe().height,
             Thrall | Musketeer => 1.63,
             Hexer => 1.82,
             Brute => 2.19,
@@ -103,6 +107,7 @@ impl Kind {
     }
     pub fn speed(self) -> f32 {
         match self {
+            Revenant(b) => b.foe().speed,
             Thrall => 4.15,
             Musketeer => 3.6,
             Hexer => 3.47,
@@ -134,6 +139,7 @@ impl Kind {
     }
     pub fn reward(self) -> (u32, u32) {
         match self {
+            Revenant(_) => (38, 12),
             Thrall | Musketeer | Hound => (21, 5),
             Hexer | Brute => (35, 10),
             Sawyer | Rimeguard | Powderman | Cantor => (41, 14),
@@ -219,6 +225,8 @@ impl Group {
 }
 pub struct Actor {
     pub kind: Kind,
+    pub level: u32,
+    pub rank: Rank,
     pub group: Group,
     pub hunt: Option<super::Hunt>,
     pub pos: Vec3,
@@ -241,6 +249,8 @@ pub struct Actor {
     pub phase: u8,
     pub charge: f32,
     pub aim: Vec2,
+    pub sightline: Vec3,
+    pub burst_left: u8,
     pub burn: f32,
     pub burn_tick: f32,
     pub slow: f32,
@@ -261,6 +271,8 @@ impl Actor {
         let p = pos.flat();
         Actor {
             kind,
+            level: 1,
+            rank: Rank::Common,
             group,
             hunt: None,
             pos,
@@ -283,6 +295,8 @@ impl Actor {
             phase: 0,
             charge: 0.,
             aim: p,
+            sightline: pos,
+            burst_left: 0,
             burn: 0.,
             burn_tick: 0.,
             slow: 0.,
@@ -314,11 +328,12 @@ impl Actor {
         if let Group::Quarry(i) = self.group { Some(i) } else { None }
     }
     pub fn max_hp(&self) -> f32 {
-        if matches!(self.group, Group::Detail(_, 0)) {
+        let base = if matches!(self.group, Group::Detail(_, 0)) {
             285. + self.kind.hp()
         } else {
             self.quarry().map_or_else(|| self.kind.hp(), |r| super::LEGENDS[r].hp)
-        }
+        };
+        base * self.toughness()
     }
     pub fn scale(&self) -> f32 {
         self.quarry().map_or(1., |r| super::LEGENDS[r].scale)
@@ -330,10 +345,14 @@ impl Actor {
         self.kind.height() * self.scale()
     }
     pub fn cast(&self) -> f32 {
-        if self.charge > 0. && self.quarry().is_some() {
+        if self.charge > 0. && (self.quarry().is_some() || matches!(self.kind, Revenant(_))) {
             1.
         } else if self.windup > 0. {
-            (1. - self.windup) * 1.16
+            if let Revenant(b) = self.kind {
+                (1. - self.windup / b.foe().windup).clamp(0., 1.)
+            } else {
+                (1. - self.windup) * 1.16
+            }
         } else {
             0.
         }
@@ -359,6 +378,9 @@ impl Actor {
     pub fn head(&self) -> Vec3 {
         self.pos + (self.kind.head(Vec3::ZERO, self.yaw).0 - Vec3::Y * self.dip()) * self.scale()
     }
+    pub fn attack_origin(&self) -> Vec3 {
+        self.head() - Vec3::Y * (0.14 * self.kind.height())
+    }
     pub fn aware(&self) -> bool {
         self.alert > 0.
     }
@@ -382,6 +404,7 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
             q = world.safe_pos(job(id).location.at(19., -14.), kind.radius() + 0.27);
         }
         let mut a = Actor::new(kind, group, world.ground(q), rand);
+        a.enlist(run.veteran);
         if let Some(i) = group.site() {
             if run.free[i] || run.dead.contains(&result.len()) || kind == Santa && run.heart.is_some() {
                 a.hp = 0.;
@@ -418,7 +441,9 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
                 2 => 40.,
                 _ => 18.,
             };
-            let k = if i == 1 {
+            let k = if (town && j == 5) || (!town && j == 0) {
+                Revenant(Biome::at(s.pos))
+            } else if i == 1 {
                 [Thrall, Musketeer, Thrall, Hound, Thrall, Musketeer][j]
             } else if i == CITADEL && j % 2 == 1 {
                 SPECIALISTS[j / 2]
@@ -444,16 +469,18 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
     }
     for (i, p) in world.posts.iter().enumerate() {
         let heavy = if rng.unit() < 0.43 { Brute } else { Hound };
-        for k in [Thrall, Musketeer, if i % 3 == 0 { SPECIALISTS[region(*p)] } else { heavy }] {
+        let watch = if i % 2 == 0 { Revenant(Biome::at(*p)) } else { Musketeer };
+        for k in [Thrall, watch, if i % 3 == 0 { SPECIALISTS[region(*p)] } else { heavy }] {
             spawn(k, Group::Patrol, *p + rng.offset(8.), &mut rng)
         }
     }
     for road in &world.terrain.roads {
-        for &p in road.iter().skip(8).step_by(15) {
+        for (leg, &p) in road.iter().skip(8).step_by(15).enumerate() {
             if SITES.iter().any(|s| s.pos.distance(p) < 147.) {
                 continue;
             }
-            for k in [Thrall, if rng.unit() < 0.66 { Musketeer } else { Hexer }] {
+            let watch = if leg % 3 == 1 { Revenant(Biome::at(p)) } else { Thrall };
+            for k in [watch, if rng.unit() < 0.66 { Musketeer } else { Hexer }] {
                 spawn(k, Group::Road(region(p)), p + rng.offset(9.), &mut rng);
             }
         }
@@ -498,7 +525,7 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
                 _ => {
                     let group = [
                         Thrall,
-                        Musketeer,
+                        Revenant(BIOMES[n]),
                         if id % 2 == 0 { Hound } else { Hexer },
                         if id == 0 {
                             Thrall
@@ -515,7 +542,7 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
                 continue;
             }
             let mut a = Actor::new(kind, Group::Detail(id, member), world.ground(p), &mut rng);
-            a.hp = a.max_hp();
+            a.enlist(run.veteran);
             a.enabled = !a.group.pacified(run);
             a.yaw = loc.yaw();
             result.push(a);

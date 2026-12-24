@@ -2,6 +2,7 @@ struct Light { p:vec4f, c:vec4f };
 struct Globals {
     vp:mat4x4f, inverse:mat4x4f, light:mat4x4f, gun:mat4x4f,
     eye_time:vec4f, sun:vec4f, status:vec4f, params:vec4f,
+    horizon:vec4f, aurora:vec4f, frost:vec4f,
     lights:array<Light,18>
 };
 @group(0) @binding(0) var<uniform> g:Globals;

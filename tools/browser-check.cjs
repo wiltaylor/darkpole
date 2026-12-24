@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Optional end-to-end test in an isolated Playwright browser profile.
-// Drive public controls and inspect checkpoints. The optional quest run
-// stages a few checkpoints in this browser profile's localStorage.
+// Drive public controls and inspect checkpoints. The optional quest and
+// level runs stage checkpoints in this browser profile's localStorage.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const playwright = require(require.resolve("playwright", {
@@ -13,6 +13,8 @@ const url = args.find(arg => !arg.startsWith("--")) || "http://127.0.0.1:8000/";
 const touch = args.includes("--touch");
 const shop = args.includes("--shop");
 const quests = args.includes("--quests");
+const classes = args.includes("--classes");
+const levels = args.includes("--levels");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
@@ -293,7 +295,13 @@ async function main() {
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
-    const test = quests ? questTest : shop ? shopTest : touch ? touchTest : beacon ? beaconTest : desktopTest;
+    const test = levels ? levelTest
+      : classes ? classTest
+      : quests ? questTest
+      : shop ? shopTest
+      : touch ? touchTest
+      : beacon ? beaconTest
+      : desktopTest;
     await test(page);
     assert.deepEqual(errors, []);
     console.log("Passed", engine.name(), renderer, test.name, url);
@@ -357,6 +365,9 @@ async function questTest(page) {
   await play();
   await pause();
   const legacy = await read(page);
+  delete legacy.class;
+  delete legacy.power;
+  delete legacy.stats.revenants;
   delete legacy.quests;
   delete legacy.snowmobiles;
   legacy.visited[1] = legacy.free[1] = true;
@@ -365,6 +376,9 @@ async function questTest(page) {
   await use();
   await confirm();
   const taken = await checkpoint();
+  assert.equal(taken.class, "Soldier");
+  assert.deepEqual(taken.stats.revenants, Array(13).fill(0));
+  assert.equal(taken.power.cooldown, 0);
   assert.ok(taken.quests[0].accepted);
   assert.equal(taken.quests[0].stage, 0);
   assert.deepEqual(taken.waypoint.Quest, [0, [-272, 2088]]);
@@ -417,6 +431,12 @@ async function questTest(page) {
   const below = await walk(2, 2125);
   assert.ok(below.pos[1] > 34 && below.pos[1] < 35);
   assert.deepEqual(below.waypoint.Quest, [0, [-252, 2165]]);
+  if (touch) {
+    // The beacon row disappears underground. Tap the new position of
+    // the power row in canvas coordinates, independent of the DOM button.
+    await tap(112, 167);
+    await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).power.active > 0);
+  }
   await walk(0, -262);
   await walk(2, 2135);
   await walk(0, -252);
@@ -527,6 +547,153 @@ async function questTest(page) {
   assert.equal(payment.quests[0].stage, 2);
   assert.equal(payment.scrap, freed.scrap + 50);
   assert.equal(payment.xp, freed.xp + 65);
+}
+
+// Choose an Engineer, deploy a sentry, mark a high-level biome and
+// change class at Last Hearth. Use only actions available in the game.
+async function classTest(page) {
+  const pad = name => page.locator('[data-pad="' + name + '"]');
+  const screen = async name => {
+    if (touch) await page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
+    else await wait(page, () => !document.pointerLockElement);
+  };
+  const input = async (name, x, y) => {
+    if (!touch) await page.keyboard.press(name);
+    else await page.touchscreen.tap(422 + (x - 800) * 390 / 900, y * 390 / 900);
+    await page.waitForTimeout(280);
+  };
+  const playing = async () => {
+    if (touch) return screen("Play");
+    await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
+    if (await page.isVisible("#grab")) await page.click("#resume");
+    await wait(page, () => document.pointerLockElement);
+  };
+  const start = async () => {
+    if (touch) {
+      await page.touchscreen.tap(195, 198);
+      await playing();
+    } else await resume(page);
+  };
+  const pack = async name => {
+    await pad("pack").tap();
+    await pad(name).tap();
+  };
+  await input("Tab", 267, 713);
+  await screen("Classes");
+  await input("3", 265, 487);
+  await input("Enter", 775, 758);
+  await screen("Title");
+  assert.equal(await read(page), null);
+  await start();
+  const initial = await read(page);
+  assert.equal(initial.class, "Engineer");
+  assert.equal(initial.power.gun, null);
+  if (touch) await pack("ability");
+  else await page.keyboard.press("y");
+  await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).power.gun);
+  const active = await read(page);
+  // Depending on frame duration there may have been a few simulation
+  // steps between the input edge and the checkpoint.
+  assert.ok(active.power.cooldown > 47.8 && active.power.cooldown <= 48);
+  assert.ok(active.power.active > 15.8 && active.power.active <= 16);
+  assert.notDeepEqual(active.power.gun.pos, active.pos);
+  if (touch) await pad("map").tap();
+  else await page.keyboard.press("m");
+  await screen("Map");
+  await input("n", 1066, 865);
+  await screen("Biomes");
+  await input("ArrowUp", 256, 793);
+  await input("Enter", 759, 780);
+  await screen("Map");
+  const marked = await read(page);
+  assert.deepEqual(marked.waypoint, {Site: 17});
+  assert.ok(marked.power.active > 0 && marked.power.cooldown > 32);
+  await input("Escape", 144, 865);
+  await playing();
+  if (touch) await pack("skills");
+  else await page.keyboard.press("k");
+  await screen("Skills");
+  await input("Tab", 730, 162);
+  await screen("Classes");
+  await input("2", 234, 365);
+  await input("Enter", 795, 757);
+  await playing();
+  const switched = await read(page);
+  assert.equal(switched.class, "Marksman");
+  assert.equal(switched.power.gun, null);
+  assert.equal(switched.power.active, 0);
+  assert.ok(switched.power.cooldown > 0 && switched.power.cooldown <= marked.power.cooldown);
+  assert.deepEqual(switched.mag, initial.mag);
+  assert.equal(switched.scrap, initial.scrap);
+  await page.reload();
+  await ready(page);
+  await start();
+  if (touch) await pad("pause").tap();
+  else await page.keyboard.press("Escape");
+  await screen("Pause");
+  const restored = await read(page);
+  assert.equal(restored.class, "Marksman");
+  assert.ok(restored.power.cooldown > 0 && restored.power.cooldown <= switched.power.cooldown);
+  assert.deepEqual(restored.waypoint, marked.waypoint);
+  console.log("Sentry, snowfields, shared cooldown, class and save", restored.class, restored.waypoint);
+}
+
+// Leave the Lamp hunter alive in Briar's End. Start one point short
+// of level five, then use the actual sentry and checkpoint controls.
+async function levelTest(page) {
+  const pad = name => page.locator('[data-pad="' + name + '"]');
+  const start = async () => {
+    if (!touch) return resume(page);
+    await page.touchscreen.tap(195, 198);
+    await page.waitForSelector('#pad[data-screen="Play"]', {state: "attached"});
+  };
+  await start();
+  await page.keyboard.press("Escape");
+  await wait(page, () => !document.pointerLockElement);
+  const fresh = await read(page);
+  const near = {
+    ...fresh, class: "Engineer", pos: [-252, 62.316334, 1848.1], seconds: 120,
+    hp: 106, xp: 1039, yaw: 1.75, pitch: -.05, dead: [0, 1, 2, 3, 4],
+  };
+  near.visited[1] = true;
+  await page.addInitScript(([key, run]) => {
+    if (!sessionStorage.getItem("fight")) {
+      sessionStorage.setItem("fight", "on");
+      localStorage.setItem(key, JSON.stringify(run));
+    }
+  }, [key, near]);
+  await page.reload();
+  await ready(page);
+  await start();
+  if (touch) {
+    const row = await pad("power").boundingBox();
+    assert.ok(row && Math.abs(row.y + row.height / 2 - 212 * 390 / 900) < 1);
+    await pad("power").tap();
+  }
+  else await page.keyboard.press("y");
+  await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).power.gun);
+  const deployed = await read(page);
+  assert.equal(deployed.xp, near.xp);
+  await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).stats.revenants[0] === 1);
+  const won = await read(page);
+  assert.deepEqual(won.dead, [0, 1, 2, 3, 4, 5]);
+  assert.equal(won.stats.slain, fresh.stats.slain + 1);
+  assert.equal(won.xp, near.xp + 50 + 65);
+  assert.equal(Math.floor(won.xp / 260) + 1, 5);
+  assert.deepEqual(won.mag, near.mag);
+  assert.ok(won.hp > 0 && won.hp <= 108);
+  assert.ok(won.power.active > 0);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await ready(page);
+  await start();
+  await page.keyboard.press("Escape");
+  await wait(page, () => !document.pointerLockElement);
+  const saved = await read(page);
+  assert.deepEqual(saved.stats.revenants, won.stats.revenants);
+  assert.equal(saved.xp, won.xp);
+  assert.equal(saved.class, "Engineer");
+  console.log("Lamp hunter defeated, level", Math.floor(saved.xp / 260) + 1, saved.xp, "XP");
 }
 
 main().catch(error => {

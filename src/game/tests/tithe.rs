@@ -30,6 +30,7 @@ fn a_moving_target_and_its_escort_survive_checkpoints() {
         advance(&mut g, Controls::default(), 18);
         assert!((2.8..3.23).contains(&p.distance(g.run.target())));
         // Two rounds strike the actual light while in motion.
+        let damage = g.run.gun().damage;
         for _ in 0..2 {
             let mark = g.run.tithes[r].light();
             aim(&mut g, mark);
@@ -37,7 +38,7 @@ fn a_moving_target_and_its_escort_survive_checkpoints() {
             g.weapons(w, Controls { shot: true, aim: true, ..Default::default() }, 1. / 60.);
             advance(&mut g, Controls::default(), 9);
         }
-        assert_eq!(g.run.tithes[r].damage, 180.);
+        assert!((g.run.tithes[r].damage - damage * 6.).abs() < 0.01);
         let before = g.run.target();
         g = restore(&g.run);
         assert!(before.distance(g.run.target()) < 0.01);
@@ -70,7 +71,7 @@ fn a_moving_target_and_its_escort_survive_checkpoints() {
         g.take_flame(r);
         assert!(g.run.waypoint.is_none());
         assert_eq!(g.run.flames(), r + 1);
-        assert_eq!(g.run.max_hp(), 105. + 5. * r as f32);
+        assert_eq!(g.run.max_hp() - g.run.growth().health, 105. + 5. * r as f32);
         assert_eq!(g.run.scrap, scrap + 105);
         g = restore(&g.run);
         assert!(g.run.tithes[r].recovered);

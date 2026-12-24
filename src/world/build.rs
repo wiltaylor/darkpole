@@ -40,6 +40,7 @@ impl World {
         world.roads = navigation::Roads::new(&world);
         // Append the new loot after all original point and scout identifiers.
         world.quest_sites();
+        world.dress_wilds();
         world
     }
     // Remove stray boulders and trees on the run out from the town arches

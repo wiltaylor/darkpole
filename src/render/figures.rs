@@ -1,7 +1,7 @@
 //! Articulated actors. In character space north (-Z) is forward, the feet are
 //! at the origin, and the nominal standing height is 1.8 metres.
-use super::{mesh::*, models::rune};
-use crate::{game::Kind, math::*};
+use super::{mesh::*, models::rune, warbands};
+use crate::{game::Kind, math::*, world::Biome::*};
 use Kind::*;
 use glam::{Mat4, Quat, Vec3, vec3 as v};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -249,7 +249,9 @@ fn hood(m: &mut Mesh, p: &Pose, cloth: Paint) {
     let santa = p.kind == Santa;
     let priest = matches!(p.kind, Hexer | Matron | Bishop | Cantor);
     let helmet = matches!(p.kind, Brute | Founder | Musketeer | Sawyer | Rimeguard);
-    if let Some(person) = p.resident {
+    if let Revenant(b) = p.kind {
+        warbands::mask(m, b, p);
+    } else if let Some(person) = p.resident {
         person.hat(m, p.far);
     } else if p.guard {
         // Black half-mask and lit brass brow mark the three riders even
@@ -312,8 +314,20 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
     let kind = p.kind;
     let boss = kind.boss();
     let santa = kind == Santa;
-    let heavy = matches!(kind, Brute | Founder | Santa | Huntsman | Rimeguard);
-    let robe = matches!(kind, Hexer | Bishop | Matron | Santa | Cantor);
+    let heavy = matches!(
+        kind,
+        Brute
+            | Founder
+            | Santa
+            | Huntsman
+            | Rimeguard
+            | Revenant(Leviathan | Basalt | Foundry | Rookery | Crown)
+    );
+    let robe = matches!(
+        kind,
+        Hexer | Bishop | Matron | Santa | Cantor | Revenant(Whitebark | Drowned | Choir | Marrow | Crown)
+    );
+    let rifle = p.ally || matches!(kind, Musketeer | Revenant(Glassfall | Foundry));
     let ranged = kind.ranged() || p.ally;
     let cloth = if let Some(person) = p.resident {
         person.cloth()
@@ -325,6 +339,7 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
         [GREEN, 0x06285449, 0x06263e4d, 0x06364535][p.seed % 4]
     } else {
         match kind {
+            Revenant(b) => warbands::cloth(b),
             Santa => 0x067e0913,
             Matron => 0x0634556a,
             Founder => 0x0684321b,
@@ -427,6 +442,9 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
             super::regalia::mantle(m, p);
         }
         super::specialists::equipment(m, p);
+        if let Revenant(b) = kind {
+            warbands::mantle(m, b, p);
+        }
         if boss || p.ally || robe {
             let mut rng = Rng::new(3686);
             for j in 0..11 {
@@ -460,8 +478,16 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
             } else if merchant {
                 // Hands on either side of the open ledger.
                 v(s * 0.294, 0.278, -0.342)
-            } else if p.ally || kind == Musketeer {
-                v(s * 0.101, 0.282 + cast * 0.245, -0.34 - 0.13 * s)
+            } else if rifle {
+                if matches!(kind, Revenant(_)) {
+                    v(
+                        0.123,
+                        0.32 + cast * 0.221 + if s < 0. { -0.155 * (1. - cast) } else { 0. },
+                        -0.384 + 0.148 * s,
+                    )
+                } else {
+                    v(s * 0.101, 0.282 + cast * 0.245, -0.34 - 0.13 * s)
+                }
             } else if robe {
                 elbow + v(s * (0.026 + cast * 0.18), -0.147 + cast * 0.37, -0.241)
             } else {
@@ -492,7 +518,7 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                 m.tube(elbow.lerp(hand, 0.73), elbow.lerp(hand, 0.86), 0.088, 0.088, 7, trim);
                 m.cyl(shoulder - Y * 0.029, 0.03, radius * 1.04, 8, trim);
             }
-            if heavy {
+            if heavy && !matches!(kind, Revenant(_)) {
                 for j in 0..3 {
                     let a = shoulder + v(s * (0.024 + j as f32 * 0.043), 0.056, (j as f32 - 1.) * 0.063);
                     m.tube(
@@ -510,7 +536,9 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                     person.carry(m, hand);
                 }
             } else if s > 0. && !p.bound && !p.unarmed && !merchant && p.riding < 0.5 {
-                if kind == Musketeer || p.ally {
+                if let Revenant(b) = kind {
+                    warbands::weapon(m, b, hand, p);
+                } else if kind == Musketeer || p.ally {
                     m.at(hand, Quat::from_rotation_x(-0.44 + cast * (0.44 + p.elevation)), |m| {
                         m.rect(O, 0.091, 0.129, 0.66, PLANK);
                         m.tube(Y * 0.046, Y * 0.046 - Z * 0.79, 0.052, 0.036, 7, IRON);

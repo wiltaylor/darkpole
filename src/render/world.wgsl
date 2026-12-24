@@ -26,11 +26,7 @@ fn moon_dir()->vec3f {return normalize(mix(vec3f(0.47,0.456,-0.89),vec3f(0.51,0.
 fn mist(dir:vec3f)->vec3f {
     let b=blood();
     let az=pow(max(0.,dot(moon_dir(),dir)),4.);
-    let biome=climate();
-    var col=mix(vec3f(0.107,0.182,0.236),vec3f(0.252,0.089,0.057),biome.x);
-    col=mix(col,vec3f(0.072,0.232,0.249),biome.y);
-    col=mix(col,vec3f(0.157,0.143,0.257),biome.z);
-    col=mix(col,vec3f(0.195,0.066,0.081),b);
+    let col=mix(g.horizon.rgb,vec3f(0.25,0.033,0.056),b*b*0.58);
     let sunrise=vec3f(0.341,0.394,0.486)+az*vec3f(0.79,0.21,0.047);
     return mix(col*mix(1.,0.86,winter())+az*vec3f(0.118,0.052,0.047),sunrise,g.status.w);
 }
@@ -69,8 +65,7 @@ fn atmosphere(dir:vec3f)->vec3f {
     let angle=atan2(dir.x,-dir.z);
     let phase=angle*3.+sin(angle*7.-t*0.024)*0.55+t*0.012;
     let flutter=clouds(vec2f(angle*2.41,t*0.008));
-    let emerald=mix(vec3f(0.012,0.137,0.108),vec3f(0.009,0.149,0.217),biome.y);
-    let ribbons=mix(mix(emerald,vec3f(0.098,0.034,0.18),biome.z),vec3f(0.15,0.029,0.01),biome.x);
+    let ribbons=g.aurora.rgb;
     for(var j=0;j<2;j++){
         let band=0.296+0.108*sin(phase)+0.071*cos(phase*2.1)+f32(j)*0.19;
         let v=(y-band)*mix(1.,1.45,f32(j));
@@ -172,9 +167,12 @@ fn snowfield(p:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
     color=mix(color,mix(trail,stone,town*(1.-smoothstep(13.,47.,d))),road*0.91);
     let cracks=1.-smoothstep(0.,0.027,abs(0.49-clouds(p.xz*0.048+wind*0.04)));
     color=mix(color,vec3f(0.25,0.46,0.58)*(0.62+b*0.46)+0.16*cracks,c.g);
-    let ash=smoothstep(0.,1200.,p.x)*smoothstep(0.,1150.,-p.z);
+    let ash=g.aurora.a;
     let soot=smoothstep(0.23,0.68,a*0.62+b*0.38);
-    color=mix(color,color*vec3f(0.57,0.48,0.43),ash*soot);
+    let strata=smoothstep(0.52,0.68,wind*0.64+a*0.19+b*0.17)*(1.-road);
+    let mineral=clamp((g.frost.rgb-0.79)*1.54,vec3f(0.064),vec3f(0.76));
+    color*=mix(g.frost.rgb,mineral,g.frost.a*strata);
+    color=mix(color,color*vec3f(0.66,0.55,0.53),ash*soot);
     return color*(1.+(fine.g-0.5)*0.107*(1.-smoothstep(13.,41.,d)));
 }
 @fragment fn fs_main(s:Surface)->@location(0) vec4f {
@@ -240,7 +238,7 @@ fn snowfield(p:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
     let biome=climate();
     let azimuth=vec3f(-0.016,0.024,0.018)*biome.y+vec3f(0.019,-0.03,0.014)*biome.z;
     let polar=mix(vec3f(0.115,0.181,0.245),vec3f(0.178,0.139,0.153),biome.x);
-    let night=mix(polar+azimuth,vec3f(0.16,0.119,0.168),b)+vec3f(0.19,0.17,0.12)*g.status.w;
+    let night=mix(mix(polar+azimuth,g.horizon.rgb,0.26),vec3f(0.16,0.119,0.168),b)+vec3f(0.19,0.17,0.12)*g.status.w;
     let bounce=mix(vec3f(0.045,0.059,0.079),night,hemi);
     let diffuse=mix(vec3f(0.25,0.374,0.464),vec3f(0.61,0.277,0.166),biome.x);
     let moon=mix(mix(diffuse+azimuth*1.4,vec3f(0.46,0.108,0.12),b),vec3f(1.21,0.79,0.42),g.status.w);
@@ -271,7 +269,7 @@ fn snowfield(p:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
     var lit=color*color*light+spec+glow;
     // Denser vapour in the valleys, wind-scoured rock above the cloud line.
     let ridge=smoothstep(95.,430.,p.y);
-    let fog_rate=(0.00233+0.0057*winter()+biome.y*0.00034)*mix(1.12,0.56,ridge);
+    let fog_rate=(0.00233*g.horizon.a+0.0057*winter())*mix(1.12,0.56,ridge);
     let haze=1.-exp(-pow(max(0.,d-4.)*fog_rate,1.1));
     let cirque=smoothstep(210.,900.,d)*ridge;
     let vapor=mist(-eye)*mix(0.59,1.,smoothstep(20.,490.,d));

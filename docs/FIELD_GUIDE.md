@@ -12,6 +12,7 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 
 - **Travel** — Drag the left stick. Push fully forward to sprint, boost the sled or dive while gliding. Swipe the right side to turn. Tap **Sled** to mount or dismount. The crouching elf toggles crouch or the brake. Tap the up arrow to jump and again during a high fall to glide.
 - **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit. For [Frostguard support](#frostguard-snowmobile), tap **Pack → Beacon**, swipe to mark open ground and tap the bullet.
+- **Classes** — Tap **Choose class** before a new campaign. Tap the **Power** row at the top left or choose **Pack → Power** to use your ability. Open **Pack → Skills → Class & progression** to check your perks and gear. Tap **Biomes & foes** on the atlas to study each district.
 - **Exploration** — Tap **Use** for a nearby action. Open **Pack** for binoculars, throwables, a scout command, the arsenal, journal and skills. Tap Scan again to lower the binoculars.
 - **Town quests** — Tap **Use** beside an elf with a gold quill, then **Accept quest**. Open the folded map and tap **Town quests** to follow another story or **Show quest sites** to see every destination. Return to the elf and tap **Collect reward**.
 - **Shopping** — Tap **Use** at a counter. Tap **Guns** or **Armour**, then tap a row to inspect the item. Drag the model to turn it. For a gun, tap the slot you want. Tap **Buy and equip** to confirm. **Pack → Arsenal → Armour** lets you change suits later.
@@ -27,7 +28,31 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 6. Clear the garrison. If someone is hiding, walk to the soul bell and press **E** to reveal the remaining defenders for 24 seconds. Press **E** at the bell once no defenders remain. Its light turns blue, the town resupplies you and fast travel opens.
 7. Find the gold quill near the bell. Speak to Siv, accept **The last shift** and head to Sawtooth Vault. The ledger waits in a gold case. See [Town quests](#town-quests) for the route back.
 
-**F1** opens a six-page guide during play. Use the arrow keys to change pages. Open **Settings → Controls** with Tab to change bindings or use toggle aim, sprint and crouch.
+**F1** opens a seven-page guide during play. Use the arrow keys to change pages. Open **Settings → Controls** with Tab to change bindings or use toggle aim, sprint and crouch.
+
+## Classes and progression
+
+Press **Tab** on the first title screen or on an empty campaign slot. Use **1**, **2** or **3** to preview a class, then **Enter** to choose. If you skip this step, you start as Soldier. During play, press **K → Tab** to preview any class. To change, stand on foot in Last Hearth or a liberated settlement out of combat. Changing ends the current power. You keep your XP, skill tree, guns, magazines, armour and remaining cooldown.
+
+![A Marksman preview with the current and next level of equipment](shots/marksman.jpg)
+
+All classes can equip any owned gun and suit. Press **Y** on foot with free hands to activate your power. The cooldown starts immediately. A timer below the laser beacon shows the active time, then the time until you can use it again. The insignia on your wrist glows during the power. The four studs below it light up as you earn perks.
+
+| Class | Specialty | Power at level 1 | Level 5 | Level 12 |
+|---|---|---|---|---|
+| Soldier | Move 20% faster while aiming | **Rally** reloads from reserves and restores stamina. Fire 25% faster and take 40% less damage for 10 seconds. Ready every 36 seconds. | 20% less recoil | Heal 6 HP on an undead kill |
+| Marksman | Scoped Vigil DMR and 30% stronger headshots | **Dead calm** tags enemies in sight. Aim to pierce Rimeguard shields and deal 60% extra damage for 9 seconds. Ready every 32 seconds. | Cycle sniper rifles 25% faster | A lethal headshot puts a round back in the magazine |
+| Engineer | Grenades and launcher shells hit 30% harder | **Sentry** places a clockwork gun on clear ground in front of you for 16 seconds. Ready every 48 seconds. | 20% wider blasts | Sentry fires twice as fast |
+
+At **level 25** each power lasts three seconds longer. At **level 40** the cooldown falls by 25%. Try planting a sentry just inside a dungeon before rounding a corner. It fires at visible hostiles within 48 m while you're within 96 m of the gun. Your Frostguard beacon has its own cooldown.
+
+### XP and equipment
+
+Win fights, survey lookouts, hunt, rescue elves and turn in quests to earn XP. The top right shows your level and progress. Each **260 XP** raises your level. The first 15 increases grant a skill point each. Class perks unlock automatically at the same level for every class.
+
+Each of the first 40 increases adds **3% of base weapon damage**, **2 maximum HP** and **0.5% protection against damage left after armour**. A level 11 hunter has 30% more gun damage, 20 extra HP and 5% extra protection. Courier mail at that level blocks 16.4% of incoming damage before other bonuses. You gain the new health immediately when you level up alive.
+
+Gains taper after level 41. Check **K → Tab** for current and next level totals. Stored weapons, crafted kits and every suit, including the Watch coat, use your current level. Shop previews already include the bonus. Weapon ranks and kits stack with it. You never need to buy a favourite gun again.
 
 ## Keyboard and mouse
 
@@ -52,11 +77,14 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | Z or middle mouse | Throw a stone to distract a sentry. Hold to aim. |
 | T | Mark the nearest captive before your first rescue. Later, call or dismiss your current ranger outside combat. |
 | L | Raise or cancel the Frostguard laser. Left click to send the team to the marked ground. |
+| Y | Use Rally, Dead calm or Sentry |
+| K then Tab | Check class perks and gear bonuses, or change class at a freed settlement |
 | M / I / K / J | Atlas / arsenal / skills / journal |
 | I then R / I then F | Change armour / mark the nearest open shop |
 | M then G | Mark the counter in a selected free town |
 | M then B | Locate the selected town's snowmobile, including one parked in the wilderness |
 | M then V | See all 48 quest sites. Tab cycles sites and Enter marks the selection. |
+| M then N | Browse biomes and enemy tactics. Press Enter to mark the settlement. |
 | J then Q or M then Q | Town quests. W/S selects a town and Enter tracks the next step. |
 | J then H | Browse the four legendary hunts. Select with W/S and press Enter to track one. |
 | H / F1 / F3 | Toggle HUD / field guide / frame counter |
@@ -123,9 +151,35 @@ Defeating a warden frees the region, puts living guards on its roads and grants 
 
 Move across the red rails before the Black Sleigh arrives. When Santa drops, turn toward the bell. Shoot the exposed heart or use **E** at the bell within **22 seconds**. If he rises, knock him down again. The heart can be reached from the courtyard.
 
-After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Weapons, armour, upgrades, crafted kits, loadout, XP and skills carry over. Enemies deal 16% more damage, and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
+After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Class, weapons, armour, upgrades, crafted kits, loadout, XP and skills carry over. Area and enemy levels rise by 20. You take an additional 16% damage and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
 
 </details>
+
+## Biomes and enemies
+
+Open **M → N** to see the snowfields. The outlined diamond shows your current district. Select a row to inspect the local enemy's health, attack, range and reward. **Enter** marks its settlement and zooms the atlas. Level numbers in teal mean up to two levels above you, gold means three to five above and red means six or more above. These are recommendations. The campaign route favours areas within reach, and you can mark any destination yourself.
+
+![The field atlas shows the Keelhook and how to escape its harpoon](shots/foe_leviathan.jpg)
+
+The first kill of each of the 13 local enemies earns **65 extra XP**. A teal skull in the atlas marks each one you've defeated. Select its row to see your total kills. Your ranger, Frostguard and sentry can earn credit too. The first-kill bonuses reset in New Game +.
+
+Hold **B** to tag an enemy, or aim at it to check rank and level. The area sets the level for **Common** guards. **Veterans** get one more level and **Elites** get two more, except in Lanternwood where they get one. **Captains** get three more. A **Boss** has its own fight. Wardens are two levels above their home area. Santa is level 55. Tougher troops can survive more hits, hit harder and pay more XP and scrap. Enemies keep their level when you gain one.
+
+| Level | Snowfield | Settlement | Local enemy | How to survive |
+|---:|---|---|---|---|
+| 1 | Lanternwood | Briar's End | Lamp hunter | Sidestep the three burning bolts or get behind a tree. |
+| 4 | Bloodthorn Weald | Wolfcross | Thorn hart | When its antlers drop, step across its charge and shoot as it turns. |
+| 7 | Ghost Birch Vale | Hallowpine | Birch wraith | Tag it before it fires. Follow the blue trail after it blinks sideways. |
+| 12 | Glassfall Glacier | Glasswick | Prism eye | Listen for the accelerating clicks. Move off the blue line before it fires. |
+| 16 | Whalebone Strand | Saltwake | Keelhook | When the chain rattles, break sight. Its harpoon pulls you into the open. |
+| 20 | Sea of Widows | Widow's Rest | Drowned widow | Run sideways to clear both ice rings. |
+| 25 | The Ember Shelf | Scoria | Slag giant | Cross the line of eruptions before the hammer lands. |
+| 29 | Rustwind Flats | Blackflue | Mill gunner | Wait behind cover through the burst or stagger it with a headshot. |
+| 33 | Sulphur Gardens | Ashen Row | Spore host | Leave the pulsing cloud. Keep clear when it dies. |
+| 39 | Choir of Stones | Choirfell | Hush bell | Dodge the stamina-draining pulse or hide behind a monolith. |
+| 44 | Rook Crags | Rook Pass | Rook knight | Take cover from the blade fan. Save room to dodge the rush. |
+| 49 | The Marrow Downs | Dirge Vale | Bone leech | Break sight as the censer glows to stop it stealing health. |
+| 55 | King's Hollow | Crown of Midnight | King's herald | Keep moving through alternating volleys of ice and explosive fire. |
 
 ## Ways into a town
 
@@ -197,7 +251,7 @@ Use **Tab** to switch between guns and armour. **W/S**, the wheel or a click sel
 
 Every hunter starts in a Watch coat. Open **I** and press **R** to compare suits or change into one you own. Select a suit, then press **E** to wear it for free. The percentage beside your health bar is your worn suit's protection.
 
-| Armour | Scrap | Damage reduction | Other effects |
+| Armour | Scrap | Level 1 reduction | Other effects |
 |---|---:|---:|---|
 | Watch coat | Issued | 0% | Standard wool coat |
 | Courier mail | 80 | 12% | Sprint 15% faster and spend 30% less stamina |
@@ -206,7 +260,7 @@ Every hunter starts in a Watch coat. Open **I** and press **R** to compare suits
 | Bloodwarden | 240 | 24% | Medkits restore 20 extra health and passive recovery is 50% faster |
 | Black Bastion | 340 | 35% | +25 maximum health with a 12% speed penalty on foot |
 
-Only the worn suit applies. The Black plate skill and Iron hide trophy each reduce the damage left after the preceding reduction. With both and Black Bastion, a hit worth 100 damage at your difficulty costs about 44 health. Changing suits never heals you. Rest, eat or use a medkit to fill extra health.
+Only the worn suit applies. Level bonuses, the Black plate skill and Iron hide trophy each reduce the damage left after the preceding reduction. At level 11 with both and Black Bastion, a hit worth 100 damage at your difficulty costs about 42 health. Changing suits never heals you. Rest, eat or use a medkit to fill extra health.
 
 ## Guns and skills
 
@@ -214,7 +268,7 @@ You carry four weapons at once. In **I**, select a slot with **1–4**, highligh
 
 | Starting slot | Weapon | Use |
 |---|---|---|
-| 1 | Vigil | Automatic service rifle |
+| 1 | Vigil | Automatic service rifle. Marksmen get a single-shot 3.9× DMR that shares its ammunition, ranks and fittings. |
 | 2 | Mercy | Silenced pistol with unlimited spare ammunition. Reload the magazine as usual. |
 | 3 | Undertaker | Pump shotgun for close quarters |
 | 4 | Yew | Silent hunting bow with a chance to recover ammunition |
@@ -228,7 +282,7 @@ Town shops sell the Icicle machine pistol (85 scrap), Hangman revolver (110), Bl
 - Iron brace reduces recoil by 55% and hip spread by 45%.
 - Quicklock shortens the reload by 25% and the firing cycle by 20%, with 15% more recoil.
 
-**Skills.** Earn a point every 260 XP until you have enough for all 15 skills. Spend points in **K**, from the top down in each branch. Marksman improves weapons and boss damage. Survivor helps you sprint, heal and withstand hits. Stalker improves tracking, harvests, stealth and explosives.
+**Skills.** Earn a point every 260 XP until you have enough for all 15 skills. Spend points in **K**, from the top down in each branch. Gunnery improves weapons and boss damage. Survivor helps you sprint, heal and withstand hits. Stalker improves tracking, harvests, stealth and explosives.
 
 ## Hunting and cooking
 
@@ -286,7 +340,9 @@ Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophi
 
 Slot one lives in the data folder. Slots two and three live in its `slot-2` and `slot-3` subfolders. Each slot uses `campaign.json` and keeps the previous valid save as `campaign.bak`. If loading fails, the game tries the backup. The root folder also stores shared preferences in `options.json` and the last slot number in `last-slot.json`. Copy the whole folder with the game closed to keep a separate backup. Set `DARKPOLE_SAVE_DIR` to choose a different data folder.
 
-A checkpoint preserves your progress, equipment, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, your iron sled, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+A checkpoint preserves your progress, equipment, class, XP, class power and cooldown, deployed sentry, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, your iron sled, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+
+Campaigns saved before classes start as Soldier. Your existing XP counts towards levels, class perks and equipment bonuses immediately. Use **K → Tab** in a safe town to change class.
 
 Older campaigns gain quest givers in every town you've already freed. Saves remember quest progress, defeated site guards and where you rode or parked each town's snowmobile. You can save underground. If you travel or reload while a rescued elf is on the way home, you'll find them in their freed town. You can finish the stories after defeating Santa.
 

@@ -21,6 +21,12 @@ pub fn capture(
     println!("Ready in {:.2}s", start.elapsed().as_secs_f32());
     let mut shots = vec![
         ("title", Page::Title),
+        ("soldier", Page::Classes),
+        ("marksman", Page::Classes),
+        ("engineer", Page::Classes),
+        ("sentry", Page::Play),
+        ("scoped_vigil", Page::Play),
+        ("rally", Page::Play),
         ("quest_giver", Page::Play),
         ("quest_offer", Page::Conversation(0)),
         ("town_quests", Page::Quests),
@@ -94,6 +100,7 @@ pub fn capture(
         ("post", Page::Journal),
         ("cook", Page::Cook),
         ("guide", Page::Help),
+        ("class_guide", Page::Help),
         ("bestiary", Page::Help),
         ("survival", Page::Help),
         ("campaign", Page::Help),
@@ -171,6 +178,25 @@ pub fn capture(
         ("wolfcross", Page::Play),
         ("choirfell", Page::Play),
     ];
+    let districts = [
+        "lanternwood",
+        "bloodthorn",
+        "whitebark",
+        "glassfall",
+        "leviathan",
+        "drowned",
+        "basalt",
+        "rustwind",
+        "bloom",
+        "choirstones",
+        "rookery",
+        "marrow",
+        "hollow",
+    ];
+    shots.extend(districts.iter().map(|&name| (name, Page::Play)));
+    let foes = districts.map(|name| format!("foe_{name}"));
+    let duels = districts.map(|name| format!("duel_{name}"));
+    shots.extend(foes.iter().map(|name| (name.as_str(), Page::Biomes)));
     let weapon_names = [
         "rifle",
         "mercy",
@@ -189,6 +215,8 @@ pub fn capture(
     ];
     let portraits: Vec<_> = (0..TOWNS * 2).map(|i| format!("speaker_{:02}", i + 1)).collect();
     if only.is_some() {
+        shots.extend(duels.iter().map(|name| (name.as_str(), Page::Play)));
+        shots.push(("dead_calm", Page::Play));
         shots.extend(weapon_names.iter().map(|&name| (name, Page::Play)));
         shots.extend(portraits.iter().enumerate().map(|(i, name)| (name.as_str(), Page::Conversation(i / 2))));
     }
@@ -219,6 +247,53 @@ pub fn capture(
             g.run.equip(id, 0);
         }
         match name {
+            "sentry" | "scoped_vigil" | "rally" => {
+                g.run.class = match name {
+                    "sentry" => Class::Engineer,
+                    "rally" => Class::Soldier,
+                    _ => Class::Marksman,
+                };
+                g.run.xp = 11 * XP_PER_LEVEL - 12;
+                g.run.hp = g.run.max_hp();
+                g.xp(41);
+                g.update(&world, Controls { ability: true, ..Default::default() }, 1. / 60.);
+                if name == "sentry" {
+                    g.run.pos += vec2(0.64, 0.95).at(0.);
+                    g.run.pitch = -0.14;
+                    g.run.yaw = 0.30;
+                }
+            }
+            name if districts.contains(&name) || duels.iter().any(|n| n == name) || name == "dead_calm" => {
+                let place =
+                    if name == "dead_calm" { "glassfall" } else { name.strip_prefix("duel_").unwrap_or(name) };
+                let n = districts.iter().position(|&x| x == place).unwrap();
+                let b = BIOMES[n];
+                let (x, z, yaw, pitch) = [
+                    (-215.20, 1994.97, 1.687, 0.118),
+                    (-1251.24, 2667.38, 1.687, 0.128),
+                    (-1964.08, 1316.62, 1.000, 0.271),
+                    (629.05, 2055.84, 1.294, 0.123),
+                    (1853.19, 2561.06, -2.180, 0.262),
+                    (1652.24, 947.33, -1.282, 0.262),
+                    (855.12, -269.99, 1.687, 0.094),
+                    (2436.88, -729.85, -0.449, 0.054),
+                    (1264.75, -1954.39, 2.080, 0.183),
+                    (-970.86, -528.14, 2.472, 0.122),
+                    (-2160.17, -836.55, 1.491, 0.161),
+                    (-1057.31, -2184.88, 2.080, -0.039),
+                    (22.01, -652.76, 0.607, 0.111),
+                ][n];
+                g.run.pos = world.ground(vec2(x, z));
+                g.run.yaw = yaw;
+                g.run.pitch = pitch;
+                g.run.xp = (b.level() - 1) * XP_PER_LEVEL;
+                g.run.hp = g.run.max_hp();
+                if name == place {
+                    g.enter_biome(b);
+                } else {
+                    skirmish(&world, &mut g, b, name == "dead_calm")?;
+                }
+            }
             name if name.starts_with("speaker_") => {
                 let person = portraits.iter().position(|p| p == name).unwrap();
                 let n = person / 2;
@@ -501,7 +576,7 @@ pub fn capture(
                         radius: 4.6,
                         remaining: 0.41 + 0.24 * j as f32,
                         duration: 1.83,
-                        cold: true,
+                        element: Element::Ice,
                         damage: 42.,
                     });
                 }
@@ -875,8 +950,23 @@ pub fn capture(
             let pos = world.points[world.prisons[0]].pos.flat();
             g.run.waypoint = Some(Waypoint::Rescue(0, pos));
         }
-        g.banner = None;
+        if !districts.contains(&name) {
+            g.banner = None;
+        }
         ui.open(page, &mut g);
+        if page == Page::Biomes {
+            ui.selected = foes.iter().position(|n| n == name).unwrap();
+            g.run.xp = 3789;
+            g.run.stats.revenants[..3].copy_from_slice(&[6, 4, 3]);
+        }
+        if page == Page::Classes {
+            ui.selected = match name {
+                "marksman" => 1,
+                "engineer" => 2,
+                _ => 0,
+            };
+            g.run.xp = 3856;
+        }
         if name == "quest_guide" {
             let mut cmd = Commands::default();
             cmd.keys.insert(winit::keyboard::KeyCode::ArrowLeft);
@@ -916,6 +1006,7 @@ pub fn capture(
             ui.input(&world, &mut g, &mut settings.clone(), &cmd, 0.);
         }
         for _ in 0..match name {
+            "class_guide" => 5,
             "wilds" => 4,
             "bestiary" => 3,
             "survival" => 2,
@@ -1025,4 +1116,50 @@ pub(crate) fn hunting_lane(world: &World, g: &mut Game) -> Result<usize, String>
         }
     }
     Err("No open hunting lane in this world".into())
+}
+
+// Frame a local guard where it can actually see the player. The combat
+// clock, warnings and projectiles all advance through normal game updates.
+fn skirmish(w: &World, g: &mut Game, b: Biome, scope: bool) -> Result<(), String> {
+    let id = g.actors.iter().position(|a| a.kind == Kind::Revenant(b)).unwrap();
+    let origin = g.run.pos.flat();
+    let mut found = None;
+    for j in 0..46 {
+        let offset = (j + 1) / 2;
+        let dir = heading(g.run.yaw + offset as f32 * if j % 2 == 0 { 0.13 } else { -0.13 });
+        let d = if scope { 20. } else { 6.92 };
+        let q = w.ground(origin + dir * d);
+        if w.clear(q.flat(), 0.97) && w.visible(g.eye(), q + glam::Vec3::Y) && (q.y - g.run.pos.y).abs() < 1.5 {
+            found = Some(q);
+            break;
+        }
+    }
+    let q = found.ok_or_else(|| format!("No duel lane in {}", b.name()))?;
+    for a in &mut g.actors {
+        a.enabled = false;
+    }
+    let a = &mut g.actors[id];
+    a.group = Group::Patrol;
+    a.home = q.flat();
+    a.pos = q;
+    a.enabled = true;
+    a.yaw = bearing(origin - q.flat());
+    a.cooldown = 0.;
+    a.tagged = 5.;
+    a.sense = 0.;
+    a.wake(origin);
+    let aim = a.center();
+    g.run.yaw = bearing(q.flat() - origin) + if scope { 0. } else { 0.082 };
+    g.run.pitch = (aim - g.eye()).normalize().y.asin();
+    g.run.class = if scope { Class::Marksman } else { Class::Soldier };
+    g.scan(w);
+    let floor = matches!(b, Biome::Drowned | Biome::Bloom | Biome::Basalt);
+    let t = b.foe().windup * if floor { 1. } else { 0.68 } + if floor { 0.44 } else { 0. };
+    for i in 0..(t * 60.) as u32 {
+        g.update(w, Controls { aim: scope, ability: i == 0 && scope, ..Default::default() }, 1. / 60.);
+    }
+    if floor {
+        g.run.pitch -= 0.213;
+    }
+    Ok(())
 }

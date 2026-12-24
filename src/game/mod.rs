@@ -1,6 +1,10 @@
 //! Fixed-step single-player simulation. A Run is the persistent campaign.
 //! Actors, transients, and presentation cues are rebuilt around it on load.
 mod actor;
+mod warbands;
+pub use warbands::{DANGEROUS_GAP, Rank, SPORE_DELAY, SPORE_INTERVAL};
+mod progression;
+pub use progression::*;
 mod armour;
 pub use armour::*;
 mod trade;
@@ -63,6 +67,7 @@ pub struct Controls {
     pub mount: bool,
     pub command_scout: bool,
     pub beacon: bool,
+    pub ability: bool,
     pub interact: bool,
     pub scope: bool,
     pub select: Option<usize>,
@@ -87,6 +92,8 @@ impl Controls {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Sound {
+    Windup(Biome),
+    Ability(Class),
     Shot(Style),
     Reload,
     Click,
@@ -137,6 +144,8 @@ pub enum Signal {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Missile {
+    Harpoon,
+    Chime,
     Stone,
     Bait,
     Ice,
@@ -167,13 +176,19 @@ pub struct Projectile {
     pub damage: f32,
     pub radius: f32,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Element {
+    Ice,
+    Fire,
+    Spores,
+}
 pub struct Hazard {
     pub pos: Vec3,
     pub radius: f32,
     pub remaining: f32,
     pub duration: f32,
     pub damage: f32,
-    pub cold: bool,
+    pub element: Element,
 }
 pub struct Particle {
     pub pos: Vec3,
@@ -257,6 +272,7 @@ pub const WARD_RANGE: f32 = 110.;
 pub const SIGHT_RANGE: f32 = 560.;
 pub struct Game {
     pub run: Run,
+    pub gain: XpGain,
     pub motion: Motion,
     pub hands: Hands,
     pub actors: Vec<Actor>,
@@ -277,6 +293,7 @@ pub struct Game {
     pub alarm: [f32; SITE_COUNT],
     pub site: Option<usize>,
     pub dungeon: Option<usize>,
+    pub biome: Biome,
     pub timesince_hit: f32,
     pub combat: f32,
     pub hurt: f32,
@@ -323,6 +340,7 @@ impl Game {
         let mounted = run.driving().is_some();
         let mut game = Self {
             run,
+            gain: XpGain::default(),
             actors,
             scout: None,
             escaping: vec![],
@@ -343,6 +361,7 @@ impl Game {
             alarm: [0.; SITE_COUNT],
             site: None,
             dungeon: None,
+            biome: Biome::at(p),
             timesince_hit: 10.,
             combat: 0.,
             hurt: 0.,
@@ -451,19 +470,7 @@ impl Game {
             self.toast.pop_front();
         }
     }
-    pub fn xp(&mut self, amount: u32) {
-        let old = self.run.level();
-        self.run.xp = self.run.xp.saturating_add(amount);
-        if self.run.level() > old {
-            self.cue(Sound::Skill);
-            if old <= SKILL_COUNT as u32 {
-                self.message(format!("Level {}    +1 skill point   [K]", self.run.level()));
-            } else {
-                self.message(format!("Level {}", self.run.level()));
-            }
-            self.save_due = true;
-        }
-    }
+
     fn contracts(&mut self) {
         for (i, n) in self.run.task_progress().into_iter().enumerate() {
             let c = &CONTRACTS[i];
@@ -485,6 +492,7 @@ impl Game {
         self.timesince_hit += dt;
         for t in [
             &mut self.hurt,
+            &mut self.gain.remaining,
             &mut self.hit,
             &mut self.deflected,
             &mut self.shake,
@@ -517,6 +525,7 @@ impl Game {
         if self.search <= 0. || w.dungeon_at(self.run.pos) != self.dungeon {
             self.scan(w);
         }
+        self.class_turn(w, input.ability, dt);
         self.weapons(w, input, dt);
         self.support_turn(w, dt);
         self.scout_turn(w, input.command_scout, dt);
@@ -545,6 +554,20 @@ impl Game {
         self.run.hp = self.run.hp.min(hp);
         let f = (self.run.seconds * 0.019 + 0.33).sin() * 0.5 + 0.5;
         self.storm = smooth(0.84, 1., f) * if self.run.free[CITADEL] { 0.23 } else { 0.86 };
+    }
+    pub fn enter_biome(&mut self, b: Biome) {
+        self.biome = b;
+        if self.banner.is_none() && self.dungeon.is_none() && self.nearest_boss.is_none() && !self.danger() {
+            self.announce(
+                b.name(),
+                format!(
+                    "{}    /    LEVEL {}    /    {}",
+                    SITES[b.seat()].name.to_uppercase(),
+                    b.danger(self.run.veteran),
+                    b.foe().name.to_uppercase()
+                ),
+            );
+        }
     }
     pub fn scan(&mut self, w: &World) {
         self.search = 0.21;
@@ -610,6 +633,10 @@ impl Game {
             }
         }
         self.site = inside.then_some(id);
+        let area = Biome::at(p);
+        if area != self.biome {
+            self.enter_biome(area);
+        }
         if self.run.waypoint.is_some_and(|wp| {
             !matches!(wp, Waypoint::Tithe(_) | Waypoint::Hunt(..) | Waypoint::Quest(..) | Waypoint::Location(_))
         }) && self.run.target().distance(p)
@@ -655,6 +682,7 @@ impl Game {
     }
     pub fn travel(&mut self, w: &World, to: Vec2, resupply: bool) {
         self.recall_squad();
+        self.run.power.end();
         if let Some(id) = self.run.driving() {
             self.run.snowmobiles[id] = Snowmobile::InTown;
         }
@@ -664,6 +692,7 @@ impl Game {
             a.end_hunt();
             a.investigate = 0.;
             a.windup = 0.;
+            a.burst_left = 0;
             a.charge = 0.;
             a.alert = 0.;
             a.notice = 0.;

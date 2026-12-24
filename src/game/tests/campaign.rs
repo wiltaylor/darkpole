@@ -68,13 +68,14 @@ fn every_region_in_any_order_and_final_king() {
         g.travel(w, SITES[CITADEL].pos + Vec2::Y * 9., true);
         let id = g.nearest_boss.unwrap();
         assert_eq!(g.actors[id].kind, Kind::Santa);
+        let hit = g.actors[id].max_hp() * 0.34;
         for stage in 1..=2 {
-            g.hit_actor(w, id, 1390., false, g.actors[id].center());
+            g.hit_actor(w, id, hit, false, g.actors[id].center());
             advance(&mut g, Controls::default(), 1);
             assert_eq!(g.actors[id].phase, stage);
             assert_eq!(g.processions.len(), stage as usize);
         }
-        g.hit_actor(w, id, 1500., false, g.actors[id].center());
+        g.hit_actor(w, id, hit, false, g.actors[id].center());
         assert!(g.run.heart.is_some() && !g.run.free[CITADEL]);
         assert!(g.signal == Signal::None);
         let heart = heart_pos(w);
@@ -98,6 +99,9 @@ use std::{
     collections::{BinaryHeap, HashMap},
 };
 pub(super) fn plot(w: &World, start: Vec2, goal: Vec2, clearance: f32) -> Vec<Vec2> {
+    approach(w, start, goal, clearance, false)
+}
+fn approach(w: &World, start: Vec2, goal: Vec2, clearance: f32, seek: bool) -> Vec<Vec2> {
     // Tight doorways need a finer search than several kilometres of forest.
     // A player against the wall can leave with their actual walking radius,
     // even if the margin we prefer on the open road is unavailable.
@@ -126,7 +130,14 @@ pub(super) fn plot(w: &World, start: Vec2, goal: Vec2, clearance: f32) -> Vec<Ve
         if score(x, z) < score(best.0, best.1) {
             best = (x, z);
         }
-        if p.distance(goal) < cell * 1.35 || path.len() > 42_000 {
+        // A guard can fit between the cot and the far wall of a hall.
+        // Route through its doors to a firing position. The nearest spot
+        // as the crow flies may be on the wrong side of the wall.
+        if seek && p.distance(goal) < 10. && w.sight(p, goal) {
+            best = (x, z);
+            break;
+        }
+        if (!seek && p.distance(goal) < cell * 1.35) || path.len() > 42_000 {
             break;
         }
         for i in -1..=1 {
@@ -162,7 +173,48 @@ pub(super) fn plot(w: &World, start: Vec2, goal: Vec2, clearance: f32) -> Vec<Ve
 #[test]
 fn journey_from_the_fortress_to_the_throne() {
     let w = world();
-    let mut g = fresh();
+    for class in CLASSES {
+        // Leave the Soldier's power unused in the first run. Use only
+        // the issued Vigil (or DMR), with no shop purchases or skills.
+        let mut g = fresh();
+        if class != Class::Soldier {
+            assert!(g.change_class(class));
+        }
+        journey(&mut g);
+
+        // Spend the actual campaign earnings at Ivar's counter before
+        // taking this character and the purchases into the second war.
+        let (gun, armour) = match class {
+            Class::Soldier => (4, Armour::Bastion),
+            Class::Marksman => (6, Armour::Veil),
+            Class::Engineer => (8, Armour::Gunner),
+        };
+        trade::visit(&mut g, HOME);
+        g.purchase(w, HOME, Stock::Gun(gun)).unwrap();
+        g.purchase(w, HOME, Stock::Suit(armour)).unwrap();
+        assert!(g.change_armour(armour) && g.run.equip(gun, 0));
+        for i in 0..SKILL_COUNT {
+            assert!(g.run.can_learn(i));
+            g.run.skills[i] = true;
+        }
+        let run = g.run.reprise(w);
+        assert!(run.valid(w) && run.veteran);
+        assert_eq!((run.weapon(), run.armour.worn, run.class), (gun, armour, class));
+        assert_eq!(run.level(), g.run.level());
+        let mut second = Game::new(w, run);
+        journey(&mut second);
+        assert!(second.run.level() > g.run.level());
+        assert!(second.run.max_hp() > g.run.max_hp());
+        assert!(second.run.damage(gun) > g.run.damage(gun));
+    }
+}
+fn journey(g: &mut Game) {
+    let w = world();
+    let class = g.run.class;
+    let power = class != Class::Soldier || g.run.veteran;
+    let weapon = g.run.weapon();
+    let mode = if g.run.veteran { "NG+" } else { "War" };
+    let mut casts = 0;
     let mut steps = 0_u32;
     let mut shots = 0;
     let mut reloads = 0;
@@ -208,12 +260,22 @@ fn journey_from_the_fortress_to_the_throne() {
             }
             let clear = g.remaining(s) == 0;
             let goal = if dist > 76. || clear { site.pos } else { cover_goal.unwrap_or(site.pos) };
+            let seek = target.is_none() && !clear && pos.distance(goal) < 12.;
             if stage_steps == 0 || goal.distance(next_target) > 5.5 || stuck > 0.86 {
                 next_target = goal;
-                path = plot(w, pos, goal, if dist < 86. { 0.58 } else { 1.12 });
+                path = approach(w, pos, goal, if dist < 86. { 0.58 } else { 1.12 }, seek);
                 stuck = 0.;
             }
-            while path.last().is_some_and(|to| pos.distance(*to) < if g.motion.mounted { 2.5 } else { 0.84 }) {
+            while path.last().is_some_and(|to| {
+                pos.distance(*to)
+                    < if g.motion.mounted {
+                        2.5
+                    } else if seek {
+                        0.32
+                    } else {
+                        0.84
+                    }
+            }) {
                 path.pop();
             }
             let dest = path.last().copied().unwrap_or(goal);
@@ -224,6 +286,7 @@ fn journey_from_the_fortress_to_the_throne() {
             let mut go = dest - pos;
             let mut look_point = go.at(0.);
             if let Some(q) = target {
+                ctrl.ability = power && !g.motion.mounted && g.run.power.cooldown == 0.;
                 ctrl.aim = true;
                 ctrl.fire = true;
                 ctrl.shot = true;
@@ -232,14 +295,14 @@ fn journey_from_the_fortress_to_the_throne() {
                     go = Vec2::ZERO;
                 }
 
-                if g.run.mag[0] == 0 && g.hands.reload <= 0. {
+                if g.run.mag[weapon] == 0 && g.hands.reload <= 0. {
                     reloads += 1;
                 }
             } else if clear && dist < 4.2 {
                 go = Vec2::ZERO;
                 look_point = w.ground(site.pos) + Vec3::Y - g.eye();
                 ctrl.interact = true;
-            } else if g.run.mag[0] < 12 && dist < 70. {
+            } else if g.run.mag[weapon] < g.run.gun().mag * 2 / 5 && dist < 70. {
                 ctrl.reload = true;
             }
             let target_yaw = bearing(look_point.flat());
@@ -268,6 +331,9 @@ fn journey_from_the_fortress_to_the_throne() {
                 ctrl.mount = g.motion.mounted;
             }
             g.update(w, ctrl, 1. / 50.);
+            if ctrl.ability && g.run.power.active > 0. {
+                casts += 1;
+            }
             shots += g.cues.iter().filter(|c| matches!(c.sound, Sound::Shot(_))).count();
             g.cues.clear();
             if g.signal == Signal::Death {
@@ -281,8 +347,8 @@ fn journey_from_the_fortress_to_the_throne() {
                     goal,
                     dest,
                     g.remaining(s),
-                    g.run.mag[0],
-                    g.run.spare[0],
+                    g.run.mag[weapon],
+                    g.run.spare[weapon],
                     g.active
                         .iter()
                         .filter(|&&j| g.alive(j) && g.actors[j].pos.distance(g.run.pos) < 14.)
@@ -305,23 +371,29 @@ fn journey_from_the_fortress_to_the_throne() {
                     g.speed(),
                     g.motion.mounted,
                     g.run.hp,
-                    g.run.mag[0],
-                    g.run.spare[0],
+                    g.run.mag[weapon],
+                    g.run.spare[weapon],
                     g.remaining(s),
                     g.prompt
                 );
             }
         }
         println!(
-            "{:22}  {:4.0}s   {:.1}km    {} shots   {} deaths",
+            "{class:?} {mode}  {:22}  {:4.0}s   {:.1}km    {} shots   {} deaths   Lv {}  {} XP",
             site.name,
             stage_steps as f32 / 50.,
             g.run.stats.metres / 1000.,
             shots,
-            deaths
+            deaths,
+            g.run.level(),
+            g.run.xp
         );
     }
-    assert!(steps > 1000 && shots > 150 && reloads > 2);
+    assert!(steps > 1000 && shots > 150);
+    if !g.run.veteran {
+        assert!(reloads > 2);
+    }
+    assert!(!power || casts >= 10);
     assert!(g.signal == Signal::Victory);
     assert!(g.run.free.iter().all(|f| *f));
 }

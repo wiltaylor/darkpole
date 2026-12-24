@@ -121,6 +121,7 @@ impl Input {
             mount: pressed(Ride),
             command_scout: pressed(Scout),
             beacon: pressed(Beacon),
+            ability: pressed(Ability),
             interact: pressed(Use),
             scope: held(Scope),
             select: slot,

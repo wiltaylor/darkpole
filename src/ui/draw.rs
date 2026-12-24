@@ -102,7 +102,9 @@ fn chart(w: &World, n: usize) -> Vec<u8> {
         let light = n.dot(vec3(-0.58, 0.66, -0.51));
         let mask = w.terrain.features(p);
         let tone = (h * 0.00198 + light * 0.49).clamp(0., 1.);
-        let mut color = vec3(16., 24., 31.).lerp(vec3(88., 105., 111.), tone);
+        let district = rgba(super::biomes::swatch(Biome::at(p))).truncate();
+        let paper = vec3(88., 105., 111.).lerp(district * 145., 0.64);
+        let mut color = (vec3(9., 15., 21.) + district * 16.).lerp(paper, tone);
         let contour = (h / 18.).fract();
         if contour < 0.082 {
             color *= 0.66;
@@ -204,6 +206,13 @@ impl Canvas {
     }
     pub fn to_ui(&self, p: Vec2) -> Vec2 {
         p / self.scale - self.origin
+    }
+    /// Offset one group of drawings without changing subsequent projections.
+    pub fn translated(&mut self, offset: Vec2, draw: impl FnOnce(&mut Self)) {
+        let origin = self.origin;
+        self.origin += offset;
+        draw(self);
+        self.origin = origin;
     }
     pub fn flush(
         &mut self,

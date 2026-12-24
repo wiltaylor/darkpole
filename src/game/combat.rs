@@ -15,7 +15,8 @@ impl Game {
             return;
         }
         let veteran = if self.run.veteran { 1.16 } else { 1. };
-        let damage = amount * self.run.damage_taken(self.run.armour.worn) * self.difficulty * veteran;
+        let rally = if self.run.powered(Class::Soldier) { 0.6 } else { 1. };
+        let damage = amount * self.run.damage_taken(self.run.armour.worn) * self.difficulty * veteran * rally;
         self.run.hp -= damage;
         self.timesince_hit = 0.;
         self.note = source.to_owned();
@@ -29,6 +30,9 @@ impl Game {
     }
     pub(super) fn ally_shot(&mut self, w: &World, id: usize, amount: f32, from: Vec3) {
         let end = self.actors[id].center();
+        // The scout, relief squad and sentry draw the same level of
+        // ammunition, without taking the player's gun-specific perks.
+        let amount = amount * self.run.growth().damage;
         self.resolve_hit(w, id, amount, false, end, Some(from.flat()));
     }
     fn resolve_hit(&mut self, w: &World, id: usize, mut amount: f32, head: bool, p: Vec3, ally: Option<Vec2>) {
@@ -56,6 +60,9 @@ impl Game {
         }
         if head {
             amount *= if self.run.has(Skill::Deadeye) { 3. } else { 2.15 };
+            if self.run.class == Class::Marksman {
+                amount *= 1.3;
+            }
         }
         let a = &mut self.actors[id];
         a.hp = (a.hp - amount).max(0.);
@@ -74,6 +81,10 @@ impl Game {
         a.flash = 0.109;
         if !kind.boss() && a.quarry().is_none() && (amount > 48. || head) {
             a.stagger = 0.23;
+            if a.burst_left > 0 {
+                a.burst_left = 0;
+                a.windup = 0.;
+            }
         }
         let killed = a.hp <= 0.;
         if let Some(r) = a.quarry() {
@@ -97,11 +108,16 @@ impl Game {
             }
             return;
         }
+        if ally.is_none() && !kind.wild() && kind != Kind::Santa {
+            self.kill_bonus(head);
+        }
         self.finish_kill(w, id, head, stealth, false);
     }
     pub(super) fn finish_kill(&mut self, w: &World, id: usize, head: bool, stealth: bool, predation: bool) {
         let a = &self.actors[id];
         let (kind, center, group) = (a.kind, a.center(), a.group);
+        let (base, scrap) = a.reward();
+        let force = a.force();
         if kind == Kind::Santa {
             self.expose(w, id);
             return;
@@ -113,7 +129,7 @@ impl Game {
                 pos: keg,
                 velocity: Vec3::ZERO,
                 life: 1.08,
-                damage: 184.,
+                damage: 184. * force,
                 radius: 7.91,
             });
             self.sound(Sound::Click, keg);
@@ -130,11 +146,26 @@ impl Game {
             }
             self.burst(center, vec3(0.4, 0.89, 0.77), 18, 0.082, 3.71);
         }
-        let (base, scrap) = kind.reward();
-        let xp = base + if head { 9 } else { 0 } + if stealth { 12 } else { 0 };
+        if kind == Kind::Revenant(Biome::Bloom) {
+            self.spores(w, center.flat(), force, 2);
+        }
+        let first = if let Kind::Revenant(b) = kind {
+            let n = &mut self.run.stats.revenants[b as usize];
+            *n = n.saturating_add(1);
+            *n == 1
+        } else {
+            false
+        };
+        let xp = base
+            + if head { 9 } else { 0 }
+            + if stealth { 12 } else { 0 }
+            + if first { FIRST_KILL_XP } else { 0 };
         self.run.scrap += scrap;
         self.xp(xp);
-        if kind.wild() {
+        if first {
+            self.message(format!("First {} slain    /    +{xp} XP", kind.name()));
+            self.save_due = true;
+        } else if kind.wild() {
             self.message(format!("{} down    /    [{{use}}] dress the kill", self.actors[id].name()));
         } else {
             let label = if self.actors[id].hal {
@@ -227,7 +258,7 @@ impl Game {
         if let Some(i) = best {
             let a = &self.actors[i];
             let amount = if !a.aware() && !a.kind.boss() { 360. } else { 87. };
-            self.hit_actor(w, i, amount, false, a.center());
+            self.hit_actor(w, i, amount * self.run.growth().damage, false, a.center());
         }
     }
     pub fn grenade(&self, w: &World) -> Projectile {
@@ -243,8 +274,8 @@ impl Game {
             pos: eye + offset,
             velocity: dir * 25. + Vec3::Y * 4.6 - offset,
             life: 1.82,
-            damage: 223.,
-            radius: if self.run.has(Skill::Saboteur) { 10.6 } else { 7.4 },
+            damage: 223. * self.run.growth().damage * self.run.ordnance(),
+            radius: self.run.blast_size() * if self.run.has(Skill::Saboteur) { 10.6 } else { 7.4 },
         }
     }
     pub fn throwable(&self, w: &World) -> Projectile {
@@ -330,12 +361,7 @@ impl Game {
         if self.hands.reload > 0. {
             decay(&mut self.hands.reload, dt);
             if self.hands.reload <= 0. {
-                let need = gun.mag - self.run.mag[id];
-                let n = if id == 1 { need } else { need.min(self.run.spare[id]) };
-                self.run.mag[id] += n;
-                if id != 1 {
-                    self.run.spare[id] -= n;
-                }
+                self.run.reload_mag();
                 self.cue(Sound::Click);
             }
         }
@@ -441,7 +467,7 @@ impl Game {
                 self.casings.pop_front();
             }
         }
-        let damage = self.run.damage(id);
+        let damage = self.run.damage(id) * if self.dead_calm() { 1.6 } else { 1. };
         let color = match gun.style {
             Style::Frost => vec3(0.23, 1.84, 3.4),
             Style::Arc => vec3(0.93, 0.42, 4.),
@@ -456,7 +482,8 @@ impl Game {
                 life: 4.3,
                 damage,
                 radius: if self.run.has(Skill::Saboteur) { 11.6 } else { 8.6 }
-                    * if gun.kit == Kit::Shrapnel { 1.35 } else { 1. },
+                    * if gun.kit == Kit::Shrapnel { 1.35 } else { 1. }
+                    * self.run.blast_size(),
             });
         } else {
             for pellet in 0..gun.pellets {
@@ -545,6 +572,7 @@ impl Game {
                 let falloff = if gun.pellets > 1 { 1. - 0.72 * smooth(12., 62., stop) } else { 1. };
                 let a = &self.actors[i];
                 let shield = a.kind == Kind::Rimeguard
+                    && !self.dead_calm()
                     && !head
                     && gun.style != Style::Crossbow
                     && heading(a.yaw).dot(dir.flat().normalize_or_zero()) < -0.47;
@@ -750,7 +778,11 @@ impl Game {
             self.hazards[idx].remaining -= dt;
             if self.hazards[idx].remaining <= 0. {
                 let h = self.hazards.swap_remove(idx);
-                if h.cold && h.pos.distance(self.run.pos) < h.radius {
+                if h.element == Element::Spores {
+                    self.spore_pulse(w, &h);
+                    continue;
+                }
+                if h.element == Element::Ice && h.pos.distance(self.run.pos) < h.radius {
                     self.motion.slowing = 2.1;
                 }
                 self.blast(w, h.pos + Vec3::Y * 0.81, h.radius, h.damage, false);
@@ -853,6 +885,16 @@ impl Game {
                 } else if contact {
                     if bolt.kind == Missile::Ice {
                         self.motion.slowing = 1.35;
+                    }
+                    if self.motion.shield <= 0. {
+                        if bolt.kind == Missile::Harpoon && !self.motion.mounted && !self.motion.gliding {
+                            self.motion.velocity -= bolt.velocity.flat().normalize_or_zero().at(0.) * 37.;
+                            self.motion.slowing = 0.62;
+                            self.message("Harpooned");
+                        } else if bolt.kind == Missile::Chime {
+                            self.motion.stamina = 0.;
+                            self.message("Hush bell    /    Stamina drained");
+                        }
                     }
                     self.damage(bolt.damage, bolt.pos - bolt.velocity * 0.17, "The Hollow King's army");
                 } else {

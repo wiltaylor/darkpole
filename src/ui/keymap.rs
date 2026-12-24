@@ -62,16 +62,16 @@ impl Ui {
                 _ => (CAPTIONS[i], b.key_name(BINDS[i])),
             };
             let (x, row) = if i < LEFT { (112., i) } else { (845., i - LEFT) };
-            let p = v(x, 217. + row as f32 * 44.);
+            let p = v(x, 212. + row as f32 * 40.);
             let active = self.selected == i;
             if active {
-                c.fade(p - v(12., 22.), v(650., 44.), alpha(WINE, 0.71), alpha(WINE, 0.09), true);
+                c.fade(p - v(12., 20.), v(650., 40.), alpha(WINE, 0.71), alpha(WINE, 0.09), true);
             }
             c.bold(p.x + 13., p.y, name, 23., if active { IVORY } else { SILVER });
             let label = if self.listening == Some(i) { "Press a key" } else { key };
             c.right(p.x + 607., p.y, label, 22., if active { IVORY } else { GOLD });
-            c.edge(p.x, p.y + 22., 622., alpha(FAINT, 0.47));
-            self.button(p - v(12., 22.), v(650., 43.), Action::Choice(i));
+            c.edge(p.x, p.y + 20., 622., alpha(FAINT, 0.47));
+            self.button(p - v(12., 20.), v(650., 39.), Action::Choice(i));
         }
         if let Some(i) = self.listening {
             c.center(

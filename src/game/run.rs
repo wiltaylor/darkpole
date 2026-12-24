@@ -33,6 +33,8 @@ impl Resistance {
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Statistics {
     pub slain: u32,
+    #[serde(default)]
+    pub revenants: [u32; BIOMES.len()],
     pub headshots: u32,
     pub stealth: u32,
     pub harvested: u32,
@@ -86,6 +88,10 @@ pub struct Run {
     pub camps: BTreeSet<usize>,
     pub discovered: BTreeSet<usize>,
     pub xp: u32,
+    #[serde(default)]
+    pub class: super::Class,
+    #[serde(default)]
+    pub power: super::Power,
     pub skills: [bool; SKILL_COUNT],
     #[serde(default)]
     pub fittings: [super::Fittings; WEAPON_COUNT],
@@ -160,6 +166,8 @@ impl Run {
             fittings: Default::default(),
             armour: Default::default(),
             xp: 0,
+            class: Default::default(),
+            power: Default::default(),
             skills: [false; SKILL_COUNT],
             slots: [0, 1, 2, 3],
             selected: 0,
@@ -197,6 +205,7 @@ impl Run {
         run.armour = self.armour;
         run.skills = self.skills;
         run.xp = self.xp;
+        run.class = self.class;
         run.slots = self.slots;
         run.selected = self.selected;
         run.provision();
@@ -220,6 +229,7 @@ impl Run {
             && timers.iter().all(|n| (0.0..=1.0e10).contains(n))
             && self.seconds <= 1.0e8
             && self.xp < u32::MAX / 2
+            && self.power.valid(world, self.class)
             && self.task_progress().iter().all(|&n| n < u32::MAX / 2)
             && [self.stats.slain, self.stats.headshots, self.stats.deaths].iter().all(|&n| n < u32::MAX / 2)
             && self.fittings.iter().enumerate().all(|(i, f)| f.valid(WEAPONS[i].style, self.ranks[i]))
@@ -315,7 +325,27 @@ impl Run {
         if self.seals() == 4 {
             return CITADEL;
         }
-        closest(self.pos.flat(), |i| !self.free[i] && self.open(i))
+        // Don't point a new hunter at a red district just because
+        // another region's border happens to be close. Walking into
+        // a town or placing any waypoint still overrides this advice.
+        let p = self.pos.flat();
+        let mut best = (u32::MAX, f32::INFINITY);
+        let mut guide = HOME;
+        for (i, site) in SITES.iter().enumerate().skip(1) {
+            if self.free[i] || !self.open(i) {
+                continue;
+            }
+            let d = p.distance_squared(site.pos);
+            if d < (site.radius() + 24.).powi(2) {
+                return i;
+            }
+            let risk = site.challenge(self.veteran).saturating_sub(self.level() + super::DANGEROUS_GAP - 1);
+            if (risk, d) < best {
+                best = (risk, d);
+                guide = i;
+            }
+        }
+        guide
     }
     pub fn target(&self) -> Vec2 {
         match self.waypoint {
@@ -356,9 +386,6 @@ impl Run {
             self.stats.camps,
             self.stats.meals,
         ]
-    }
-    pub fn level(&self) -> u32 {
-        1 + self.xp / 260
     }
     pub fn points(&self) -> u32 {
         (self.level() - 1)

@@ -1,9 +1,11 @@
-//! Procedural sound and score. The same stereo mixer feeds CPAL on the
+//! Effects and score. The same stereo mixer feeds CPAL on the
 //! desktop and scheduled Web Audio buffers in the browser.
 mod score;
+mod signals;
 use crate::{
     game::{Cue, Sound, Style},
     math::Rng,
+    world::Biome,
 };
 use std::f32::consts::TAU;
 
@@ -180,6 +182,7 @@ struct Voice {
 }
 pub(crate) struct Synth {
     voices: Vec<Voice>,
+    signals: signals::Bank,
     pub(crate) target: Ambience,
     mix: Ambience,
     dt: f32,
@@ -199,6 +202,7 @@ impl Synth {
     pub(crate) fn new(rate: u32) -> Self {
         Self {
             voices: Vec::with_capacity(96),
+            signals: signals::Bank::new(rate),
             target: Ambience::default(),
             mix: Ambience::default(),
             dt: 1. / rate as f32,
@@ -239,6 +243,8 @@ impl Synth {
                 }
             };
         match cue.sound {
+            Windup(b) => self.signals.play(signals::windup(b), cue.gain, cue.pan),
+            Ability(class) => self.signals.play(signals::ability(class), cue.gain, cue.pan),
             Radio(inbound) => {
                 let (a, b) = if inbound { (680., 1020.) } else { (1020., 680.) };
                 tone(0., 0., 0., 0.27, 0.3, 1., 0.31, 0.006);
@@ -442,6 +448,7 @@ impl Synth {
             r += val * (1. + v.pan * 0.69);
             true
         });
+        self.signals.mix(&mut l, &mut r);
         // Earlier stereo reflections bounce off stone a few metres away.
         // Cross-fade them as the listener walks below the open stairwell.
         let delayed = self.delay[self.pointer];
@@ -465,6 +472,52 @@ impl Synth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn each_district_and_class_has_an_audible_directional_signal() {
+        use crate::{game::CLASSES, world::BIOMES};
+        let mut fingerprints = std::collections::HashSet::new();
+        for sound in BIOMES.into_iter().map(Sound::Windup).chain(CLASSES.into_iter().map(Sound::Ability)) {
+            let mut s = Synth::new(24000);
+            s.target.volume = 1.;
+            s.next_beat = 24000;
+            s.play(Cue { sound, gain: 1., pan: -1. });
+            let mut l = 0.;
+            let mut r = 0.;
+            let mut signature = Vec::new();
+            for i in 0..12000 {
+                let (a, b) = s.next();
+                l += a * a;
+                r += b * b;
+                if i % 120 == 0 {
+                    signature.push((a * 1024.) as i32);
+                }
+            }
+            assert!(l > r * 2. && r > 0.01, "{sound:?} left {l} right {r}");
+            assert!(fingerprints.insert(signature), "Duplicate cue for {sound:?}");
+        }
+    }
+    #[test]
+    fn province_theme_follows_the_atlas_across_biome_borders() {
+        use crate::{
+            game::{Game, Run},
+            world::{BIOMES, SITES, test_world},
+        };
+        use score::Theme::*;
+        let w = test_world();
+        let mut g = Game::new(w, Run::fresh(w));
+        for area in BIOMES {
+            g.run.pos = w.ground(SITES[area.seat()].pos);
+            g.scan(w);
+            let theme = score::Theme::for_game(&g, true);
+            let expected = if area == Biome::Crown {
+                King
+            } else {
+                [Thorn, Mere, March, Spine][SITES[area.seat()].region]
+            };
+            assert_eq!(theme, expected);
+            assert_eq!(score::Theme::for_game(&g, false), King);
+        }
+    }
     #[test]
     fn stone_reflections_build_on_the_stair_and_stop_above_the_roof() {
         use crate::game::{Game, Run};

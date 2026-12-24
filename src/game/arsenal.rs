@@ -330,7 +330,7 @@ pub enum Skill {
     Ghost,
 }
 pub const SKILL_COUNT: usize = 15;
-pub const BRANCHES: [&str; 3] = ["Marksman", "Survivor", "Stalker"];
+pub const BRANCHES: [&str; 3] = ["Gunnery", "Survivor", "Stalker"];
 pub struct Talent {
     pub name: &'static str,
     pub text: &'static str,

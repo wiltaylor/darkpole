@@ -60,6 +60,15 @@ impl Default for Atlas {
     }
 }
 impl Atlas {
+    pub fn area(&self, w: &World) -> Biome {
+        Biome::at(self.focus().point(w))
+    }
+    pub fn focus_area(&mut self, b: Biome) {
+        self.center = SITES[b.seat()].pos;
+        self.zoom = 2.4;
+        self.clamp();
+        self.quest_sites = false;
+    }
     // Moving the mouse over blank snow leaves the selection in the side
     // panel. Keyboard shortcuts must use that same visible selection.
     fn focus(&self) -> Target {
@@ -198,6 +207,9 @@ impl Ui {
         let pos = p.pos;
         let inside = (pos - MID).abs().max_element() < SIZE * 0.5;
         let a = &mut self.map;
+        if cmd.key(Key::KeyN) {
+            return Some(Action::Page(Biomes));
+        }
         if cmd.key(Key::KeyV) {
             return Some(Action::QuestSites);
         }
@@ -371,9 +383,11 @@ impl Ui {
         draw_trail(c, &self.trail, MID, a.center, a.scale(), false);
         if a.zoom < 1.55 && !a.quest_sites {
             for (i, xy) in
-                [v(-0.54, 0.21), v(0.59, 0.23), v(0.47, -0.53), v(-0.53, -0.44)].into_iter().enumerate()
+                [v(-0.54, 0.16), v(0.55, 0.117), v(0.48, -0.53), v(-0.61, -0.425)].into_iter().enumerate()
             {
-                if let Some(q) = a.project(xy * LIMIT) {
+                if let Some(q) = a.project(xy * LIMIT)
+                    && (q.x - MID.x).abs() < SIZE * 0.5 - 75.
+                {
                     c.center_label(q.x, q.y, &REGIONS[i].to_uppercase(), 14., alpha(IVORY, 0.67));
                 }
             }
@@ -497,9 +511,18 @@ impl Ui {
                 && q.y < MID.y + 293.
                 && (q.x - MID.x).abs() < 258.
             {
-                let width = c.width(s.name, Face::Bold, 17., 0.) + 13.;
-                c.rect(q.x - width * 0.5, q.y + 19., width, 22., alpha(INK, 0.86));
-                c.center(q.x, q.y + 30., s.name, 17., IVORY);
+                let title = if i == HOME {
+                    s.name.to_owned()
+                } else {
+                    let level = s.challenge(g.run.veteran);
+                    format!("{}   /   Lv {level}", s.name)
+                };
+                let width = c.width(&title, Face::Bold, 17., 0.) + 13.;
+                let cx = q.x.clamp(BASE.x + width * 0.5, BASE.x + SIZE - width * 0.5);
+                let cy =
+                    if i == CITADEL && a.zoom <= 1.6 && q.y > BASE.y + 46. { q.y - 34. } else { q.y + 30. };
+                c.rect(cx - width * 0.5, cy - 11., width, 22., alpha(INK, 0.86));
+                c.center(cx, cy, &title, 17., IVORY);
             }
         }
         for (r, s) in g.run.tithes.iter().enumerate() {
@@ -618,8 +641,8 @@ impl Ui {
         };
         let pos = target.point(w);
         let x = 1128.;
-        c.label(x, 177., tag, 17., if allowed { TEAL } else { RED });
-        c.heading(x, 222., title, if title.len() > 17 { 26. } else { 30. }, IVORY);
+        c.label(x, 163., tag, 17., if allowed { TEAL } else { RED });
+        c.heading(x, 205., title, if title.len() > 17 { 26. } else { 30. }, IVORY);
         let info = if pos == self.trail.end && !self.trail.road.is_empty() {
             format!(
                 "{} direct    /    {} by trail",
@@ -629,8 +652,13 @@ impl Ui {
         } else {
             format!("{} from here", distance(pos.distance(g.run.pos.flat())))
         };
-        c.text(x, 259., &info, 21., GOLD);
-        c.edge(x, 295., 389., FAINT);
+        c.text(x, 245., &info, 21., GOLD);
+        let area = a.area(w);
+        let level = area.danger(g.run.veteran);
+        c.diamond(v(x + 8., 282.), 7., biomes::swatch(area));
+        c.bold(x + 27., 282., area.name(), 21., SILVER);
+        c.right(x + 386., 282., &format!("Lv {level}"), 21., danger_tint(&g.run, level));
+        c.edge(x, 305., 389., FAINT);
         let end = c.wrapped(x, 333., &b.explain(line), 23., 371., SILVER);
         if let Target::Location(id) = target {
             let n = id / JOBS;
@@ -643,7 +671,8 @@ impl Ui {
             && let Some(boss) = SITES[i].boss()
         {
             c.label(x, end + 28., "KEEPER", 15., GREY);
-            c.bold(x, end + 59., boss, 22., IVORY);
+            let level = SITES[i].challenge(g.run.veteran);
+            c.bold(x, end + 59., &format!("{boss}    /    Lv {level}"), 22., IVORY);
         }
         if let Target::Site(i) = target
             && SITES[i].kind == SiteKind::Town
@@ -711,11 +740,10 @@ impl Ui {
             true,
         );
         self.command(c, v(668., 842.), 264., "Q", "Town quests", Action::Page(Quests), true);
-        for (x, icon, label) in
-            [(1003., Glyph::Vault, "24 dungeons"), (1264., Glyph::Pennant, "24 outdoor sites")]
-        {
+        self.command(c, v(952., 842.), 239., "N", "Biomes & foes", Action::Page(Biomes), true);
+        for (x, icon, label) in [(1224., Glyph::Vault, "24 dungeons"), (1394., Glyph::Pennant, "24 outdoor")] {
             c.icon(icon, v(x, 866.), 13., ICE);
-            c.bold(x + 27., 866., label, 20., SILVER);
+            c.bold(x + 22., 866., label, 18., SILVER);
         }
     }
 }

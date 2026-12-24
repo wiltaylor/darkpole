@@ -13,8 +13,12 @@ impl Ui {
         let scope = run.gun().scoped() && g.hands.ads > 0.82;
         let scan = g.hands.focus > 0.74;
         let focus = scope || scan;
+        // Touch buttons are positioned relative to the viewport. Anchor
+        // status panels to the same edges on taller tablet screens, keeping
+        // world markers and the scope centred in the camera.
+        let pad = if self.touch { Vec2::Y * c.origin.y } else { Vec2::ZERO };
         if focus {
-            reticle(c, g, scope);
+            reticle(c, g, scope, pad);
         } else {
             c.fade(-c.origin, v(c.screen.x, 190. + c.origin.y), alpha(INK, 0.66), alpha(INK, 0.), false);
             c.fade(
@@ -24,11 +28,14 @@ impl Ui {
                 alpha(INK, 0.82),
                 false,
             );
-            self.compass(c, w, g);
-            self.objective(c, b, g, w);
-            self.support_status(c, b, g);
-            self.status(c, w, g, b);
+            c.translated(-pad, |c| {
+                self.compass(c, w, g);
+                self.objective(c, b, g, w);
+                self.support_status(c, b, g);
+            });
+            c.translated(pad, |c| self.status(c, w, g, b));
         }
+        c.translated(-pad, |c| self.class_status(c, b, g));
         let dot = cam.forward();
         let (size, shift) = (c.screen, c.origin);
         let project = |q| cam.on_screen(q).map(|v| v * size - shift);
@@ -68,7 +75,10 @@ impl Ui {
                 RED
             };
             if let Some(q) = project(a.pos + Vec3::Y * (a.height() + 0.41)) {
-                if aim > focus_score && (sighted || tagged || d < 26.) && w.visible(cam.eye, a.head()) {
+                if aim > focus_score
+                    && (focus || g.hands.ads > 0.62 || sighted || tagged || d < 26.)
+                    && w.visible(cam.eye, a.head())
+                {
                     focus_score = aim;
                     closest_focused = Some((i, q));
                 }
@@ -91,7 +101,14 @@ impl Ui {
                         c.icon(Glyph::Horn, q, 10., ICE);
                     } else if a.kind.boss() {
                         c.icon(Glyph::Skull, q, 12., RED);
+                    } else if a.rank == Rank::Elite {
+                        c.diamond(q, 9., INK);
+                        c.diamond(q, 6.5, color);
+                        c.diamond(q, 3., INK);
                     } else {
+                        if a.rank == Rank::Veteran {
+                            c.rect(q.x - size, q.y - 7.5, size * 2., 2.5, color);
+                        }
                         c.tri(q - v(size, 3.), q + v(size, -3.), q + v(0., size), color);
                     }
                     if a.hp < a.max_hp() && !a.kind.boss() && d < 73. {
@@ -138,16 +155,33 @@ impl Ui {
         }
         if let Some((id, q)) = closest_focused {
             let a = &g.actors[id];
-            if (focus || a.tagged > 0.) && focus_score > 0.989 && (!a.kind.boss() || g.warded(id)) {
-                let name = if g.warded(id) {
-                    format!("Soul ward   /   Close to {WARD_RANGE:.0} m")
+            if (focus || a.tagged > 0. || g.hands.ads > 0.62)
+                && focus_score > 0.989
+                && (!a.kind.boss() || focus || g.warded(id))
+            {
+                let range = distance(a.pos.distance(cam.eye));
+                let hostile = !a.kind.passive() && a.quarry().is_none();
+                let text = if g.warded(id) {
+                    format!("Soul ward   /   Close to {WARD_RANGE:.0} m   /   {range}")
+                } else if hostile {
+                    format!("{}   /   {}   /   {range}", a.name(), a.rank.name())
                 } else {
-                    a.name().to_owned()
+                    format!("{}   /   {range}", a.name())
                 };
-                let text = format!("{name}   /   {}", distance(a.pos.distance(cam.eye)));
-                let width = c.width(&text, Face::Bold, 17., 0.) + 22.;
-                c.rect(q.x - width * 0.5, q.y - 36., width, 23., alpha(INK, 0.82));
-                c.center(q.x, q.y - 24., &text, 17., IVORY);
+                let extra = if hostile { 65. } else { 0. };
+                let width = c.width(&text, Face::Bold, 17., 0.) + 22. + extra;
+                let x = (q.x - width * 0.5).clamp(4., 1600. - width - 4.);
+                let y = (q.y - 41.).max(12.);
+                c.rect(x, y, width, 26., alpha(INK, 0.87));
+                if hostile {
+                    let tint = danger_tint(run, a.level);
+                    c.bold(x + 10., y + 13., &format!("Lv {}", a.level), 17., tint);
+                    c.rect(x + extra - 1., y + 6., 1., 14., alpha(tint, 0.7));
+                }
+                c.bold(x + extra + 11., y + 13., &text, 17., IVORY);
+                if focus && !g.warded(id) {
+                    bar(c, v(x, y + 26.), v(width, 3.), a.hp / a.max_hp(), if hostile { RED } else { GOLD });
+                }
             }
         }
         if let Some(heart) = run.heart {
@@ -186,7 +220,7 @@ impl Ui {
                 && a.alive()
             {
                 c.fade(v(438., 80.), v(724., 63.), alpha(DARK, 0.6), alpha(INK, 0.), false);
-                c.title(800., 104., a.kind.name(), 26., IVORY);
+                c.title(800., 104., &format!("{}    /    Lv {}", a.kind.name(), a.level), 26., IVORY);
                 bar(c, v(517., 135.), v(566., 9.), a.hp / a.max_hp(), RED);
                 for j in 1..3 {
                     c.rect(516. + j as f32 * 566. / 3., 132., 3., 14., GOLD);
@@ -293,16 +327,39 @@ impl Ui {
             })
             .map(|b| b.life)
             .min_by(f32::total_cmp);
+        let cast = g
+            .active
+            .iter()
+            .map(|&id| &g.actors[id])
+            .filter_map(|a| {
+                let Kind::Revenant(b) = a.kind else { return None };
+                if a.windup <= 0. || !a.alive() || a.ally_target.is_some() || !a.can_see {
+                    return None;
+                }
+                let d = p - a.pos.flat();
+                let lane = heading(a.yaw);
+                let (label, tint) = match b {
+                    _ if a.charge_attack() && d.dot(lane) > 3. && lane.perp_dot(d).abs() < 2.9 => {
+                        ("CHARGE    /    SIDESTEP", RED)
+                    }
+                    Biome::Glassfall if lane.perp_dot(d).abs() < 0.85 => ("PRISM EYE    /    SIDESTEP", ICE),
+                    Biome::Marrow if d.length_squared() < 26. * 26. => ("BONE LEECH    /    TAKE COVER", RED),
+                    _ => return None,
+                };
+                Some((a.windup, (label, a.windup / b.foe().windup, tint)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
         let warning = if let Some(t) = sleigh {
             Some(("BLACK SLEIGH    /    SIDESTEP", t / 2.44, RED))
         } else if let Some(t) = powder {
             Some(("POWDER    /    MOVE AWAY", t / 1.15, RED))
         } else if let Some(h) = danger {
-            Some((
-                if h.cold { "FRACTURING ICE    /    MOVE" } else { "FALLING FIRE    /    MOVE" },
-                h.remaining / h.duration,
-                if h.cold { ICE } else { RED },
-            ))
+            let (name, color) = match h.element {
+                Element::Ice => ("FRACTURING ICE    /    MOVE", ICE),
+                Element::Fire => ("FALLING FIRE    /    MOVE", RED),
+                Element::Spores => ("SPORES    /    MOVE", 0xc1ec66ff),
+            };
+            Some((name, h.remaining / h.duration, color))
         } else if let Some(id) = g.nearest_boss
             && g.actors[id].kind == Kind::Huntsman
             && g.actors[id].windup > 0.
@@ -310,7 +367,7 @@ impl Ui {
         {
             Some(("ANTLER CHARGE    /    DODGE", g.actors[id].windup / 0.76, RED))
         } else {
-            None
+            cast.map(|(_, warning)| warning)
         };
         if let Some((name, remain, color)) = warning {
             let y = if g.banner.is_some() && !focus { 288. } else { 165. };
@@ -363,6 +420,107 @@ impl Ui {
         {
             let k = c.key(722., 569., b.name(Bind::Heal), RED);
             c.bold(736. + k, 569., "Use medkit", 19., IVORY);
+        }
+    }
+    /// Also used to align the direct touch target with the rendered row.
+    pub(crate) fn power_row(&self, g: &Game) -> Option<f32> {
+        if (g.motion.mounted || g.motion.gliding) && g.run.power.cooldown == 0. {
+            None
+        } else if g.dungeon.is_some() && g.run.squad.is_none() && g.run.beacon_cooldown <= 0. {
+            Some(167.)
+        } else {
+            Some(212.)
+        }
+    }
+    fn class_status(&self, c: &mut Canvas, b: &Bindings, g: &Game) {
+        let r = &g.run;
+        let class = r.class;
+        let gain = &g.gain;
+        let y = if self.touch { 0.18 * c.screen.y } else { 51. };
+        let highlight = if gain.remaining > 0. && gain.levels > 0 { TEAL } else { GOLD };
+        c.fade(v(1219., y - 23.), v(349., 85.), alpha(INK, 0.), alpha(INK, 0.76), true);
+        c.icon(super::classes::insignia(class), v(1303., y), 13., highlight);
+        c.label(1329., y, &class.name().to_uppercase(), 17., IVORY);
+        c.right(1540., y, &format!("Lv {}", r.level()), 22., highlight);
+        bar(c, v(1291., y + 22.), v(249., 4.), r.progress(), highlight);
+        c.right(1540., y + 44., &format!("{}  /  {XP_PER_LEVEL} XP", r.xp % XP_PER_LEVEL), 17., SILVER);
+        if gain.remaining > 0. {
+            c.bold(
+                1292.,
+                y + 44.,
+                &format!("+{} XP", gain.amount),
+                19.,
+                alpha(highlight, gain.remaining.min(1.)),
+            );
+            if gain.levels > 0 && !self.touch {
+                let old = Growth::at(r.level() - gain.levels);
+                let now = r.growth();
+                let k = gain.remaining.min(1.);
+                let damage = (now.damage - old.damage) * 100.;
+                let hp = super::classes::extra_hp(now.health - old.health);
+                let guard = (now.protection - old.protection) * 100.;
+                let delta = if guard >= 0.1 {
+                    format!("+{damage:.1}% damage    /    {hp} HP    /    +{guard:.1}% protection")
+                } else if guard >= 0.013 {
+                    format!("+{damage:.2}% damage    /    {hp} HP    /    +{guard:.2}% protection")
+                } else {
+                    format!("Level {}    /    Gear improved", r.level())
+                };
+                let x = 1527. - c.width(&delta, Face::Bold, 17., 0.);
+                c.fade(
+                    v(x - 64., y + 66.),
+                    v(1568. - x + 64., 43.),
+                    alpha(INK, 0.),
+                    alpha(INK, 0.84 * k),
+                    true,
+                );
+                c.rect(1538., y + 68., 2., 39., alpha(TEAL, k));
+                c.bold(x, y + 87., &delta, 17., alpha(TEAL, k));
+            }
+        } else if r.points() > 0 {
+            let text = if self.touch {
+                format!("Pack   /   {} SP", r.points())
+            } else {
+                format!("K   /   {} SP", r.points())
+            };
+            c.bold(1292., y + 44., &text, 17., GOLD);
+        } else {
+            c.text(
+                1292.,
+                y + 44.,
+                if self.touch { "Pack   /   Skills" } else { "K   /   Skills" },
+                17.,
+                SILVER,
+            );
+        }
+        let p = r.power;
+        let Some(y) = self.power_row(g) else { return };
+        let (col, left, fraction) = if p.active > 0. {
+            (TEAL, p.active, p.active / class.duration(r.level()))
+        } else if p.cooldown > 0. {
+            (SILVER, p.cooldown, 1. - p.cooldown / class.cooldown(r.level()))
+        } else {
+            (GOLD, 0., 1.)
+        };
+        c.fade(
+            v(31., y - 19.),
+            v(338., 39.),
+            alpha(INK, 0.77),
+            alpha(INK, if left > 0. { 0.49 } else { 0. }),
+            true,
+        );
+        c.icon(super::classes::insignia(class), v(56., y), 12., col);
+        let width = c.key(80., y, b.name(Bind::Ability), col);
+        c.bold(91. + width, y, class.ability(), 19., if left == 0. { IVORY } else { col });
+        if left > 0. {
+            c.right(
+                354.,
+                y,
+                &format!("{}  {:.0}s", if p.active > 0. { "Active" } else { "Wait" }, left.ceil()),
+                18.,
+                col,
+            );
+            bar(c, v(31., y + 19.), v(338., 3.), fraction.clamp(0., 1.), col);
         }
     }
     fn support_status(&self, c: &mut Canvas, b: &Bindings, g: &Game) {
@@ -516,7 +674,9 @@ impl Ui {
                 (
                     "LIBERATE",
                     s.name,
-                    if n > 0 {
+                    if n == 1 {
+                        "1 defender remains".into()
+                    } else if n > 0 {
                         format!("{n} defenders remain")
                     } else {
                         format!("Sever the soul bell   /   {}", b.name(Bind::Use))
@@ -599,12 +759,23 @@ impl Ui {
             } else {
                 "LIBERATE"
             };
-            (
-                tag,
-                r.target_name(),
-                format!("{}     /     {} of 4 seals", distance(delta.length()), r.seals()),
-                GOLD,
-            )
+            let goal = match r.waypoint {
+                Some(Waypoint::Site(i)) => Some(i),
+                None => Some(track),
+                _ => None,
+            };
+            let mut info = format!("{}    /    {} of 4 seals", distance(delta.length()), r.seals());
+            let mut tint = GOLD;
+            if let Some(i) = goal
+                && !r.free[i]
+            {
+                let challenge = SITES[i].challenge(r.veteran);
+                info.push_str(&format!("    /    Lv {challenge}"));
+                if challenge >= r.level() + DANGEROUS_GAP {
+                    tint = RED;
+                }
+            }
+            (tag, r.target_name(), info, tint)
         };
         c.fade(v(21., 24.), v(425., 121.), alpha(INK, 0.71), alpha(INK, 0.), true);
         let icon = if here.is_some() {
@@ -745,9 +916,12 @@ impl Ui {
         }
         for stall in &w.shops {
             let d = stall.counter().flat().distance(p);
+            // On phones the weapon switch and sight controls sit over
+            // the top of Ivar's stall when looking out from spawn.
+            let height = if self.touch { 3.1 } else { 3.78 };
             if g.run.free[stall.site]
                 && (3.4..95.).contains(&d)
-                && let Some(q) = xy(stall.pos + Vec3::Y * 3.78)
+                && let Some(q) = xy(stall.pos + Vec3::Y * height)
                 && clear_of_speaker(q)
                 && (130.0..1470.).contains(&q.x)
                 && (145.0..762.).contains(&q.y)
@@ -1047,10 +1221,10 @@ impl Ui {
         let col = if r.hp < 36. { RED } else { IVORY };
         c.icon(Glyph::Cross, v(251., 764.), 12., col);
         c.bold(272., 764., &format!("{:.0}", r.hp.ceil()), 29., col);
-        c.text(327., 765., &format!("/ {:.0}", r.max_hp()), 20., SILVER);
-        if r.suit().reduction > 0 {
+        c.text(327., 765., &format!("/ {:.0}", r.max_hp().ceil()), 20., SILVER);
+        if r.suit().reduction > 0. {
             c.icon(Glyph::Shield, v(417., 765.), 10., TEAL);
-            c.bold(437., 765., &format!("{}%", r.suit().reduction), 20., TEAL);
+            c.bold(437., 765., &format!("{:.1}%", r.suit().reduction), 19., TEAL);
         }
         bar(c, v(241., 791.), v(242., 10.), r.hp / r.max_hp(), 0xc03131ff);
         bar(c, v(241., 811.), v(242., 4.), g.motion.stamina / 100., if r.tea > 0. { GOLD } else { TEAL });
@@ -1068,11 +1242,11 @@ impl Ui {
                 x += c.width(&text, Face::Bold, 17., 0.) + 16.;
             }
         }
-        if r.points() > 0 {
-            if self.touch {
-                c.center(800., 783., &format!("Pack    /    {} skill points", r.points()), 22., GOLD);
-            } else {
-                c.right(1541., 57., &format!("K    /    {} skill points", r.points()), 18., GOLD);
+        if let Some(gun) = r.power.gun {
+            let q = at(gun.pos.flat());
+            if q.distance(radar) < 78. {
+                c.disk(q, 8., INK);
+                c.icon(Glyph::Bolt, q, 7., TEAL);
             }
         }
         if g.motion.mounted || g.motion.gliding {
@@ -1152,7 +1326,7 @@ fn bar(c: &mut Canvas, p: Vec2, size: Vec2, progress: f32, col: Color) {
     c.rect(p.x, p.y, size.x, size.y, 0x464548d9);
     c.rect(p.x, p.y, size.x * progress.clamp(0., 1.), size.y, col);
 }
-fn reticle(c: &mut Canvas, g: &Game, scope: bool) {
+fn reticle(c: &mut Canvas, g: &Game, scope: bool, pad: Vec2) {
     let r = if scope { 381. } else { 422. };
     for j in 0..128 {
         let a = heading(j as f32 * TAU / 128.);
@@ -1173,7 +1347,14 @@ fn reticle(c: &mut Canvas, g: &Game, scope: bool) {
         }
     }
     c.disk(CENTER, 2.5, RED);
-    c.label(60., 66., if scope { "SCOPE" } else { "BINOCULARS" }, 19., GOLD);
-    c.text(60., 106., if scope { g.run.gun().name } else { "Look at a target to mark it." }, 20., SILVER);
-    c.right(1526., 814., &format!("{:.1} x", g.zoom()), 25., GOLD);
+    c.translated(-pad, |c| {
+        c.label(60., 66., if scope { "SCOPE" } else { "BINOCULARS" }, 19., GOLD);
+        c.text(60., 106., if scope { g.run.gun().name } else { "Look at a target to mark it." }, 20., SILVER);
+        if scope {
+            let id = g.run.weapon();
+            let spare = if id == 1 { "INF".to_owned() } else { g.run.spare[id].to_string() };
+            c.bold(60., 141., &format!("{}   /   {spare} rounds", g.run.mag[id]), 19., IVORY);
+        }
+    });
+    c.translated(pad, |c| c.right(1526., 814., &format!("{:.1} x", g.zoom()), 25., GOLD));
 }

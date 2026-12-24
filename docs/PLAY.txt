@@ -8,7 +8,7 @@ Click Begin campaign and allow mouse capture. Esc releases it. C crouches.
 The web game saves in this browser's site data. Clearing that data removes
 your web saves. The desktop game has separate saves.
 On a touchscreen, turn to landscape. Move with the stick, swipe to look,
-drag the bullet to fire, and tap Pack for equipment and skills.
+drag the bullet to fire, and tap Pack for equipment, skills and Power.
 
 From source, use just run for desktop or just web for a local web server.
 
@@ -16,13 +16,36 @@ For desktop packages, extract the archive. On Windows, open Darkpole.exe.
 On Linux, run ./darkpole in this folder. The game plays offline with a keyboard and mouse. It needs
 a graphics driver with 3D acceleration. All game assets are in the executable.
 
+CHOOSE YOUR CLASS
+
+Before your first campaign, press Tab, pick 1, 2 or 3 and press Enter.
+You can also change class with K then Tab while on foot at Last Hearth
+or a liberated settlement outside combat. You keep your XP and gear.
+
+  1  Soldier    Aim on the move. Rally reloads your weapon, restores stamina
+                and gives you ten seconds of faster fire and extra protection.
+  2  Marksman   Use the scoped Vigil DMR for headshots. Dead calm tags enemies
+                in sight. Aim to pierce shields and deal extra damage.
+  3  Engineer   Pack stronger explosives. Plant your Sentry on clear ground.
+                It covers a 48 m radius, even inside the vaults.
+
+Press Y on foot to use your power. On a touchscreen, tap the Power row at
+the top left or choose Power in the Pack.
+The timer below the laser beacon shows when you can use it again.
+
+Every 260 XP improves your weapons, maximum health and armour. Take a
+skill point for each of the first 15 levels gained. Your class gains perks
+at levels 5, 12, 25 and 40. Older campaigns start as Soldier at your saved
+level. Choose another class in Skills at a free settlement.
+
 YOUR FIRST SORTIE
 
 Press Enter to begin. Move with W A S D and look with the mouse. The captain
 beside the fire is Yrsa. Press E to talk to her. The chest beside Ivar's
 shop on your right brings you to 90 scrap. Try Courier mail for 80 scrap
 or an Icicle machine pistol for 85. Head north through the gate.
-Briar's End lies to the northwest.
+Briar's End lies to the northwest in Lanternwood. Watch the Lamp hunter's
+lantern. When it lights up, move sideways to dodge the fan of bolts.
 
 Look for the blue snowmobile marker in Last Hearth or near any town gate.
 Use E to get on and off. W drives forward, S reverses, and the mouse or A/D
@@ -56,7 +79,9 @@ defend that spot for 45 seconds and ride away. The beacon then needs two
 minutes to recharge. The snowmobile is loud enough to alert the garrison.
 
 Choose any region. Free its three towns and kill its warden. Break all four
-seals to face Santa at the Crown of Midnight.
+seals to face Santa at the Crown of Midnight. M then N opens Biomes & foes.
+Check the area level and local enemy before you travel. Red means the area
+is six or more levels above you. You can still go there.
 
 For an aerial approach, zoom in on the atlas and find an eye icon. Press E at
 the ladder to survey the valley. On the platform, face the way you want to go
@@ -76,7 +101,10 @@ QUICK KEYS
   E / V           Ride a nearby snowmobile / call the iron sled in the open
   T               Find your first captive, then call or dismiss your ranger
   L               Aim or put away the laser beacon. Left click to call backup.
+  Y               Use Rally, Dead calm or Sentry
+  K then Tab      Check level bonuses and class perks, or change class
   M               Atlas. Click to mark. Right click on a friendly site to travel.
+  M then N        Inspect 13 snowfields and their foes. Enter marks a town.
   M then G        Mark the shop in a selected free town or Last Hearth
   M then B        Mark the selected town's snowmobile, even after parking
   M then V        Browse quest sites. Tab cycles and Enter marks one.

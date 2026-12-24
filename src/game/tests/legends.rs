@@ -108,9 +108,9 @@ fn legendary_attacks_charge_blink_burn_and_shake_the_ground() {
         assert_eq!(g.actors[id].attack_count, 1);
         match r {
             0 => assert!(g.actors[id].charge > 0. && g.hazards.is_empty()),
-            1 => assert!(g.actors[id].pos.distance(origin) > 9. && g.hazards[0].cold),
-            2 => assert!(g.actors[id].charge > 0. && !g.hazards[0].cold),
-            _ => assert!(g.hazards.len() == 4 && g.hazards.iter().all(|h| h.cold)),
+            1 => assert!(g.actors[id].pos.distance(origin) > 9. && g.hazards[0].element == Element::Ice),
+            2 => assert!(g.actors[id].charge > 0. && g.hazards[0].element == Element::Fire),
+            _ => assert!(g.hazards.len() == 4 && g.hazards.iter().all(|h| h.element == Element::Ice)),
         }
         advance(&mut g, Controls::default(), 470);
         assert!(g.run.valid(w));

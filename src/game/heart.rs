@@ -44,7 +44,7 @@ impl Game {
         }
         let Some(a) = self.actors.iter_mut().find(|a| a.kind == Kind::Santa) else { return };
         a.pos = w.ground(a.home);
-        a.hp = a.kind.hp() * 0.238;
+        a.hp = a.max_hp() * 0.238;
         a.phase = 2;
         a.burn = 0.;
         a.slow = 0.;
@@ -89,7 +89,11 @@ impl Game {
         }
         self.run.heart = None;
         self.run.stats.slain += 1;
-        let (xp, scrap) = Kind::Santa.reward();
+        let (xp, scrap) = self
+            .actors
+            .iter()
+            .find(|a| a.kind == Kind::Santa)
+            .map_or_else(|| Kind::Santa.reward(), Actor::reward);
         self.run.scrap += scrap;
         self.xp(xp);
         self.liberate(CITADEL);

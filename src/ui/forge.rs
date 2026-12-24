@@ -14,7 +14,11 @@ impl Ui {
     }
     pub fn scene(&self, w: &World, g: &Game, cam: Camera) -> crate::render::Scene {
         use crate::render;
-        if let Conversation(n) = self.page {
+        if self.page == Classes {
+            render::class_preview(cam.aspect, self.time, CLASSES[self.selected])
+        } else if self.page == Biomes {
+            render::enemy_portrait(cam.aspect, self.time, BIOMES[self.selected])
+        } else if let Conversation(n) = self.page {
             render::conversation(w, g, cam, self.time, n)
         } else if self.page == Hunts {
             render::hunt_portrait(cam.aspect, self.time, self.selected)
@@ -58,7 +62,7 @@ impl Ui {
                 }
                 g.save_due = true;
                 g.cue(Sound::Reload);
-                self.hint(format!("{}    /    {} fitted", WEAPONS[id].name, kit.name()));
+                self.hint(format!("{}    /    {} fitted", g.run.issued(id).name, kit.name()));
             }
             Err(hint) => {
                 self.hint(hint);
@@ -112,7 +116,7 @@ impl Ui {
         let kit = self.preview_kit();
         let gun = run.fitted(id, kit);
         let base = run.configured(id);
-        let w = WEAPONS[id];
+        let w = run.issued(id);
         let start = -c.origin;
         c.fade(start, v(c.screen.x, c.origin.y + 261.), INK, alpha(INK, 0.), false);
         c.fade(v(start.x, 644.), v(c.screen.x, c.origin.y + 256.), alpha(INK, 0.), INK, false);
