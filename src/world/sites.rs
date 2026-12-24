@@ -1,6 +1,10 @@
 use glam::{Vec2, vec2};
 
 pub const HOME: usize = 0;
+pub const RUNE_OFFSET: Vec2 = vec2(-1.9, -2.);
+pub const WRECK_OFFSET: Vec2 = vec2(-2.5, -82.);
+pub const COURIER_HULL: Vec2 = vec2(WRECK_OFFSET.x - 2., WRECK_OFFSET.y);
+pub const COURIER_YAW: f32 = 0.52;
 pub const CITADEL: usize = 17;
 pub const SITE_COUNT: usize = CITADEL + 1;
 pub const TOWNS: usize = 12;

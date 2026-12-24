@@ -95,7 +95,7 @@ fn boosted_iron_sled_and_rocket_can_each_break_the_carriage() {
         } else {
             g.motion.velocity = f.at(0.) * 51.;
             g.run.yaw = bearing(f);
-            g.motion.mounted = true;
+            riding(&mut g, Tier::Reaver);
             input.movement = Vec2::Y;
             input.sprint = true;
         }

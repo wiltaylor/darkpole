@@ -25,7 +25,7 @@ pub use heart::*;
 mod interact;
 mod movement;
 mod snowmobile;
-pub use snowmobile::Snowmobile;
+pub use snowmobile::*;
 mod quests;
 pub use quests::*;
 mod rescue;
@@ -64,7 +64,6 @@ pub struct Controls {
     pub hold_grenade: bool,
     pub bait: bool,
     pub hold_bait: bool,
-    pub mount: bool,
     pub command_scout: bool,
     pub beacon: bool,
     pub ability: bool,
@@ -139,6 +138,8 @@ pub enum Signal {
     Cook,
     Shop(usize),
     Quest(usize),
+    Machinist,
+    Hire(usize),
     Death,
     Victory,
 }
@@ -245,7 +246,6 @@ pub struct Motion {
     pub stamina: f32,
     pub slowing: f32,
     pub collision: f32,
-    pub parked: Option<(Vec3, f32)>,
     pub shield: f32,
 }
 #[derive(Default)]
@@ -324,6 +324,15 @@ impl Game {
         for &alarm in &run.raised {
             if let PointKind::Alarm(i) = w.points[alarm].kind {
                 run.resistance[i] = Resistance::Reinforced;
+            }
+        }
+        // A pre-quest save may have a free machine on the road.
+        // Keep the hunter at their checkpoint and return that fleet to town.
+        if !run.cold_start.complete() {
+            run.snowmobiles = Default::default();
+            run.fleet = Default::default();
+            if matches!(run.waypoint, Some(Waypoint::Snowmobile(..))) {
+                run.waypoint = Some(Waypoint::ColdStart);
             }
         }
         let actors = populate(w, &run);
@@ -540,7 +549,14 @@ impl Game {
         self.physics(w, dt);
         self.race_sleighs(w, dt);
         self.heartbeat(w, dt);
-        self.update_interactions(w, input.interact && !input.mount);
+        self.update_interactions(w, input.interact);
+        if input.reload
+            && !input.interact
+            && self.signal == Signal::None
+            && let Some(id) = self.exchange_bay(w)
+        {
+            self.signal = Signal::Hire(id);
+        }
         self.contracts();
         let hp = self.run.max_hp();
         if self.run.hp <= 0. {
@@ -638,7 +654,14 @@ impl Game {
             self.enter_biome(area);
         }
         if self.run.waypoint.is_some_and(|wp| {
-            !matches!(wp, Waypoint::Tithe(_) | Waypoint::Hunt(..) | Waypoint::Quest(..) | Waypoint::Location(_))
+            !matches!(
+                wp,
+                Waypoint::ColdStart
+                    | Waypoint::Tithe(_)
+                    | Waypoint::Hunt(..)
+                    | Waypoint::Quest(..)
+                    | Waypoint::Location(_)
+            )
         }) && self.run.target().distance(p)
             < if matches!(self.run.waypoint, Some(Waypoint::Shop(..) | Waypoint::Snowmobile(..))) {
                 3.
@@ -684,7 +707,7 @@ impl Game {
         self.recall_squad();
         self.run.power.end();
         if let Some(id) = self.run.driving() {
-            self.run.snowmobiles[id] = Snowmobile::InTown;
+            self.run.return_to_pool(id);
         }
         self.return_king(w);
         for &id in &self.active {

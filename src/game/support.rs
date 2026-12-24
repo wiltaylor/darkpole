@@ -64,9 +64,7 @@ impl Laser {
         let range = w.ray(eye, dir, BEACON_RANGE);
         let point = eye + dir * range;
         let mark = point.flat();
-        let parked = || {
-            g.run.parked_machines(w).map(|(_, p, _)| p.flat()).chain(g.motion.parked.map(|(pos, _)| pos.flat()))
-        };
+        let parked = || g.run.parked_machines(w).map(|(_, p, _)| p.flat());
         let residents = || w.allies.iter().filter(|a| g.run.free[a.site]).map(|a| a.pos);
         let landing = if w.dungeon_at(g.run.pos).is_some() {
             Err("Frostguard needs open sky")

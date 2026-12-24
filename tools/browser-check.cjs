@@ -15,6 +15,7 @@ const shop = args.includes("--shop");
 const quests = args.includes("--quests");
 const classes = args.includes("--classes");
 const levels = args.includes("--levels");
+const vehicles = args.includes("--vehicles");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
@@ -27,12 +28,35 @@ const ready = async page => {
   assert.equal(await page.locator("canvas").count(), 1);
 };
 
-async function resume(page) {
-  await page.bringToFront();
-  await page.mouse.click(200, 367);
+const onScreen = (page, name) => page.waitForSelector('canvas[data-screen="' + name + '"]', {timeout});
+const menuClick = (page, x, y) =>
+  touch
+    ? page.touchscreen.tap(422 + ((x - 800) * 390) / 900, (y * 390) / 900)
+    : page.mouse.click(x * 0.8, y * 0.8);
+
+async function inWorld(page) {
+  await onScreen(page, "Play");
+  if (touch) return;
   await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
   if (await page.isVisible("#grab")) await page.click("#resume");
   await wait(page, () => document.pointerLockElement);
+}
+
+async function resume(page) {
+  await page.bringToFront();
+  await onScreen(page, "Title");
+  let start = [250, 459];
+  await menuClick(page, ...start);
+  await page.waitForSelector('canvas:is([data-screen="Classes"],[data-screen="Play"])', {timeout});
+  if ((await page.locator("canvas").getAttribute("data-screen")) === "Classes") {
+    await menuClick(page, 312, 386);
+    await page.waitForTimeout(300);
+    assert.equal(await read(page), null);
+    start = [800, 755];
+    await menuClick(page, ...start);
+  }
+  await inWorld(page);
+  return start.map(n => n * 0.8);
 }
 
 async function desktopTest(page) {
@@ -88,12 +112,7 @@ async function shopTest(page) {
   const screen = name => page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
   const interact = () => touch ? pad("use").tap() : page.keyboard.press("e");
   const tap = (x, y) => page.touchscreen.tap(422 + (x - 800) * 390 / 900, y * 390 / 900);
-  if (touch) {
-    await page.touchscreen.tap(195, 198);
-    await screen("Play");
-  } else {
-    await resume(page);
-  }
+  await resume(page);
   const initial = await read(page);
   assert.equal(initial.scrap, 30);
   assert.equal(initial.armour.worn, "Watch");
@@ -175,7 +194,7 @@ async function shopTest(page) {
 // Follow a complete rotation in real gameplay time, including an attempted
 // duplicate call, checkpoint restoration and the two-minute cooldown.
 async function beaconTest(page) {
-  await resume(page);
+  const start = await resume(page);
   const initial = await read(page);
   await page.keyboard.press("l");
   await page.mouse.down();
@@ -183,10 +202,10 @@ async function beaconTest(page) {
   await page.waitForTimeout(280);
   assert.equal((await read(page)).squad, null, "Cannot mark the skyline");
   // Playwright's Firefox sends every locked move relative to the viewport
-  // centre. Chromium sends the displacement from the title-screen click.
+  // centre. Chromium sends the displacement from the final menu click.
   // Send one downward movement to mark the road ten metres ahead.
   const {width, height} = page.viewportSize();
-  const [x, y] = firefox ? [width / 2, height / 2] : [200, 367];
+  const [x, y] = firefox ? [width / 2, height / 2] : start;
   await page.mouse.move(x, y + 109);
   await page.mouse.down();
   await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
@@ -230,7 +249,7 @@ async function beaconTest(page) {
 async function touchTest(page) {
   const screen = name => page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
   const pad = name => page.locator('[data-pad="' + name + '"]');
-  await page.touchscreen.tap(195, 198);
+  await resume(page);
   await screen("Play");
   const initial = await read(page);
   const bounds = await pad("fire").boundingBox();
@@ -277,6 +296,211 @@ async function touchTest(page) {
   assert.notDeepEqual(paused.pos, initial.pos);
 }
 
+// Walk out of the fortress and back with the starter. The armed models
+// use a staged high-level hunter in this isolated browser profile.
+async function vehicleTest(page) {
+  const pad = action => page.locator('[data-pad="' + action + '"]');
+  const use = () => (touch ? pad("use").tap() : page.keyboard.press("e"));
+  const menu = async (k, x, y) => {
+    if (touch) await menuClick(page, x, y);
+    else await page.keyboard.press(k);
+    await page.waitForTimeout(190);
+  };
+  const checkpoint = async () => {
+    const old = await read(page);
+    await page.keyboard.press("F5");
+    await page.waitForFunction(
+      t => JSON.parse(localStorage.getItem("darkpole/campaign.json")).seconds > t,
+      old.seconds,
+      {timeout},
+    );
+    return read(page);
+  };
+  const reload = async () => {
+    await page.reload();
+    await ready(page);
+    await resume(page);
+    await page.waitForTimeout(250);
+  };
+  async function walk(axis, goal) {
+    let run = await checkpoint();
+    for (let i = 0; i < 9; ++i) {
+      const d = goal - run.pos[axis];
+      if (Math.abs(d) < 0.53) return;
+      const k = axis === 0 ? (d > 0 ? "d" : "a") : d > 0 ? "s" : "w";
+      await page.keyboard.down(k);
+      await page.waitForTimeout(Math.max(60, (Math.abs(d) * 1000) / 5.62));
+      await page.keyboard.up(k);
+      await page.waitForTimeout(330);
+      run = await checkpoint();
+    }
+    assert.fail("Missed " + goal + " at " + run.pos);
+  }
+  await resume(page);
+  const initial = await read(page);
+  assert.equal(initial.cold_start, "Available");
+  assert.equal(await pad("sled").count(), 0);
+  await page.keyboard.press("v");
+  await page.waitForTimeout(300);
+  assert.deepEqual((await checkpoint()).snowmobiles, Array(13).fill("InTown"));
+  await walk(2, 2160.5);
+  await use();
+  await onScreen(page, "Machinist");
+  await menu("Escape", 1357, 789);
+  await inWorld(page);
+  assert.equal((await checkpoint()).cold_start, "Available");
+  await use();
+  await onScreen(page, "Machinist");
+  await menu("Enter", 973, 789);
+  await inWorld(page);
+  const accepted = await checkpoint();
+  assert.equal(accepted.cold_start, "Searching");
+  assert.equal(accepted.waypoint, "ColdStart");
+  await walk(0, -1.7);
+  await walk(2, 2080.6);
+  await use();
+  await page.waitForTimeout(250);
+  assert.equal((await checkpoint()).cold_start, "Recovered");
+  await reload();
+  assert.equal((await checkpoint()).cold_start, "Recovered");
+  await walk(2, 2160.6);
+  await use();
+  await onScreen(page, "Machinist");
+  await menu("Enter", 973, 789);
+  await inWorld(page);
+  const paid = await checkpoint();
+  assert.equal(paid.cold_start, "Complete");
+  assert.equal(paid.scrap, initial.scrap + 25);
+  assert.equal(paid.xp, initial.xp + 65);
+  console.log("Cold Start completed", paid.scrap, "scrap", paid.xp, "XP");
+  await walk(2, 2164.1);
+  await walk(0, 3.4);
+  await use();
+  await onScreen(page, "Hire(0)");
+  await menu("4", 267, 613);
+  await menu("Enter", 1262, 782);
+  await onScreen(page, "Hire(0)");
+  assert.equal((await read(page)).scrap, paid.scrap);
+  await menu("Escape", 145, 861);
+  await inWorld(page);
+  const eligible = await checkpoint();
+  assert.equal(eligible.scrap, paid.scrap);
+  await use();
+  await onScreen(page, "Hire(0)");
+  await menu("Enter", 1262, 782);
+  await inWorld(page);
+  await page.keyboard.press("v");
+  await page.waitForTimeout(220);
+  const hired = await checkpoint();
+  assert.equal(hired.scrap, paid.scrap - 25);
+  assert.equal(hired.fleet[0].tier, "Rook");
+  assert.equal(hired.fleet[0].hp, 100);
+  assert.equal(hired.snowmobiles[0], "Riding");
+  if (touch) {
+    assert.equal(await pad("fire").isVisible(), false);
+    assert.equal(await pad("use").textContent(), "Park");
+    assert.equal(await pad("reload").textContent(), "Pool");
+    await pad("crouch").tap();
+    assert.equal(await pad("crouch").getAttribute("class"), "on");
+  }
+  await use();
+  await page.waitForTimeout(240);
+  assert.ok((await checkpoint()).snowmobiles[0].Parked);
+  if (touch) {
+    assert.equal(await pad("fire").isVisible(), true);
+    assert.equal(await pad("use").textContent(), "Use");
+    assert.equal(await pad("crouch").evaluate(e => e.classList.contains("on")), false);
+  }
+  await reload();
+  await use();
+  await page.waitForTimeout(240);
+  const remounted = await checkpoint();
+  assert.equal(remounted.snowmobiles[0], "Riding");
+  assert.equal(remounted.scrap, hired.scrap);
+  const exchange = () => (touch ? pad("reload").tap() : page.keyboard.press("r"));
+  await exchange();
+  await onScreen(page, "Hire(0)");
+  await menu("Enter", 1262, 782);
+  await onScreen(page, "Hire(0)");
+  await menu("Escape", 145, 861);
+  await inWorld(page);
+  assert.equal((await checkpoint()).scrap, hired.scrap);
+  for (const [i, tier, hull, price] of [
+    [2, "Harrier", 235, 105],
+    [3, "Reaver", 330, 170],
+  ]) {
+    const hunter = {...(i === 2 ? eligible : remounted), xp: 2600, scrap: price};
+    await page.addInitScript(
+      ([k, tier, run]) => {
+        if (sessionStorage.getItem(tier)) return;
+        sessionStorage.setItem(tier, "1");
+        localStorage.setItem(k, JSON.stringify(run));
+      },
+      [key, tier, hunter],
+    );
+    await reload();
+    if (i === 2) await use();
+    else await exchange();
+    await onScreen(page, "Hire(0)");
+    await menu(String(i + 1), 305, 252 + i * 122);
+    await menu("Enter", 1262, 782);
+    await inWorld(page);
+    const armed = await checkpoint();
+    assert.equal(armed.scrap, 0);
+    assert.equal(armed.fleet[0].tier, tier);
+    assert.equal(armed.fleet[0].hp, hull);
+    const session = touch ? await page.context().newCDPSession(page) : null;
+    if (touch) {
+      // Continuous fire uses the same browser input as the on-screen button.
+      const box = await pad("fire").boundingBox();
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0}],
+      });
+    } else await page.mouse.down();
+    await page.waitForTimeout(1200);
+    const burst = await checkpoint();
+    if (touch) await session.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+    else await page.mouse.up();
+    assert.equal(burst.snowmobiles[0], "Riding");
+    assert.ok(burst.fleet[0].heat > 0.02);
+    assert.deepEqual(burst.mag, initial.mag);
+    assert.deepEqual(burst.spare, initial.spare);
+    console.log("Armed vehicle", tier, hull, "HP, burst heat", burst.fleet[0].heat);
+    await reload();
+    const restored = await checkpoint();
+    assert.equal(restored.fleet[0].tier, tier);
+    assert.equal(restored.scrap, 0);
+    if (touch && tier === "Reaver") {
+      // Remount from a crouch, accelerate through the gate and brake.
+      await use();
+      await page.waitForTimeout(240);
+      await pad("crouch").tap();
+      await use();
+      await page.waitForTimeout(240);
+      assert.equal(await pad("crouch").textContent(), "Brake");
+      assert.equal(await pad("crouch").evaluate(e => e.classList.contains("on")), false);
+      const finger = (type, y) =>
+        session.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: y ? [{x: 62, y, id: 1}] : [],
+        });
+      await finger("touchStart", 229);
+      await finger("touchMove", 148);
+      await page.waitForTimeout(1800);
+      await finger("touchEnd");
+      await pad("crouch").tap();
+      await page.waitForTimeout(550);
+      const stopped = await checkpoint();
+      assert.ok(stopped.pos[2] < restored.pos[2] - 15);
+      assert.equal(await pad("reload").isVisible(), false);
+      assert.equal(stopped.snowmobiles[0], "Riding");
+      assert.equal(stopped.scrap, 0);
+      console.log("Touch drive", Math.round(restored.pos[2] - stopped.pos[2]), "metres");
+    }
+  }
+}
+
 async function main() {
   if (beacon && touch) throw new Error("The full cooldown test uses desktop controls.");
   if (firefox && touch) throw new Error("The two-finger check requires Chromium's DevTools protocol.");
@@ -295,7 +519,8 @@ async function main() {
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
-    const test = levels ? levelTest
+    const test = vehicles ? vehicleTest
+      : levels ? levelTest
       : classes ? classTest
       : quests ? questTest
       : shop ? shopTest
@@ -316,12 +541,7 @@ async function questTest(page) {
   const pad = action => page.locator('[data-pad="' + action + '"]');
   const screen = name => page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
   const tap = (x, y) => page.touchscreen.tap(422 + (x - 800) * 390 / 900, y * 390 / 900);
-  const play = async () => {
-    if (touch) {
-      await page.touchscreen.tap(195, 198);
-      await screen("Play");
-    } else await resume(page);
-  };
+  const play = () => resume(page);
   const playing = async () => {
     if (touch) return screen("Play");
     await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
@@ -370,6 +590,8 @@ async function questTest(page) {
   delete legacy.stats.revenants;
   delete legacy.quests;
   delete legacy.snowmobiles;
+  delete legacy.cold_start;
+  delete legacy.fleet;
   legacy.visited[1] = legacy.free[1] = true;
   const town = {pos: [-251.6, 62.316334, 1824.5], seconds: 150, yaw: 3.054, pitch: -.15};
   await load("liberated", {...legacy, ...town});
@@ -385,10 +607,24 @@ async function questTest(page) {
   assert.deepEqual(taken.snowmobiles, Array(13).fill("InTown"));
   await pause();
 
-  await load("motor-pool", {...taken, pos: [-242.87, 62.316334, 1830.04], yaw: -2.5});
+  assert.equal(taken.cold_start, "Available");
+  const bay = {pos: [-242.87, 62.316334, 1830.04], yaw: -2.5};
+  await load("locked-pool", {...taken, ...bay});
   await use();
-  await page.waitForTimeout(300);
+  const locked = await checkpoint();
+  assert.equal(locked.waypoint, "ColdStart");
+  assert.equal(locked.scrap, taken.scrap);
+  assert.equal(locked.snowmobiles[1], "InTown");
+  await pause();
+
+  // The vehicles test plays through the actual unlock at Last Hearth.
+  await load("motor-pool", {...taken, ...bay, cold_start: "Complete"});
+  await use();
+  await onScreen(page,"Hire(1)");
+  await menuClick(page,1250,782);
+  await playing();
   const riding = await checkpoint();
+  assert.equal(riding.scrap, taken.scrap-25);
   assert.equal(riding.snowmobiles[1], "Riding");
   await page.keyboard.down("w");
   await page.waitForTimeout(1470);
@@ -550,41 +786,34 @@ async function questTest(page) {
 }
 
 // Choose an Engineer, deploy a sentry, mark a high-level biome and
-// change class at Last Hearth. Use only actions available in the game.
+// try to change class at Last Hearth. Use only actions available in the game.
 async function classTest(page) {
   const pad = name => page.locator('[data-pad="' + name + '"]');
-  const screen = async name => {
-    if (touch) await page.waitForSelector('#pad[data-screen="' + name + '"]', {state: "attached"});
-    else await wait(page, () => !document.pointerLockElement);
-  };
+  const screen = name => onScreen(page, name);
   const input = async (name, x, y) => {
     if (!touch) await page.keyboard.press(name);
-    else await page.touchscreen.tap(422 + (x - 800) * 390 / 900, y * 390 / 900);
+    else await page.touchscreen.tap(422 + ((x - 800) * 390) / 900, (y * 390) / 900);
     await page.waitForTimeout(280);
   };
-  const playing = async () => {
-    if (touch) return screen("Play");
-    await wait(page, () => document.pointerLockElement || !document.getElementById("grab").hidden);
-    if (await page.isVisible("#grab")) await page.click("#resume");
-    await wait(page, () => document.pointerLockElement);
-  };
-  const start = async () => {
-    if (touch) {
-      await page.touchscreen.tap(195, 198);
-      await playing();
-    } else await resume(page);
-  };
+  const playing = () => inWorld(page);
   const pack = async name => {
     await pad("pack").tap();
     await pad(name).tap();
   };
-  await input("Tab", 267, 713);
+  await input("Enter", 250, 459);
   await screen("Classes");
-  await input("3", 265, 487);
-  await input("Enter", 775, 758);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(240);
+  await screen("Classes");
+  await input("2", 800, 352);
+  await input("Escape", 122, 865);
   await screen("Title");
   assert.equal(await read(page), null);
-  await start();
+  await input("3", 540, 719);
+  await screen("Classes");
+  assert.equal(await read(page), null);
+  await input("Enter", 775, 758);
+  await playing();
   const initial = await read(page);
   assert.equal(initial.class, "Engineer");
   assert.equal(initial.power.gun, null);
@@ -614,39 +843,74 @@ async function classTest(page) {
   else await page.keyboard.press("k");
   await screen("Skills");
   await input("Tab", 730, 162);
-  await screen("Classes");
+  await screen("Progression");
   await input("2", 234, 365);
   await input("Enter", 795, 757);
+  await screen("Progression");
+  await input("Escape", 120, 867);
+  await screen("Skills");
+  await input("Escape", 120, 867);
   await playing();
-  const switched = await read(page);
-  assert.equal(switched.class, "Marksman");
-  assert.equal(switched.power.gun, null);
-  assert.equal(switched.power.active, 0);
-  assert.ok(switched.power.cooldown > 0 && switched.power.cooldown <= marked.power.cooldown);
-  assert.deepEqual(switched.mag, initial.mag);
-  assert.equal(switched.scrap, initial.scrap);
+  if (touch) await pad("pause").tap();
+  else await page.keyboard.press("Escape");
+  await screen("Pause");
+  const locked = await read(page);
+  assert.equal(locked.class, "Engineer");
+  assert.ok(locked.power.gun);
+  assert.ok(locked.power.cooldown > 0 && locked.power.cooldown <= marked.power.cooldown);
+  assert.deepEqual(locked.mag, initial.mag);
+  assert.equal(locked.scrap, initial.scrap);
   await page.reload();
   await ready(page);
-  await start();
+  await resume(page);
   if (touch) await pad("pause").tap();
   else await page.keyboard.press("Escape");
   await screen("Pause");
   const restored = await read(page);
-  assert.equal(restored.class, "Marksman");
-  assert.ok(restored.power.cooldown > 0 && restored.power.cooldown <= switched.power.cooldown);
+  assert.equal(restored.class, "Engineer");
+  assert.ok(restored.power.cooldown > 0 && restored.power.cooldown <= locked.power.cooldown);
   assert.deepEqual(restored.waypoint, marked.waypoint);
-  console.log("Sentry, snowfields, shared cooldown, class and save", restored.class, restored.waypoint);
+  console.log("Mandatory class, sentry, read-only progression and save", restored.class, restored.waypoint);
+
+  // Cancelling replacement must keep the first hunter and their world.
+  if (!touch) {
+    await input("ArrowUp");
+    await input("ArrowUp");
+  }
+  await input("Enter", 266, 683);
+  await screen("Title");
+  if (!touch) await input("ArrowDown");
+  await input("Enter", 246, 521);
+  await screen("Campaigns");
+  await input("n", 492, 736);
+  await screen("Classes");
+  await input("1", 310, 405);
+  await input("Enter", 800, 758);
+  await screen("Confirm");
+  await input("Enter", 790, 594); // Go back is selected by default.
+  await screen("Campaigns");
+  const preserved = await read(page);
+  assert.equal(preserved.class, "Engineer");
+  assert.deepEqual(preserved.waypoint, marked.waypoint);
+
+  // A second slot starts from the class lineup, with no default choice.
+  await input("ArrowDown", 309, 419);
+  await input("Enter", 234, 739);
+  await screen("Classes");
+  await input("2", 799, 391);
+  await input("Enter", 800, 758);
+  await playing();
+  const second = await page.evaluate(() => JSON.parse(localStorage.getItem("darkpole/slot-2/campaign.json")));
+  assert.equal(second.class, "Marksman");
+  assert.deepEqual(await read(page), preserved);
+  console.log("Separate campaigns", preserved.class, second.class);
 }
 
 // Leave the Lamp hunter alive in Briar's End. Start one point short
 // of level five, then use the actual sentry and checkpoint controls.
 async function levelTest(page) {
   const pad = name => page.locator('[data-pad="' + name + '"]');
-  const start = async () => {
-    if (!touch) return resume(page);
-    await page.touchscreen.tap(195, 198);
-    await page.waitForSelector('#pad[data-screen="Play"]', {state: "attached"});
-  };
+  const start = () => resume(page);
   await start();
   await page.keyboard.press("Escape");
   await wait(page, () => !document.pointerLockElement);

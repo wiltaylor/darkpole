@@ -77,6 +77,7 @@ impl Atlas {
     pub fn enter(&mut self, g: &Game) {
         self.selected = match g.run.waypoint {
             Some(Waypoint::Location(id)) => Target::Location(id),
+            Some(Waypoint::ColdStart) => Target::Site(HOME),
             Some(Waypoint::Quest(n, p)) => {
                 let q = g.run.quests[n];
                 if let Some(site) = q.destination {
@@ -541,7 +542,7 @@ impl Ui {
         if let Some(p) = a.project(g.run.target()) {
             c.rhombus(p, 21., 2.1, GOLD);
             c.rhombus(p, 24., 1., alpha(GOLD, 0.65));
-            if matches!(g.run.waypoint, Some(Waypoint::Snowmobile(..))) {
+            if matches!(g.run.waypoint, Some(Waypoint::Snowmobile(..) | Waypoint::ColdStart)) {
                 c.disk(p, 13., INK);
                 c.icon(Glyph::Snowmobile, p, 10., ICE);
             }
@@ -703,15 +704,23 @@ impl Ui {
                 Action::FindShop(Some(i)),
                 g.run.free[i],
             );
-            let parked = g.run.machine_position(w, i).is_some();
+            let locked = !g.run.cold_start.complete();
             self.command(
                 c,
                 v(x + 190., 536.),
                 196.,
                 "B",
-                if parked { "Snowmobile" } else { "Driving" },
+                if locked {
+                    "Cold Start"
+                } else if !g.run.free[i] {
+                    "Pool closed"
+                } else if g.run.driving_from(w, i) {
+                    "Motor pool"
+                } else {
+                    "Snowmobile"
+                },
                 Action::FindSnowmobile(i),
-                parked,
+                locked || g.run.free[i],
             );
         } else if !matches!(target, Target::Location(_)) {
             c.label(x, 565., "TRAVEL", 16., GOLD);

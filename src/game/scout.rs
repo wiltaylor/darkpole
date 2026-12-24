@@ -167,13 +167,14 @@ impl Game {
                 s.hp = (s.hp + dt * 13.).min(health);
             }
         }
+        let was_travelling = s.travelling;
         s.travelling = self.motion.mounted || self.motion.gliding;
         if s.travelling || s.down() {
             return;
         }
         let mut p = s.pos.flat();
         let behind = player - face * 3.5 + face.perp() * 2.4;
-        if p.distance_squared(player) > 64. * 64. {
+        if was_travelling || p.distance_squared(player) > 64. * 64. {
             p = w.safe_pos(behind, 0.52);
             s.pos = w.ground(p);
             s.route.clear();

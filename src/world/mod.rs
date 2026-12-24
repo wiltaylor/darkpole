@@ -71,7 +71,6 @@ pub enum Model {
     Bell,
     Beacon,
     Alarm,
-    Sled,
     Market,
     Anvil,
     Blood,
@@ -162,7 +161,7 @@ impl Model {
             Outcrop(_) => 880.,
             Gallery(_) | TombWall | Sarcophagus | Niche(_) => 145.,
             Stump | Grave | Fence | Torch | ArrowSign | Boxes | Gibbet | Stocks | Shrine | Keg | Stakes
-            | Barricade | Tent | Wagon | Cairn | Lamp | Altar | Market | Anvil | Fire | Chest | Idol | Sled
+            | Barricade | Tent | Wagon | Cairn | Lamp | Altar | Market | Anvil | Fire | Chest | Idol
             | Alarm => 222.,
             Woodpile | Tannery | Chimes | Fir | Pine | Snag | Rock | Rib | Palisade | Banner | Standard
             | Glacier => 560.,
@@ -276,6 +275,12 @@ pub struct World {
     pub hunt_paths: [[Vec2; 4]; 4],
 }
 impl World {
+    pub fn machinist(&self) -> usize {
+        self.allies
+            .iter()
+            .position(|a| a.site == HOME && a.given_name() == "Rune")
+            .expect("Last Hearth machinist")
+    }
     pub fn shop(&self, site: usize) -> Option<&Shop> {
         self.shops.iter().find(|s| s.site == site)
     }

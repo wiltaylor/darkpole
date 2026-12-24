@@ -1,49 +1,27 @@
 use super::*;
 use std::f32::consts::{FRAC_PI_2, PI};
 impl Game {
-    pub(super) fn toggle_sled(&mut self, w: &World) {
+    pub(super) fn dismount(&mut self, w: &World) {
         if self.motion.air {
-            self.message("Land before calling the sled");
+            self.message("Land before dismounting");
             return;
         }
-        if self.motion.mounted {
-            let side = heading(self.run.yaw).perp();
-            self.park(self.run.pos, self.run.yaw);
-            let p = self.run.pos.flat();
-            for q in [p - side * 1.52, p + side * 1.52, p + heading(self.run.yaw) * 2.3] {
-                if w.clear(q, 0.49) && w.sight(p, q) {
-                    self.run.pos = w.ground(q);
-                    break;
-                }
+        let side = heading(self.run.yaw).perp();
+        self.park(w, self.run.pos, self.run.yaw);
+        let p = self.run.pos.flat();
+        for q in [p - side * 1.52, p + side * 1.52, p + heading(self.run.yaw) * 2.3] {
+            if w.clear(q, 0.49) && w.sight(p, q) {
+                self.run.pos = w.ground(q);
+                break;
             }
-            self.motion.velocity *= 0.17;
-        } else {
-            if w.dungeon_at(self.run.pos).is_some() {
-                self.message("Return to the snow to call your sled");
-                return;
-            }
-            if let Some(Interaction::Drive(id)) = self.interaction(w) {
-                self.drive_machine(w, id);
-                return;
-            }
-            if !w.clear(self.run.pos.flat(), 0.76) || self.run.pos.y - w.height(self.run.pos.flat()) > 1. {
-                self.message("Find open ground to mount");
-                return;
-            }
-            self.motion.mounted = true;
-            self.motion.parked = None;
-            self.hands = Hands::default();
-            self.message("Iron sled    /    {look} to steer    /    {crouch} to brake");
         }
+        self.motion.velocity *= 0.17;
         self.cue(Sound::Click);
     }
     pub fn movement(&mut self, w: &World, input: Controls, dt: f32) {
-        if input.mount {
-            self.toggle_sled(w);
-        }
-        let machine = self.motion.mounted && self.run.driving().is_some();
+        let mounted = self.motion.mounted;
         let mut look_delta = input.look / self.zoom().powf(0.82);
-        if machine {
+        if mounted {
             // Carve with the keys or left thumbstick. Reverse steering
             // follows the ski angle, and mouse look still sets the heading.
             let direction = if input.movement.y < -0.1 { -1. } else { 1. };
@@ -54,7 +32,6 @@ impl Game {
         self.hands.sway = (self.hands.sway * (-dt * 9.).exp() + look_delta * 0.17)
             .clamp(Vec2::splat(-0.036), Vec2::splat(0.036));
         let m = &mut self.motion;
-        let mounted = m.mounted;
         decay(&mut m.collision, dt);
         let p = self.run.pos.flat();
         let forward = heading(self.run.yaw);
@@ -97,10 +74,9 @@ impl Game {
             m.sprint = input.sprint;
         }
         let ice = w.terrain.features(p).y;
-        let speed = if machine {
-            if m.sprint { 59. } else { 35. }
-        } else if mounted {
-            if m.sprint { 53. } else { 32. }
+        let speed = if mounted {
+            let top = self.run.machine().unwrap_or_default().tier.specs().speed as f32 / 3.6;
+            if m.sprint { top } else { top * 0.61 }
         } else if m.gliding {
             if m.sprint { 41. } else { 22. }
         } else if m.sprint {
@@ -108,7 +84,7 @@ impl Game {
         } else if crouching {
             if self.run.has(Skill::Prowler) { 4.86 } else { 3.02 }
         } else if input.aim || input.scope {
-            if self.run.class == Class::Soldier { 3.864 } else { 3.22 }
+            if self.run.class() == Class::Soldier { 3.864 } else { 3.22 }
         } else {
             5.62
         };
@@ -116,15 +92,10 @@ impl Game {
         let speed = speed * if mounted || m.gliding { 1. } else { suit.foot_speed };
         let speed = speed * if m.slowing > 0. { 0.54 } else { 1. };
         let mut target = wish * speed;
-        if machine {
+        if mounted {
             target = forward * speed * raw.y.max(-0.38);
             if input.crouch {
                 target = Vec2::ZERO;
-            }
-        } else if mounted {
-            target = forward * speed * raw.y.max(-0.46) + side * raw.x * 12.4;
-            if input.crouch {
-                target *= 0.28;
             }
         }
         if m.gliding {
@@ -133,7 +104,7 @@ impl Game {
         if m.slide > 0. {
             target = m.velocity.flat().normalize_or_zero() * (5.22 + m.slide * 7.6);
         }
-        let acceleration = if machine {
+        let acceleration = if mounted {
             if input.crouch {
                 10.
             } else if raw.y.abs() < 0.03 {
@@ -141,8 +112,6 @@ impl Game {
             } else {
                 2.98
             }
-        } else if mounted {
-            if raw == Vec2::ZERO { 4.5 } else { 2.25 }
         } else if m.air && !m.gliding {
             3.7
         } else if m.gliding {
@@ -168,7 +137,7 @@ impl Game {
         for _ in 0..steps {
             let next = q + displacement / steps as f32;
             let mut slid = w.slide(next, foot, r);
-            if !mounted && self.dungeon.is_none() {
+            if self.dungeon.is_none() {
                 let adjusted = self.run.avoid_machines(w, slid, foot, r);
                 if adjusted != slid {
                     slid = w.slide(adjusted, foot, r);
@@ -286,22 +255,20 @@ impl Game {
             self.shake = 0.23;
             self.cue(Sound::Impact);
             self.motion.velocity *= 0.46;
+            self.hit_machine((impact - 15.) * 0.78);
         }
-        if mounted && self.motion.collision <= 0. && self.speed() > 13. {
+        if self.motion.mounted && self.motion.collision <= 0. && self.speed() > 13. {
             self.ram(w, p, q);
         }
-        if mounted && let Some(id) = w.dungeon_at(self.run.pos) {
+        if self.motion.mounted
+            && let Some(id) = w.dungeon_at(self.run.pos)
+        {
             let loc = job(id).location;
-            let machine = self.run.driving().is_some();
             // Leave the middle of the stair clear for the return trip
             // and for a rescued elf running out into the snow.
-            self.park(w.ground(loc.at(-2.5, -4.1)), loc.yaw());
+            self.park(w, w.ground(loc.at(-2.5, -4.1)), loc.yaw());
             self.motion.velocity *= 0.11;
-            self.message(if machine {
-                "Snowmobile parked at the entrance"
-            } else {
-                "Sled parked at the entrance"
-            });
+            self.message("Snowmobile parked at the entrance");
         }
         if q.abs().max_element() >= LIMIT - 3. && self.step.is_multiple_of(50) {
             self.message("Pack ice    /    turn back inland");
@@ -325,6 +292,7 @@ impl Game {
                 self.motion.collision = 0.74;
                 self.motion.velocity *= -0.122;
                 self.shake = 0.41;
+                self.hit_machine(18.);
                 self.cue(Sound::Impact);
                 return;
             }
@@ -367,6 +335,7 @@ impl Game {
         self.motion.collision = 0.56;
         self.motion.velocity *= if heavy { -0.12 } else { 0.54 };
         self.shake = if heavy { 0.46 } else { 0.29 };
+        self.hit_machine(if heavy { 18. } else { 6. });
         self.cue(Sound::Impact);
     }
 }

@@ -15,11 +15,17 @@ impl Ui {
     pub fn scene(&self, w: &World, g: &Game, cam: Camera) -> crate::render::Scene {
         use crate::render;
         if self.page == Classes {
-            render::class_preview(cam.aspect, self.time, CLASSES[self.selected])
+            render::class_preview(cam.aspect, self.time, self.restart.class)
+        } else if self.page == Progression {
+            render::class_preview(cam.aspect, self.time, Some(g.run.class()))
         } else if self.page == Biomes {
             render::enemy_portrait(cam.aspect, self.time, BIOMES[self.selected])
         } else if let Conversation(n) = self.page {
-            render::conversation(w, g, cam, self.time, n)
+            render::conversation(w, g, cam, self.time, w.speaker(n, g.run.quests[n].stage))
+        } else if let Hire(id) = self.page {
+            render::machine_preview(cam.aspect, self.time, id, TIERS[self.selected])
+        } else if self.page == Machinist {
+            render::conversation(w, g, cam, self.time, w.machinist())
         } else if self.page == Hunts {
             render::hunt_portrait(cam.aspect, self.time, self.selected)
         } else if matches!(self.page, Trade(_) | Outfit) {

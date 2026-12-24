@@ -72,14 +72,8 @@ fn tip(g: &Game, w: &World, n: usize) -> &'static str {
 }
 
 impl Ui {
-    pub(super) fn conversation(&mut self, c: &mut Canvas, g: &Game, w: &World, n: usize) {
-        let r = &g.run;
-        let k = r.quests[n].stage;
-        let giver = &w.allies[w.speaker(n, k)];
+    pub(super) fn speaker_frame(&self, c: &mut Canvas, giver: &Ally) {
         let town = SITES[giver.site].name;
-        let state = r.quest_state(w, n);
-        let (icon, area, place) = location(g, n);
-        let (scrap, xp) = r.quest_reward(n);
         let p = -c.origin;
         c.fade(v(492., p.y), v(302., c.screen.y), alpha(INK, 0.), alpha(INK, 0.962), true);
         c.rect(794., p.y, 806. + c.origin.x, c.screen.y, alpha(INK, 0.962));
@@ -88,6 +82,16 @@ impl Ui {
         c.label(103., 729., &town.to_uppercase(), 18., GOLD);
         c.heading(102., 778., giver.name, 34., IVORY);
         c.edge(103., 824., 511., FAINT);
+    }
+
+    pub(super) fn conversation(&mut self, c: &mut Canvas, g: &Game, w: &World, n: usize) {
+        let r = &g.run;
+        let k = r.quests[n].stage;
+        let giver = &w.allies[w.speaker(n, k)];
+        let state = r.quest_state(w, n);
+        let (icon, area, place) = location(g, n);
+        let (scrap, xp) = r.quest_reward(n);
+        self.speaker_frame(c, giver);
         let x = 814.;
         c.icon(Glyph::Quill, v(x + 13., 119.), 17., GOLD);
         c.label(x + 54., 119., &format!("TOWN QUEST     /     {} OF {CHAPTER}", k + 1), 17., GOLD);

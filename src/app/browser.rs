@@ -65,6 +65,17 @@ impl BrowserGame {
         self.state.ui.page == Page::Play
     }
 
+    // Undefined on foot. Both unarmed and armed machines have driving controls.
+    #[wasm_bindgen(getter)]
+    pub fn mounted_guns(&self) -> Option<bool> {
+        self.state.game.run.machine().map(|bike| bike.tier.gun().is_some())
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn at_motor_pool(&self) -> bool {
+        self.state.game.exchange_bay(&self.state.world).is_some()
+    }
+
     #[wasm_bindgen(getter)]
     pub fn power_row(&self) -> f32 {
         if self.state.hide_hud || !self.playing() {
@@ -154,7 +165,6 @@ impl BrowserGame {
             "use" => Use,
             "jump" => Jump,
             "reload" => Reload,
-            "sled" => Ride,
             "scan" => Scope,
             "knife" => Knife,
             "heal" => Heal,

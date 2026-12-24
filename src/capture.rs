@@ -3,6 +3,13 @@
 use crate::{game::*, math::*, render::*, save::Settings, ui::*, world::*};
 use glam::{Vec2, vec2};
 use std::{path::Path, time::Instant};
+pub fn on_machine(g: &mut Game, tier: Tier) {
+    g.run.cold_start = ColdStart::Complete;
+    g.run.xp = g.run.xp.max((tier.specs().level - 1) * XP_PER_LEVEL);
+    g.run.snowmobiles[0] = Snowmobile::Riding;
+    g.run.fleet[0] = Machine::new(tier);
+    g.motion.mounted = true;
+}
 pub fn capture(
     folder: &Path,
     w: u32,
@@ -21,6 +28,8 @@ pub fn capture(
     println!("Ready in {:.2}s", start.elapsed().as_secs_f32());
     let mut shots = vec![
         ("title", Page::Title),
+        ("class_picker", Page::Classes),
+        ("progression", Page::Progression),
         ("soldier", Page::Classes),
         ("marksman", Page::Classes),
         ("engineer", Page::Classes),
@@ -82,6 +91,19 @@ pub fn capture(
         ("blocked", Page::Play),
         ("snowmobile", Page::Play),
         ("motor_pool", Page::Play),
+        ("cold_start", Page::Machinist),
+        ("cold_return", Page::Machinist),
+        ("wreck", Page::Play),
+        ("starter", Page::Play),
+        ("hire", Page::Hire(0)),
+        ("hire_wolf", Page::Hire(0)),
+        ("hire_harrier", Page::Hire(0)),
+        ("hire_reaver", Page::Hire(0)),
+        ("exchange", Page::Hire(0)),
+        ("return_bay", Page::Play),
+        ("harrier", Page::Play),
+        ("reaver", Page::Play),
+        ("parked_reaver", Page::Play),
         ("drive_town", Page::Play),
         ("snowmobile_gate", Page::Play),
         ("dismount", Page::Play),
@@ -235,10 +257,15 @@ pub fn capture(
         if benchmark > 0 && only.is_none() && !matches!(name, "fortress" | "town" | "vista" | "title") {
             continue;
         }
-        let mut g = Game::new(&world, Run::fresh(&world));
+        let class = match name {
+            "engineer" | "sentry" => Class::Engineer,
+            "marksman" | "scoped_vigil" | "dead_calm" | "progression" => Class::Marksman,
+            _ => Class::Soldier,
+        };
+        let mut g = Game::new(&world, Run::new(&world, class));
         let mut ui = Ui::new(Default::default());
         ui.time = 6.;
-        ui.in_game = page != Page::Title;
+        ui.in_game = !matches!(page, Page::Title | Page::Classes | Page::Campaigns);
         g.run.seconds = 7.;
         g.place_tithes(&world, false, 0.);
         g.banner = None;
@@ -248,11 +275,6 @@ pub fn capture(
         }
         match name {
             "sentry" | "scoped_vigil" | "rally" => {
-                g.run.class = match name {
-                    "sentry" => Class::Engineer,
-                    "rally" => Class::Soldier,
-                    _ => Class::Marksman,
-                };
                 g.run.xp = 11 * XP_PER_LEVEL - 12;
                 g.run.hp = g.run.max_hp();
                 g.xp(41);
@@ -310,7 +332,53 @@ pub fn capture(
                 let pos = world.allies[world.speaker(n, stage)].pos;
                 g.run.pos = world.ground(pos.lerp(SITES[town_site(n)].pos, 0.28));
             }
+            "cold_start" | "cold_return" => {
+                if name == "cold_return" {
+                    g.run.cold_start = ColdStart::Recovered;
+                }
+            }
+            "starter" | "wreck" => {
+                g.run.cold_start = ColdStart::Searching;
+                g.run.waypoint = Some(Waypoint::ColdStart);
+                let p = g.run.target();
+                let offset = if name == "starter" { vec2(0.62, 3.29) } else { vec2(3.75, 7.41) };
+                g.run.pos = world.ground(p + offset);
+                g.run.yaw = bearing(-offset - Vec2::X * 0.6);
+                g.run.pitch = if name == "starter" { -0.436 } else { -0.118 };
+                g.update_interactions(&world, false);
+            }
+            "return_bay" | "exchange" => {
+                on_machine(&mut g, Tier::Wolf);
+                let bay = world.motor_pools[0];
+                let approach = vec2(-2.5, 6.15);
+                g.run.pos = world.ground(bay.pos.flat() + approach);
+                g.run.yaw = bearing(-approach);
+                g.run.pitch = -0.184;
+                g.run.fleet[0].hp = 93.;
+                g.run.xp = 10 * XP_PER_LEVEL;
+            }
+            "harrier" | "reaver" | "parked_reaver" => {
+                let tier = if name == "harrier" { Tier::Harrier } else { Tier::Reaver };
+                on_machine(&mut g, tier);
+                let p = SITES[1].pos + Vec2::Y * 66.;
+                g.run.pos = world.ground(p);
+                g.run.pitch = -0.051;
+                g.motion.velocity = -glam::Vec3::Z * 41.;
+                g.run.fleet[0].hp *= 0.81;
+                g.run.fleet[0].heat = 0.63;
+                if name == "parked_reaver" {
+                    g.run.snowmobiles[0] = Snowmobile::Parked { pos: g.run.pos, yaw: -0.54 };
+                    g.motion = Motion::default();
+                    g.run.pos = world.ground(p + vec2(3.7, -3.5));
+                    g.run.yaw = bearing(p - g.run.pos.flat());
+                    g.run.pitch = -0.178;
+                } else {
+                    g.scan(&world);
+                    g.weapons(&world, Controls { fire: true, ..Default::default() }, 1. / 60.);
+                }
+            }
             "motor_pool" | "drive_town" | "snowmobile_gate" => {
+                g.run.cold_start = ColdStart::Complete;
                 let home = world.motor_pools[1];
                 let f = heading(home.yaw);
                 g.run.free[home.site] = true;
@@ -325,6 +393,8 @@ pub fn capture(
                 g.scan(&world);
                 g.update_interactions(&world, name == "drive_town");
                 if name == "drive_town" {
+                    g.signal = Signal::None;
+                    assert!(g.hire_machine(&world, 1, Tier::Rook));
                     for _ in 0..33 {
                         g.update(
                             &world,
@@ -691,7 +761,7 @@ pub fn capture(
                 g.run.pitch = -0.025;
             }
             "drive" => {
-                g.motion.mounted = true;
+                on_machine(&mut g, Tier::Wolf);
                 g.run.pos = world.ground(SITES[0].pos - vec2(0., 44.));
                 g.motion.velocity = heading(0.).at(0.) * 36.;
                 g.run.pitch = -0.059;
@@ -713,7 +783,7 @@ pub fn capture(
             }
             "sled" => {
                 g.run.pos = world.ground(vec2(1482., 1642.));
-                g.motion.mounted = true;
+                on_machine(&mut g, Tier::Wolf);
                 g.run.yaw = 0.48;
                 g.motion.velocity = heading(0.48).at(0.) * 37.;
             }
@@ -838,7 +908,7 @@ pub fn capture(
                 g.run.pos = world.ground(p);
                 g.run.yaw = bearing(-delta);
                 g.run.pitch = 0.204;
-                g.motion.mounted = true;
+                on_machine(&mut g, Tier::Wolf);
             }
             "glasswick" | "scoria" | "ossuary" | "wolfcross" | "choirfell" => {
                 let i = match name {
@@ -954,17 +1024,31 @@ pub fn capture(
             g.banner = None;
         }
         ui.open(page, &mut g);
+        if matches!(page, Page::Hire(_)) {
+            ui.selected = match name {
+                "hire_wolf" => 1,
+                "hire_harrier" => 2,
+                "hire_reaver" | "exchange" => 3,
+                _ => 0,
+            };
+            g.run.cold_start = ColdStart::Complete;
+            if ui.selected > 0 {
+                g.run.xp = 11 * XP_PER_LEVEL;
+                g.run.scrap = 227;
+            }
+        }
         if page == Page::Biomes {
             ui.selected = foes.iter().position(|n| n == name).unwrap();
             g.run.xp = 3789;
             g.run.stats.revenants[..3].copy_from_slice(&[6, 4, 3]);
         }
-        if page == Page::Classes {
-            ui.selected = match name {
-                "marksman" => 1,
-                "engineer" => 2,
-                _ => 0,
-            };
+        if page == Page::Classes && name != "class_picker" {
+            use winit::keyboard::KeyCode;
+            let mut cmd = Commands::default();
+            cmd.keys.insert([KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3][class as usize]);
+            ui.input(&world, &mut g, &mut settings.clone(), &cmd, 0.);
+        }
+        if page == Page::Progression {
             g.run.xp = 3856;
         }
         if name == "quest_guide" {
@@ -1151,7 +1235,6 @@ fn skirmish(w: &World, g: &mut Game, b: Biome, scope: bool) -> Result<(), String
     let aim = a.center();
     g.run.yaw = bearing(q.flat() - origin) + if scope { 0. } else { 0.082 };
     g.run.pitch = (aim - g.eye()).normalize().y.asin();
-    g.run.class = if scope { Class::Marksman } else { Class::Soldier };
     g.scan(w);
     let floor = matches!(b, Biome::Drowned | Biome::Bloom | Biome::Basalt);
     let t = b.foe().windup * if floor { 1. } else { 0.68 } + if floor { 0.44 } else { 0. };

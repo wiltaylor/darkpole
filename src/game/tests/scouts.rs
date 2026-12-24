@@ -104,9 +104,11 @@ fn scout_takes_enemy_fire_and_can_be_revived() {
 fn scout_regroups_after_transport_and_dismissal() {
     let mut g = with_scout();
     let w = world();
-    advance(&mut g, Controls { mount: true, movement: Vec2::Y, sprint: true, ..Default::default() }, 135);
+    riding(&mut g, Tier::Rook);
+    advance(&mut g, Controls { movement: Vec2::Y, sprint: true, ..Default::default() }, 135);
     assert!(!g.scout.as_ref().unwrap().visible());
-    advance(&mut g, Controls { mount: true, ..Default::default() }, 1);
+    // The scout takes its first step after the interaction dismounts the rider.
+    advance(&mut g, Controls { interact: true, ..Default::default() }, 2);
     let ally = g.scout.as_ref().unwrap();
     assert!(ally.targetable());
     assert!(ally.pos.distance(g.run.pos) < 8.);

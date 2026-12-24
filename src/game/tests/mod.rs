@@ -15,6 +15,15 @@ use crate::world::test_world as world;
 fn fresh() -> Game {
     Game::new(world(), Run::fresh(world()))
 }
+// Fixture for tests that start on the road. Rental and eligibility are
+// exercised separately via the physical bays and the campaign navigator.
+fn riding(g: &mut Game, tier: Tier) {
+    g.run.cold_start = ColdStart::Complete;
+    g.run.xp = g.run.xp.max((tier.specs().level - 1) * XP_PER_LEVEL);
+    g.run.snowmobiles[0] = Snowmobile::Riding;
+    g.run.fleet[0] = Machine::new(tier);
+    g.motion.mounted = true;
+}
 fn advance(g: &mut Game, mut controls: Controls, frames: usize) {
     for _ in 0..frames {
         g.update(world(), controls, 1. / 60.);
@@ -81,13 +90,16 @@ fn player_sprints_jumps_rides_and_cannot_pass_walls() {
     assert!(g.run.pos.y > w.height(g.run.pos.flat()) + 1.);
     advance(&mut g, Controls::default(), 61);
     assert!(!g.motion.air);
-    advance(&mut g, Controls { mount: true, movement: Vec2::Y, ..Default::default() }, 90);
+    riding(&mut g, Tier::Harrier);
+    advance(&mut g, Controls { movement: Vec2::Y, ..Default::default() }, 90);
     assert!(g.motion.mounted && g.speed() > 29.);
     assert!(g.run.pos.z < SITES[0].pos.y - 47.);
     g.travel(w, SITES[0].pos + vec2(21., -40.), false);
     let z = g.run.pos.z;
-    advance(&mut g, Controls { mount: true, movement: Vec2::Y, sprint: true, ..Default::default() }, 111);
+    riding(&mut g, Tier::Harrier);
+    advance(&mut g, Controls { movement: Vec2::Y, sprint: true, ..Default::default() }, 111);
     assert!((z - g.run.pos.z) < 7.);
+    assert!(g.run.machine().unwrap().hp < Tier::Harrier.specs().hull as f32);
     assert!(w.clear(g.run.pos.flat(), 0.71));
     assert!(!w.sight(SITES[0].pos + vec2(21., -40.), SITES[0].pos + vec2(21., -62.)));
 }
@@ -284,7 +296,8 @@ fn sled_keeps_ground_contact_in_the_white_spine() {
         let p = vec2(-1612., -1482.);
         g.travel(w, p, false);
         g.run.yaw = bearing(vec2(72., -88.));
-        let mut ctrl = Controls { mount: true, movement: Vec2::Y, ..Default::default() };
+        riding(&mut g, Tier::Reaver);
+        let mut ctrl = Controls { movement: Vec2::Y, ..Default::default() };
         for _ in 0..hz * 5 {
             g.update(w, ctrl, 1. / hz as f32);
             ctrl = ctrl.held();
@@ -409,7 +422,8 @@ fn sled_ram_is_swept_and_costs_momentum() {
         let p = SITES[HOME].pos - Vec2::Y * 8.;
         g.actors = vec![Actor::new(Kind::Thrall, Group::Patrol, w.ground(p), &mut g.rng)];
         g.scan(w);
-        let mut controls = Controls { movement: Vec2::Y, mount: true, sprint: true, ..Default::default() };
+        riding(&mut g, Tier::Rook);
+        let mut controls = Controls { movement: Vec2::Y, sprint: true, ..Default::default() };
         for _ in 0..hz * 2 {
             let before = g.speed();
             g.update(w, controls, 1. / hz as f32);
@@ -585,7 +599,7 @@ fn grenade_can_be_aimed_tapped_or_canceled_before_release() {
         assert_eq!(g.run.grenades, 1);
         assert_eq!(g.projectiles.len(), 2);
         g.weapons(world(), held, dt);
-        g.motion.mounted = true;
+        riding(&mut g, Tier::Rook);
         g.weapons(world(), held.held(), dt);
         assert_eq!(g.hands.throw, 0.);
         assert_eq!(g.run.grenades, 1);

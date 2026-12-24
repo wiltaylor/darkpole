@@ -9,6 +9,7 @@ mod hunts;
 mod keymap;
 mod letters;
 mod menus;
+mod motor_pool;
 mod quests;
 mod symbols;
 mod trade;
@@ -43,9 +44,12 @@ pub enum Page {
     Bench,
     Skills,
     Classes,
+    Progression,
     Journal,
     Quests,
     Conversation(usize),
+    Machinist,
+    Hire(usize),
     Hunts,
     Help,
     Cook,
@@ -81,6 +85,9 @@ enum Action {
     MarkHunt,
     MarkBiome,
     ConfirmQuest,
+    HireMachine,
+    ClassList,
+    PreviewClass(usize),
     ChooseClass,
     QuestSites,
 }
@@ -185,13 +192,14 @@ impl Ui {
         if self.page == Settings {
             self.settings_due = true;
         }
-        if page == Classes && self.page == Campaigns {
-            self.restart.destination = self.selected;
+        if page == Classes {
+            if self.in_game || !matches!(self.page, Title | Campaigns) {
+                return;
+            }
+            let destination = if self.page == Campaigns { self.selected } else { self.campaigns.active };
+            self.restart = campaigns::Restart { destination, ..Default::default() };
         }
-        if page == Campaigns && self.page == Title {
-            self.restart = Default::default();
-        }
-        if matches!(page, Help | Settings) || page == Classes && !self.in_game {
+        if matches!(page, Help | Settings | Classes) {
             self.previous = self.page;
         }
         self.keys_open = false;
@@ -218,10 +226,9 @@ impl Ui {
             Arsenal => g.run.weapon(),
             Outfit => g.run.armour.worn as usize,
             Trade(_) => trade::initial_row(&g.run, false),
+            Hire(_) => g.run.machine().and_then(|bike| TIERS.iter().position(|&t| t == bike.tier)).unwrap_or(0),
             Help => self.guide_tab,
             Skills => (0..SKILL_COUNT).find(|&i| g.run.can_learn(i)).unwrap_or(0),
-            Classes if !self.in_game && self.previous != Title => self.restart.class as usize,
-            Classes => g.run.class as usize,
             Biomes => g.biome as usize,
             _ => 0,
         };
@@ -253,6 +260,8 @@ impl Ui {
             Signal::Cook => self.open(Cook, g),
             Signal::Shop(i) => self.open(Trade(i), g),
             Signal::Quest(n) => self.open(Conversation(n), g),
+            Signal::Machinist => self.open(Machinist, g),
+            Signal::Hire(id) => self.open(Hire(id), g),
             Signal::Death => self.open(Dead, g),
             Signal::Victory => self.open(Won, g),
             Signal::None => return,
@@ -277,14 +286,14 @@ impl Ui {
                 return;
             }
             Campaigns => Title,
-            Classes if !self.in_game => {
+            Classes => {
                 self.open(self.previous, g);
                 if self.page == Campaigns {
                     self.selected = self.restart.destination;
                 }
                 return;
             }
-            Classes => Skills,
+            Progression => Skills,
             Biomes => Map,
             Hunts => Journal,
             Quests => self.quest_parent,
@@ -335,8 +344,8 @@ impl Ui {
             Journal if self.archive => TOWNS,
             Quests => TOWNS,
             Hunts => LEGENDS.len(),
+            Hire(_) => TIERS.len(),
             Skills => SKILL_COUNT,
-            Classes => CLASSES.len(),
             Biomes => BIOMES.len(),
             Bench => OPTIONS,
             Arsenal => WEAPON_COUNT,
@@ -383,9 +392,18 @@ impl Ui {
         let p = &input.pointer;
         if matches!(
             self.page,
-            Play | Map | Biomes | Arsenal | Bench | Outfit | Skills | Journal | Hunts | Quests | Pause
-        ) || self.page == Classes && self.in_game
-        {
+            Play | Map
+                | Biomes
+                | Arsenal
+                | Bench
+                | Outfit
+                | Skills
+                | Progression
+                | Journal
+                | Hunts
+                | Quests
+                | Pause
+        ) {
             for (k, page) in [
                 (Key::KeyM, Map),
                 (Key::KeyI, Arsenal),
@@ -409,8 +427,10 @@ impl Ui {
             self.hovered = self.hot.iter().rev().find(|b| b.contains(p.pos)).map(|b| b.action);
             // The cost button is below the kit list. Moving the pointer to it
             // must not replace the chosen preview with the last row.
-            if !matches!(self.page, Bench | Trade(_) | Outfit | Campaigns | Hunts | Quests | Classes | Biomes)
-                && let Some(Action::Choice(i) | Action::Option(i, _)) = self.hovered
+            if !matches!(
+                self.page,
+                Bench | Trade(_) | Hire(_) | Outfit | Campaigns | Hunts | Quests | Classes | Biomes
+            ) && let Some(Action::Choice(i) | Action::Option(i, _)) = self.hovered
             {
                 self.selected = i;
             }
@@ -420,7 +440,7 @@ impl Ui {
         // A movement key can arrive with Enter while the first frame is
         // rendering. Confirm the visible choice before processing movement
         // so W cannot wrap Begin or Resume around to Quit.
-        if confirm && matches!(self.page, Title | Pause) {
+        if confirm && matches!(self.page, Title | Pause | Confirm) {
             self.execute(w, g, settings, Action::Choice(self.selected));
             return;
         }
@@ -454,21 +474,28 @@ impl Ui {
             }
         }
         match self.page {
-            Title if key(Key::Tab) && self.new_hunter() => action = Some(Action::Page(Classes)),
-            Confirm if key(Key::Tab) && self.restart.source.is_none() => action = Some(Action::Page(Classes)),
-            Classes => {
-                self.selected = (self.selected as i32 + dx).rem_euclid(CLASSES.len() as i32) as usize;
-                for (i, k) in [Key::Digit1, Key::Digit2, Key::Digit3].into_iter().enumerate() {
-                    if key(k) {
-                        self.selected = i;
-                    }
-                }
-                if confirm {
-                    action = Some(Action::ChooseClass);
+            Title if self.new_hunter() => {
+                if let Some(i) = classes::class_key(input) {
+                    action = Some(Action::PreviewClass(i));
                 } else if key(Key::Tab) {
-                    action = Some(Action::Back);
+                    action = Some(Action::Page(Classes));
                 }
             }
+            Classes => {
+                if let Some(i) = classes::class_key(input) {
+                    action = Some(Action::PreviewClass(i));
+                } else if dx != 0 || dy != 0 {
+                    let step = if dx != 0 { dx } else { dy };
+                    let from = self.restart.class.map_or(if step > 0 { -1 } else { 0 }, |k| k as i32);
+                    let i = (from + step).rem_euclid(CLASSES.len() as i32);
+                    action = Some(Action::PreviewClass(i as usize));
+                } else if key(Key::Tab) {
+                    action = Some(if self.restart.class.is_some() { Action::ClassList } else { Action::Back });
+                } else if confirm && action.is_none() {
+                    action = Some(Action::ChooseClass);
+                }
+            }
+            Progression if key(Key::Tab) => action = Some(Action::Back),
             Campaigns => {
                 self.selected = (self.selected as i32 + dx).rem_euclid(self.count() as i32) as usize;
                 if key(Key::Tab) && self.campaigns.slots[self.selected].empty() {
@@ -499,6 +526,8 @@ impl Ui {
             Journal => {
                 if key(Key::KeyQ) {
                     action = Some(Action::Page(Quests));
+                } else if !self.archive && key(Key::KeyB) {
+                    action = Some(Action::FindSnowmobile(HOME));
                 } else if key(Key::KeyH) {
                     action = Some(Action::Page(Hunts));
                 } else if key(Key::Tab) {
@@ -508,7 +537,20 @@ impl Ui {
                     action = Some(Action::LetterPin);
                 }
             }
-            Quests | Conversation(_) => {
+            Hire(_) => {
+                let digit = [Key::Digit1, Key::Digit2, Key::Digit3, Key::Digit4].into_iter().position(key);
+                // Navigation must never also pay for the newly selected machine.
+                if let Some(i) = digit {
+                    action = Some(Action::Choice(i));
+                } else if dx != 0 || dy != 0 {
+                    action = Some(Action::Choice(
+                        (self.selected as i32 + dx).rem_euclid(TIERS.len() as i32) as usize
+                    ));
+                } else if confirm && action.is_none() {
+                    action = Some(Action::HireMachine);
+                }
+            }
+            Quests | Conversation(_) | Machinist => {
                 if self.page == Quests && key(Key::KeyQ) {
                     action = Some(Action::Back);
                 } else if confirm {
@@ -559,7 +601,7 @@ impl Ui {
             Skills => {
                 self.selected = (self.selected as i32 + dx * 5).rem_euclid(SKILL_COUNT as i32) as usize;
                 if key(Key::Tab) {
-                    action = Some(Action::Page(Classes));
+                    action = Some(Action::Page(Progression));
                 }
             }
             Settings if self.keys_open => {
@@ -605,8 +647,11 @@ impl Ui {
                     | Hunts
                     | Biomes
                     | Conversation(_)
+                    | Hire(_)
+                    | Machinist
                     | Quests
                     | Classes
+                    | Progression
             )
         {
             action = Some(Action::Choice(self.selected));
@@ -617,7 +662,23 @@ impl Ui {
     }
     fn execute(&mut self, w: &World, g: &mut Game, settings: &mut Settings, a: Action) {
         match a {
-            Action::ChooseClass => self.choose_class(g),
+            Action::ClassList => {
+                self.restart.class = None;
+                self.hot.clear();
+                self.hovered = None;
+            }
+            Action::PreviewClass(i) => {
+                if self.page == Title && self.new_hunter() {
+                    self.open(Classes, g);
+                }
+                if self.page == Classes {
+                    self.restart.class = Some(CLASSES[i]);
+                    self.hovered = None;
+                    self.hot.clear();
+                    g.cue(Sound::Click);
+                }
+            }
+            Action::ChooseClass => self.choose_class(w, g),
             Action::ResumeCampaign => self.resume_campaign(w, g),
             Action::Restart(plus) => self.request_restart(g, plus),
             Action::Inspect => self.inspect(g, self.selected),
@@ -642,6 +703,11 @@ impl Ui {
                             g.message("Stand near the speaker to take this quest");
                         }
                     }
+                    Machinist => {
+                        if !g.speak_machinist(w) {
+                            g.message("Stand near Rune to discuss Cold Start");
+                        }
+                    }
                     Quests => g.pin_quest(w, self.selected),
                     _ => return,
                 }
@@ -649,13 +715,36 @@ impl Ui {
                 self.save_requested = true;
             }
             Action::FindShop(site) => self.find_shop(w, g, site),
+            Action::HireMachine => {
+                let Hire(id) = self.page else { return };
+                let tier = TIERS[self.selected];
+                let spec = tier.specs();
+                if g.hire_machine(w, id, tier) {
+                    self.open(Play, g);
+                    self.save_requested = true;
+                } else if g.run.machine().is_some_and(|bike| bike.pristine(tier)) {
+                    g.cue(Sound::Click);
+                } else if g.run.scrap >= spec.price && g.run.level() >= spec.level {
+                    self.hint("Stand near an available town snowmobile");
+                } else {
+                    g.cue(Sound::Click);
+                }
+            }
             Action::FindSnowmobile(site) => {
-                let Some(p) = g.run.machine_position(w, site) else {
-                    self.hint("You're already driving this snowmobile");
+                if !g.run.cold_start.complete() {
+                    g.track_cold_start();
+                    self.open(Play, g);
+                    self.save_requested = true;
                     return;
-                };
+                }
+                if !g.run.free[site] {
+                    self.hint("Liberate this town to open its motor pool");
+                    return;
+                }
+                let Some(p) = g.run.motor_pool_target(w, site) else { return };
                 g.run.waypoint = Some(Waypoint::Snowmobile(site, p));
-                g.message(format!("{}    /    Snowmobile marked", SITES[site].name));
+                let target = if g.run.driving_from(w, site) { "Motor pool" } else { "Snowmobile" };
+                g.message(format!("{}    /    {target} marked", SITES[site].name));
                 self.save_requested = true;
                 self.open(Play, g);
             }
@@ -753,9 +842,10 @@ impl Ui {
                 match self.page {
                     Title => {
                         let saved = self.campaigns.current().is_some();
-                        if i == 0 && (saved || self.campaigns.slots.iter().all(crate::save::Slot::empty)) {
+                        if i == 0 && saved {
                             self.open(Play, g);
-                            self.save_requested = !saved;
+                        } else if i == 0 && self.new_hunter() {
+                            self.open(Classes, g);
                         } else {
                             match i - usize::from(saved) {
                                 0 => self.open(Campaigns, g),
@@ -765,7 +855,7 @@ impl Ui {
                             }
                         }
                     }
-                    Campaigns | Hunts | Biomes => g.cue(Sound::Click),
+                    Campaigns | Hunts | Biomes | Hire(_) => g.cue(Sound::Click),
                     Confirm if i == 1 => self.restart_campaign(w, g),
                     Confirm => self.back(g),
                     Pause => match i {
@@ -855,11 +945,13 @@ impl Ui {
         }
         match self.page {
             Bench => self.draw_bench(c, g),
-            Classes => self.classes(c, w, g, &settings.bindings),
+            Classes | Progression => self.classes(c, w, g, &settings.bindings),
             Biomes => self.biomes(c, g),
             Trade(_) | Outfit => self.draw_stock(c, w, g),
             Hunts => self.draw_hunts(c, g, &settings.bindings),
             Quests => self.quest_log(c, g, w),
+            Machinist => self.machinist(c, g, w),
+            Hire(id) => self.hire(c, g, w, id, settings.bindings.pool_button()),
             Conversation(n) => self.conversation(c, g, w, n),
             Play => self.hud(c, w, g, settings, cam),
             Title | Pause | Dead | Won => self.main_menu(c, g),

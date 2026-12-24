@@ -71,7 +71,7 @@ If Pages is disabled, choose **Settings → Pages → Deploy from a branch → g
 
 `World` is built once. Terrain samples are four metres apart. A tile covers 128 metres. Four mesh resolutions share the terrain data and use skirts between levels. Extra terrain extends beyond the playable ±3,200 m boundary. The atlas, terrain, enemies and collision system use the same coordinates.
 
-The shared game loop limits a frame's simulated duration to 120 ms, then divides it into steps of at most 10 ms. Mouse movement and key edges are consumed once per frame. Held controls carry through subsequent steps. Vehicle collision subdivides displacement again to keep a boosted sled from passing through thin scenery.
+The shared game loop limits a frame's simulated duration to 120 ms, then divides it into steps of at most 10 ms. Mouse movement and key edges are consumed once per frame. Held controls carry through subsequent steps. Vehicle collision subdivides displacement again to keep a boosted snowmobile from passing through thin scenery.
 
 `Run` is the checkpoint. `Game` carries active actors, effects, sounds and movement state. Opening a menu stops simulation. Some save fields refer to world point or actor indices. When editing generation order, preserve those identifiers or provide a save migration. New optional fields use Serde defaults. The first campaign slot is the original root data folder. Other slots have independent temporary files and backups.
 
@@ -85,7 +85,9 @@ The shared game loop limits a frame's simulated duration to 120 ms, then divides
 
 The 16 cues in `assets/signals/` were generated with Sound, edited for timing and level, then embedded with `include_bytes!`. Use mono 24 kHz 16-bit PCM WAV files with a standard 44-byte header. The compiler checks the format. Tests check the onset and length of each warning at five playback rates. Both the native and browser game mix the cues before applying vault reflections and the master volume.
 
-`src/game/progression.rs` derives the hunter's level and perks from campaign XP. `Run::issued` applies the current class to the base weapon, `Run::fitted` adds progression, weapon rank and kit, and `Run::armour_stats` computes health and protection. Use those methods for previews and combat. Class, power timers and a deployed sentry are checkpointed. Old checkpoints default to Soldier with a ready power. Earlier key layouts retain the player's bindings when the ability is added.
+`Run::new` takes the hunter's permanent class. The title and campaign menus share the class picker. Previews leave all slots untouched. Creating a new campaign requires a selection and a separate confirmation, with an additional overwrite prompt for an occupied slot. Continue and New Game + retain the stored class. The in-game progression page only reads it.
+
+`src/game/progression.rs` derives the hunter's level and perks from campaign XP. `Run::issued` applies the class to the base weapon, `Run::fitted` adds progression, weapon rank and kit, and `Run::armour_stats` computes health and protection. Use those methods for previews and combat. Class, power timers and a deployed sentry are checkpointed. Saves that predate classes default to Soldier. Old key layouts retain bindings when the vehicle shortcut is removed.
 
 ### Town quests and vehicles
 
@@ -93,7 +95,9 @@ Each entry in `src/world/quests.rs` has four orders and a rallying speech. A sta
 
 `src/world/dungeons.rs` defines both walkable space and the floor plans. A dungeon lowers the terrain under its stair and galleries. The roof and walls use the same solid geometry as the outdoor buildings. `Location::route` finds paths through the open aisles for both the radar and escaping captives. Above ground, captives continue to their town using the paths in `src/game/rescue.rs`. Terrain, actors, bullets and lighting stay in the same world throughout the descent.
 
-`World::motor_pools` starts with Last Hearth followed by the twelve towns in story order. The corresponding `Run::snowmobiles` entries persist the parked position and heading, a riding state or a return to the original bay. A driver uses the player position and heading. The personal iron sled and the Frostguard each keep separate state.
+`src/game/snowmobile.rs` defines the four steps of Cold Start, the tier specifications and hire rules. Old saves start with the quest available and the old free vehicles in their bays. A completed unlock carries into New Game +. Rune and the courier wreck are independent of the 60 town jobs.
+
+`World::motor_pools` starts with Last Hearth followed by the twelve towns in story order. Corresponding `Run::snowmobiles` entries persist the parked position and heading, riding state or return to the original bay. `Run::fleet` keeps each model's hull, heat, cooldown and next barrel. The motor pool rechecks proximity, town control, quest, level and scrap before issuing a machine. An exchange requires a near stop at the original bay. Remounting keeps the existing machine. The Frostguard have a separate transport and cooldown.
 
 ## Verification
 
@@ -116,7 +120,7 @@ cargo test --release --locked world::biomes
 
 The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest.
 
-The journey test runs the campaign twice per class. It uses an automated navigator with knowledge of the world and the game's movement, combat and interaction controls. The first run uses only the issued rifle and leaves skill points unspent. The Soldier also leaves Rally unused. After victory, the test spends the earned scrap at Ivar's shop, learns the skill tree and starts New Game +. The navigator can die and respawn. These tests do not predict human completion times.
+The journey test runs the campaign twice per class. It uses an automated navigator with knowledge of the world and the game's movement, combat and interaction controls. The navigator walks to Rune, retrieves the starter and pays for transport at free settlements. The first run uses only the issued rifle and leaves skill points unspent. The Soldier also leaves Rally unused. After victory, the test spends the earned scrap at Ivar's shop, learns the skill tree and starts New Game +. The navigator can die and respawn. These tests do not predict human completion times.
 
 ### Browser verification
 
@@ -136,6 +140,9 @@ node tools/browser-check.cjs --headed --quests --touch
 node tools/browser-check.cjs --headed --classes
 node tools/browser-check.cjs --headed --classes --touch
 node tools/browser-check.cjs --headed --classes --firefox
+node tools/browser-check.cjs --headed --vehicles
+node tools/browser-check.cjs --headed --vehicles --touch
+node tools/browser-check.cjs --headed --vehicles --firefox
 node tools/browser-check.cjs --headed --levels
 node tools/browser-check.cjs --headed --levels --touch
 ```
@@ -146,9 +153,11 @@ The touch check also opens the pack, cancels the beacon and calls the Frostguard
 
 `--shop` walks from spawn to the chest, collects the scrap and trades with Ivar. The desktop version previews a suit, buys Courier mail and changes armour in the field. With `--touch`, it walks with keyboard input, taps Use, buys the Icicle for slot three and attempts an unaffordable second purchase. Both check the checkpoint after a reload.
 
-`--quests` imports a checkpoint without the new fields, accepts Siv's order in a freed Briar's End and drives its snowmobile. A second checkpoint starts outside Sawtooth Vault with the sentries defeated. The test walks through the arch, checks the drop in elevation, recovers the ledger and walks out on the same canvas. It then returns to Siv, claims payment and reloads. The last section marks the snowmobile, tracks Torvi through the journal and uses staged positions to test the outdoor rescue and payment. The touch variant taps interactions and dialogue buttons while using the keyboard to walk a repeatable path.
+`--quests` imports an older checkpoint and accepts Siv's order in a freed Briar's End. It stages a completed transport quest at the local bay to pay for a ride. A second checkpoint starts outside Sawtooth Vault with the sentries defeated. The test walks through the arch, checks the drop in elevation, recovers the ledger and walks out on the same canvas. It then returns to Siv, claims payment and reloads. The last section marks the snowmobile, tracks Torvi through the journal and uses staged positions to test the outdoor rescue and payment. The touch variant taps interactions and dialogue buttons while using the keyboard to walk a repeatable path.
 
-`--classes` chooses Engineer before starting, deploys a sentry, uses the biome guide to mark the Crown, switches to Marksman at Last Hearth and reloads. It checks the remaining cooldown, ammunition, scrap and waypoint. The touch version uses taps for the entire path.
+`--classes` checks mandatory selection, chooses Engineer, deploys a sentry, uses the biome guide to mark the Crown and checks that progression is read-only. It reloads, checks cooldown, ammunition, scrap and waypoint, cancels a replacement, then starts a Marksman in slot two and compares slot one with the original.
+
+`--vehicles` walks to Rune and the wreck, reloads with the starter, turns in the quest and pays for a Rook. It verifies locked previews, free remounts and cancelling a replacement. Staged high-level saves check the Harrier and Reaver, including a paid upgrade, firing, heat, personal ammo and reload. The touch test uses the keyboard to walk, then taps the action buttons and drives the Reaver with the touch stick.
 
 `--levels` places a level four Engineer in Briar's End with the Lamp hunter still alive. The test deploys a sentry, waits for the kill, checks the base XP, first-kill bonus, level and unspent ammunition, then reloads to verify the saved result.
 
@@ -166,7 +175,8 @@ cargo run --release --locked -- --capture captures/shops --scene stall,counter,s
 cargo run --release --locked -- --capture captures/stories --scene quest_giver,quest_offer,town_quests,quest_sites,quest_map,quest_return,quest_guide,speaker_01,speaker_24
 cargo run --release --locked -- --capture captures/vaults --scene barrow,stairs,gallery,ledger,ice_gate,coal_gate,choir_gate,ice_vault,coal_vault,choir_vault
 cargo run --release --locked -- --capture captures/field --scene motor_pool,drive_town,snowmobile_gate,captive,rescue_run,rescue_home,fetters
-cargo run --release --locked -- --capture captures/classes --scene soldier,marksman,engineer,rally,dead_calm,sentry,class_guide
+cargo run --release --locked -- --capture captures/classes --scene class_picker,soldier,marksman,engineer,progression,rally,dead_calm,sentry,class_guide
+cargo run --release --locked -- --capture captures/machines --scene cold_start,wreck,starter,cold_return,hire,hire_wolf,hire_harrier,hire_reaver,exchange,return_bay,harrier,reaver,parked_reaver
 cargo run --release --locked -- --capture captures/biomes --scene lanternwood,bloodthorn,whitebark,glassfall,leviathan,drowned,basalt,rustwind,bloom,choirstones,rookery,marrow,hollow
 cargo run --release --locked -- --capture captures/foes --scene foe_bloodthorn,duel_bloodthorn,foe_glassfall,duel_glassfall
 cargo run --release --locked -- --benchmark --size 1920x1080 --scale 70

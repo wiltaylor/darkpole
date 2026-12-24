@@ -107,7 +107,7 @@ fn badge(m: &mut Mesh, r: &Run) {
     m.hoop(Z * 0.011, Z, 0.043, 0.004, 12, BRASS);
     let center = Z * 0.014 + Y * 0.004;
     for s in [-1., 1.] {
-        match r.class {
+        match r.class() {
             Class::Soldier => {
                 let a = center + v(0.021 * s, 0.014, 0.);
                 let b = center + v(0.017 * s, -0.009, 0.);
@@ -129,7 +129,7 @@ fn badge(m: &mut Mesh, r: &Run) {
             }
         }
     }
-    match r.class {
+    match r.class() {
         Class::Soldier => m.beam(center + Y * 0.015, center - Y * 0.012, 0.006, 0.003, ink),
         Class::Marksman => m.orb(center, Vec3::splat(0.008), 6, ink),
         Class::Engineer => (),
@@ -407,21 +407,32 @@ fn knife(m: &mut Mesh, run: &Run, t: f32) {
     });
 }
 fn bike(m: &mut Mesh, g: &Game) {
-    let machine = g.run.driving();
-    let paint = machine.map_or(WINE, super::support::enamel);
+    let Some(id) = g.run.driving() else { return };
+    let paint = super::support::enamel(id);
+    let bike = g.run.fleet[id];
     let lean = (g.hands.sway.x * 3.).clamp(-0.17, 0.17);
     m.at(v(0., -0.54, -0.909), Quat::from_rotation_z(lean), |m| {
         m.rect(v(0., -0.062, -0.33), 0.95, 0.279, 0.92, paint);
         m.rect(v(0., 0.064, -0.23), 0.63, 0.096, 0.52, IRON);
         for s in [-1., 1.] {
-            if machine.is_some() {
-                m.rect(v(s * 0.352, 0.074, -0.343), 0.171, 0.106, 0.626, paint);
-                for i in 0..5 {
-                    let z = i as f32 * 0.099 - 0.552;
-                    m.rect(v(s * 0.352, 0.129, z), 0.128, 0.014, 0.061, BLACK);
-                }
-                let lamp = if g.motion.sprint { WINDOW } else { SOUL };
-                m.rect(v(s * 0.207, 0.148, 0.098), 0.082, 0.038, 0.056, lamp);
+            m.rect(v(s * 0.352, 0.074, -0.343), 0.171, 0.106, 0.626, paint);
+            for i in 0..5 {
+                let z = i as f32 * 0.099 - 0.552;
+                m.rect(v(s * 0.352, 0.129, z), 0.128, 0.014, 0.061, BLACK);
+            }
+            let lamp = if g.motion.sprint { WINDOW } else { SOUL };
+            m.rect(v(s * 0.207, 0.148, 0.098), 0.082, 0.038, 0.056, lamp);
+            if bike.tier != Tier::Rook {
+                m.rect(v(s * 0.353, 0.156, -0.386), 0.196, 0.036, 0.711, STEEL);
+                m.rect(v(s * 0.353, 0.18, -0.226), 0.079, 0.023, 0.381, BRASS);
+            }
+            if bike.tier.gun().is_some() && (s > 0. || bike.tier == Tier::Reaver) {
+                let flash = g.hands.flash > 0. && bike.muzzle() == s;
+                let base = v(0.534 * s, 0.309, -0.369 + if flash { 0.051 } else { 0. });
+                m.beam(v(0.381 * s, 0.029, -0.28), base, 0.093, 0.149, IRON);
+                m.at(base, Quat::from_rotation_y(0.066 * s), |m| {
+                    super::support::mounted_gun(m, s, bike.heat, flash)
+                });
             }
             let p = v(s * 0.476, 0.214, 0.176);
             m.tube(v(0., 0.032, 0.12), p, 0.036, 0.026, 8, STEEL);

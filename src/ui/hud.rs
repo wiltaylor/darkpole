@@ -249,15 +249,17 @@ impl Ui {
                 c.label(431., 667., &a.title.to_uppercase(), 15., GOLD);
                 c.wrapped(431., 700., &b.explain(&a.line), 20., 734., IVORY);
             }
-            if let Some(action) = g.prompt
+            let prompt = if g.exchange_bay(w).is_some() {
+                Some((b.pool_button(), "Motor pool    /    Replace snowmobile".to_owned(), true))
+            } else {
+                g.prompt.map(|a| (b.name(Bind::Use), a.text(g, w), a.usable(g, w)))
+            };
+            if let Some((key, text, enabled)) = prompt
                 && g.hands.laser.is_none()
             {
-                let text = action.text(g, w);
-                let key = b.name(Bind::Use);
                 let width = c.width(&text, Face::Bold, 21., 0.) + c.width(key, Face::Bold, 17., 0.) + 64.;
                 let x = 800. - width * 0.5;
-                let y = if g.dialogue.is_some() { 592. } else { 638. };
-                let enabled = action.usable(g, w);
+                let y = if g.dialogue.is_some() || self.touch && g.motion.mounted { 579. } else { 638. };
                 c.rect(x, y - 22., width, 44., alpha(INK, 0.87));
                 let k = c.key(x + 11., y, key, if enabled { GOLD } else { GREY });
                 c.bold(x + 24. + k, y, &text, 21., if enabled { IVORY } else { SILVER });
@@ -273,12 +275,7 @@ impl Ui {
                 let items = if self.touch {
                     [("Left", "Move"), ("Right", "Look"), ("Use", "Interact"), ("Pack", "Tools")]
                 } else {
-                    [
-                        (b.name(Bind::Use), "Interact"),
-                        (b.name(Bind::Ride), "Iron sled"),
-                        ("M", "Atlas"),
-                        ("F1", "Field guide"),
-                    ]
+                    [(b.name(Bind::Use), "Interact"), ("K", "Skills"), ("M", "Atlas"), ("F1", "Field guide")]
                 };
                 let mut x = 545.;
                 c.fade(v(488., 811.), v(328., 52.), alpha(INK, 0.), alpha(INK, 0.58), true);
@@ -290,7 +287,8 @@ impl Ui {
                 }
             }
             for (i, t) in g.toast.iter().rev().enumerate() {
-                let y = if g.dialogue.is_some() { 547. } else { 675. } - i as f32 * 31.;
+                let y = if g.dialogue.is_some() || g.motion.mounted && !self.touch { 543. } else { 675. }
+                    - i as f32 * 31.;
                 let k = t.time.min(0.5) * 2.;
                 if self.touch {
                     let message = b.explain(&t.text);
@@ -388,6 +386,23 @@ impl Ui {
         if let Some(beam) = g.hands.laser {
             let point = project(beam.point).unwrap_or(CENTER);
             self.laser_reticle(c, b, beam, point, beam.point.distance(cam.eye));
+        } else if let Some(bike) = run.machine()
+            && bike.tier.gun().is_some()
+        {
+            let col = if bike.overheated {
+                RED
+            } else if bike.heat > 0.72 {
+                GOLD
+            } else {
+                ICE
+            };
+            c.ring(CENTER, 14. + g.hands.kick * 6., 3.5, alpha(INK, 0.88));
+            c.ring(CENTER, 14. + g.hands.kick * 6., 1.6, col);
+            c.disk(CENTER, 3.4, INK);
+            c.disk(CENTER, 2., col);
+            if bike.overheated {
+                c.center(800., 508., "Cooling", 19., GOLD);
+            }
         } else if !focus && !g.motion.mounted && !g.motion.gliding && g.hands.ads < 0.73 {
             let r = 6. + g.hands.kick * 12. + g.motion.sway * 3. + run.gun().cone(g.hands.ads) * 56.;
             for j in 0..4 {
@@ -434,7 +449,7 @@ impl Ui {
     }
     fn class_status(&self, c: &mut Canvas, b: &Bindings, g: &Game) {
         let r = &g.run;
-        let class = r.class;
+        let class = r.class();
         let gain = &g.gain;
         let y = if self.touch { 0.18 * c.screen.y } else { 51. };
         let highlight = if gain.remaining > 0. && gain.levels > 0 { TEAL } else { GOLD };
@@ -693,6 +708,13 @@ impl Ui {
                 format!("{}    /    {goal}", distance(delta.length())),
                 if done { TEAL } else { GOLD },
             )
+        } else if r.waypoint == Some(Waypoint::ColdStart) {
+            (
+                "TRANSPORT QUEST",
+                "Cold Start",
+                format!("{}    /    {}", distance(delta.length()), r.cold_start.goal()),
+                if r.cold_start == ColdStart::Recovered { TEAL } else { GOLD },
+            )
         } else if let Some(n) = r.tracking().or_else(|| g.local_quest(w)) {
             let state = r.quest_state(w, n);
             let title = match state {
@@ -732,12 +754,12 @@ impl Ui {
         } else if let Some(Waypoint::Shop(site, _)) = r.waypoint {
             ("GUNS AND ARMOUR", SITES[site].name, format!("{}    /    Shop", distance(delta.length())), GOLD)
         } else if let Some(Waypoint::Snowmobile(site, _)) = r.waypoint {
-            (
-                "SNOWMOBILE",
-                SITES[site].name,
-                format!("{}    /    {} to drive", distance(delta.length()), b.name(Bind::Use)),
-                ICE,
-            )
+            let (title, action) = if r.driving_from(w, site) {
+                ("MOTOR POOL", format!("Stop and press {}", b.pool_button()))
+            } else {
+                ("SNOWMOBILE", format!("{} to interact", b.name(Bind::Use)))
+            };
+            (title, SITES[site].name, format!("{}    /    {action}", distance(delta.length())), ICE)
         } else if let Some(Waypoint::Hunt(id, _)) = r.waypoint {
             (
                 "THE OLD HUNT",
@@ -782,7 +804,10 @@ impl Ui {
             site_icon(s.kind)
         } else if let Some(id) = local_job {
             quests::place_icon(job(id).location)
-        } else if r.tracking().is_some() || g.local_quest(w).is_some() {
+        } else if r.waypoint == Some(Waypoint::ColdStart)
+            || r.tracking().is_some()
+            || g.local_quest(w).is_some()
+        {
             Glyph::Quill
         } else if let Some(Waypoint::Location(id)) = r.waypoint {
             quests::place_icon(job(id).location)
@@ -895,10 +920,20 @@ impl Ui {
         let clear_of_speaker = |pos: Vec2| {
             quill.is_none_or(|q| (pos.x - q.x).abs() > 134. || !(-65. ..36.).contains(&(pos.y - q.y)))
         };
-        for (_, pos, _) in g.run.parked_machines(w) {
+        if g.run.cold_start == ColdStart::Searching {
+            let at = w.ground(g.run.cold_start.target());
+            if cam.eye.distance(at) < 23.
+                && let Some(q) = xy(at + Vec3::Y * 1.34)
+            {
+                c.disk(q, 15., alpha(INK, 0.87));
+                c.icon(Glyph::Bolt, q, 10., GOLD);
+                c.center(q.x, q.y - 28., "Starter", 18., IVORY);
+            }
+        }
+        for (id, pos, _) in g.run.motor_pool_markers(w) {
             let d = cam.eye.distance(pos);
             if g.dungeon.is_none()
-                && !g.motion.mounted
+                && (!g.motion.mounted || g.run.snowmobiles[id] == Snowmobile::Riding)
                 && (3.5..76.).contains(&d)
                 && let Some(q) = xy(pos + Vec3::Y * 2.51)
                 && clear_of_speaker(q)
@@ -907,10 +942,32 @@ impl Ui {
                 && q.distance(CENTER) > 24.
             {
                 c.disk(q, 15., alpha(INK, 0.89));
-                c.icon(Glyph::Snowmobile, q, 11., ICE);
+                let open = g.run.free[w.motor_pools[id].site];
+                let unlocked = g.run.cold_start.complete();
+                c.icon(
+                    Glyph::Snowmobile,
+                    q,
+                    11.,
+                    if !open {
+                        GREY
+                    } else if unlocked {
+                        ICE
+                    } else {
+                        GOLD
+                    },
+                );
                 if d < 14. && g.combat <= 0. {
-                    c.center(q.x + 1., q.y - 26., "Snowmobile", 17., INK);
-                    c.center(q.x, q.y - 27., "Snowmobile", 17., IVORY);
+                    let label = if !open {
+                        "Closed"
+                    } else if !unlocked {
+                        "Cold Start"
+                    } else if !matches!(g.run.snowmobiles[id], Snowmobile::Parked { .. }) {
+                        "Motor pool"
+                    } else {
+                        g.run.fleet[id].tier.specs().name
+                    };
+                    c.center(q.x + 1., q.y - 26., label, 17., INK);
+                    c.center(q.x, q.y - 27., label, 17., IVORY);
                 }
             }
         }
@@ -1026,13 +1083,17 @@ impl Ui {
             }
         }
         for (i, ally) in w.allies.iter().enumerate() {
-            let speaker = g.run.giver(w, i);
+            let speaker =
+                g.run.giver(w, i).map(|n| g.run.quest_state(w, n) == QuestState::Return).or_else(|| {
+                    (ally.site == HOME && !g.run.cold_start.complete() && i == w.machinist())
+                        .then_some(g.run.cold_start == ColdStart::Recovered)
+                });
             if !g.run.free[ally.site] || p.distance(ally.pos) > if speaker.is_some() { 73. } else { 18. } {
                 continue;
             }
             if let Some(q) = xy(w.ground(ally.pos) + Vec3::Y * 2.08) {
-                if let Some(n) = speaker {
-                    let color = if g.run.quest_state(w, n) == QuestState::Return { TEAL } else { GOLD };
+                if let Some(ready) = speaker {
+                    let color = if ready { TEAL } else { GOLD };
                     c.disk(q, 16., alpha(INK, 0.86));
                     c.ring(q, 16., 1.2, color);
                     c.icon(Glyph::Quill, q, 10.5, color);
@@ -1040,7 +1101,11 @@ impl Ui {
                     c.diamond(q, 5.7, TEAL);
                 }
                 if speaker.is_some() || p.distance(ally.pos) < 6. || i == 0 && g.run.seconds < 60. {
-                    let name = ally.given_name();
+                    let name = if ally.site == HOME && speaker.is_some() {
+                        "Rune    /    Cold Start"
+                    } else {
+                        ally.given_name()
+                    };
                     let y = q.y - if speaker.is_some() { 31. } else { 20. };
                     c.center(q.x + 1., y + 1., name, 18., INK);
                     c.center(q.x, y, name, 18., IVORY);
@@ -1142,8 +1207,11 @@ impl Ui {
             };
             c.icon(icon, q, 6.3, color);
         }
-        if g.dungeon.is_none() && !g.motion.mounted {
-            for (_, pos, _) in r.parked_machines(w) {
+        if g.dungeon.is_none() {
+            for (id, pos, _) in r.motor_pool_markers(w) {
+                if g.motion.mounted && r.snowmobiles[id] != Snowmobile::Riding {
+                    continue;
+                }
                 let q = at(pos.flat());
                 if q.distance(radar) < 75. {
                     c.disk(q, 9., INK);
@@ -1249,22 +1317,75 @@ impl Ui {
                 c.icon(Glyph::Bolt, q, 7., TEAL);
             }
         }
-        if g.motion.mounted || g.motion.gliding {
+        if self.touch
+            && let Some(bike) = r.machine()
+        {
+            let spec = bike.tier.specs();
+            let health = bike.hp / spec.hull as f32;
+            let col = if health < 0.28 { RED } else { ICE };
+            c.rect(548., 741., 504., 127., alpha(INK, 0.78));
+            c.bold(568., 767., spec.name, 23., IVORY);
+            c.right(1030., 767., &format!("{:.0} km/h", g.speed() * 3.6), 24., IVORY);
+            c.bold(568., 805., &format!("Hull   {}", bike.hp.ceil() as u32), 20., col);
+            bar(c, v(757., 801.), v(272., 8.), health, col);
+            if bike.tier.gun().is_some() {
+                let heat = if bike.overheated { RED } else { GOLD };
+                c.bold(568., 839., if bike.overheated { "Cooling" } else { "Gun heat" }, 20., heat);
+                bar(c, v(757., 835.), v(272., 8.), bike.heat, heat);
+            } else {
+                c.center(800., 839., "Stick up to boost    /    Park to dismount", 20., GOLD);
+            }
+        } else if g.motion.mounted || g.motion.gliding {
             if g.motion.gliding {
                 let altitude = (r.pos.y - w.height(p)).max(0.);
                 c.right(1537., 708., &format!("{altitude:.0} m above ground"), 21., IVORY);
             } else if let Some(id) = r.driving() {
                 let town = SITES[w.motor_pools[id].site].name;
-                c.right(1537., 708., &format!("{town}    /    Snowmobile"), 21., ICE);
+                let bike = r.fleet[id];
+                let top = if bike.tier.gun().is_some() { 571. } else { 625. };
+                c.fade(v(1078., top), v(169., 841. - top), alpha(INK, 0.), alpha(INK, 0.78), true);
+                c.rect(1247., top, 310., 841. - top, alpha(INK, 0.78));
+                let spec = bike.tier.specs();
+                let health = bike.hp / spec.hull as f32;
+                let col = if health < 0.28 { RED } else { ICE };
+                c.right(1537., 708., &format!("{town}    /    {}", spec.name), 21., ICE);
+                c.right(
+                    1537.,
+                    653.,
+                    &format!("Hull    /    {} of {}", bike.hp.ceil() as u32, spec.hull),
+                    20.,
+                    col,
+                );
+                c.rect(1287., 672., 250., 7., alpha(INK, 0.88));
+                c.rect(1287., 672., 250. * health, 7., col);
+                if bike.tier.gun().is_some() {
+                    let key = if self.touch { "Fire" } else { "Left click" };
+                    let col = if bike.overheated {
+                        RED
+                    } else if bike.heat > 0.72 {
+                        GOLD
+                    } else {
+                        TEAL
+                    };
+                    let heat = (bike.heat * 100.).round() as u32;
+                    let word = if bike.overheated { "Cooling" } else { "Heat" };
+                    c.right(
+                        1537.,
+                        596.,
+                        &format!("{key}   /   {}   /   {word} {heat}%", spec.weapons),
+                        20.,
+                        col,
+                    );
+                    c.rect(1287., 615., 250., 7., alpha(INK, 0.88));
+                    c.rect(1287., 615., 250. * bike.heat, 7., col);
+                }
             }
             c.right(1537., 760., &format!("{}  km/h", (g.speed() * 3.6) as u32), 45., IVORY);
             c.right(
                 1537.,
                 817.,
-                &b.explain(if r.driving().is_some() {
+                &b.explain(if g.motion.mounted {
                     "{sprint}   Boost      /      {crouch}   Brake      /      {use}   Dismount"
-                } else if g.motion.mounted {
-                    "{sprint}   Boost      /      {ride}   Dismount"
                 } else {
                     "{sprint}   Dive      /      {jump}   Close glider"
                 }),

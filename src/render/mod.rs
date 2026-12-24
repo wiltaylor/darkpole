@@ -14,6 +14,7 @@ mod ravens;
 mod sleigh;
 mod specialists;
 mod support;
+pub use support::machine_preview;
 mod tithe;
 mod townsfolk;
 mod tracking;

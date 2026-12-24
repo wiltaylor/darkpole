@@ -225,7 +225,7 @@ impl Shot {
             }
             "North gate" => {
                 g.run.pos = w.ground(SITES[HOME].pos + vec2(0., -19.));
-                g.motion.mounted = true;
+                crate::capture::on_machine(&mut g, Tier::Wolf);
                 g.motion.velocity = heading(0.).at(0.) * 22.;
             }
             "Glider" => {
@@ -260,8 +260,8 @@ impl Shot {
                 g.run.pos = w.ground(p);
                 g.run.yaw = bearing(ship.pos.flat() - p);
                 g.run.pitch = 0.183;
-                g.motion.mounted = true;
-                g.motion.velocity = heading(g.run.yaw).perp().at(0.) * 12.4;
+                crate::capture::on_machine(&mut g, Tier::Wolf);
+                g.motion.velocity = heading(g.run.yaw).at(0.) * 11.;
             }
             "Hunt" => {
                 subject = Some(crate::capture::hunting_lane(w, &mut g).unwrap());
@@ -529,8 +529,8 @@ impl Shot {
                 pitch += 0.203 * smooth(0.13, 2.73, t);
             }
             "Fleet" => {
-                input.movement = Vec2::X;
-                yaw -= t * 0.384;
+                input.movement = Vec2::Y * 0.44;
+                yaw -= t * 0.255;
                 pitch += 0.029 * smooth(0.1, 1.86, t);
             }
             "Hunt" => {

@@ -41,6 +41,9 @@ impl World {
         // Append the new loot after all original point and scout identifiers.
         world.quest_sites();
         world.dress_wilds();
+        // Keep the wreck off the cart track and its loose starter accessible.
+        let courier = world.ground(SITES[HOME].pos + COURIER_HULL);
+        world.solid(courier, COURIER_YAW, vec2(0.55, 1.53), 0.86);
         world
     }
     // Remove stray boulders and trees on the run out from the town arches
@@ -263,10 +266,10 @@ impl World {
                 "Crouch in the pines. A bolt or a knife leaves no sound for the dead to follow. Cut their red horn wire before they call for help.",
             ),
             (
-                -3.6,
-                -39.,
-                "Rune  /  Gatekeeper",
-                "Take the snowmobile by the forge with {use}. There's one at every town gate. You can always call your own sled with {ride}.",
+                RUNE_OFFSET.x,
+                RUNE_OFFSET.y,
+                "Rune  /  Machinist",
+                "The crews know your name now. Use {use} at a snowmobile in any free town. We charge for a fresh machine, never for climbing back on.",
             ),
             (
                 3.7,

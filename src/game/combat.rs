@@ -16,7 +16,9 @@ impl Game {
         }
         let veteran = if self.run.veteran { 1.16 } else { 1. };
         let rally = if self.run.powered(Class::Soldier) { 0.6 } else { 1. };
-        let damage = amount * self.run.damage_taken(self.run.armour.worn) * self.difficulty * veteran * rally;
+        let incoming = amount * self.difficulty * veteran;
+        let absorbed = if self.motion.mounted { self.hit_machine(incoming * 0.8) } else { 0. };
+        let damage = (incoming - absorbed) * self.run.damage_taken(self.run.armour.worn) * rally;
         self.run.hp -= damage;
         self.timesince_hit = 0.;
         self.note = source.to_owned();
@@ -60,7 +62,7 @@ impl Game {
         }
         if head {
             amount *= if self.run.has(Skill::Deadeye) { 3. } else { 2.15 };
-            if self.run.class == Class::Marksman {
+            if self.run.class() == Class::Marksman {
                 amount *= 1.3;
             }
         }
@@ -301,6 +303,8 @@ impl Game {
         if !input.fire || input.shot {
             h.wait_for_release = false;
         }
+        self.machine_guns(w, input, dt);
+        let h = &mut self.hands;
         if self.motion.mounted || self.motion.gliding {
             h.laser = None;
             h.scoping = false;
@@ -508,7 +512,7 @@ impl Game {
         self.hands.recoil = (self.hands.recoil + gun.kick * mix(1., 0.54, self.hands.ads)).min(0.081);
         self.run.yaw += self.rng.range(-0.23, 0.23) * gun.kick;
     }
-    fn round(&mut self, w: &World, o: Vec3, dir: Vec3, gun: Weapon, damage: f32) -> Vec3 {
+    pub(super) fn round(&mut self, w: &World, o: Vec3, dir: Vec3, gun: Weapon, damage: f32) -> Vec3 {
         let max = w.ray(o, dir, gun.range());
         let mut stop = max;
         let mut target = None;

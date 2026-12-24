@@ -1,7 +1,7 @@
 use crate::{
     audio::{Ambience, Audio},
     controls::Bind::*,
-    game::{Controls, Game, Run},
+    game::{Class, Controls, Game, Run},
     render::{self, Renderer},
     save::{self, Settings},
     ui::{Canvas, Commands, Page, Ui},
@@ -39,6 +39,13 @@ impl Input {
     }
     fn release(&mut self) {
         *self = Self { mouse: self.mouse, ..Self::default() };
+    }
+    // Toggle modes have different meanings on foot and on a machine.
+    // Keep physical movement keys held, but never turn a crouch into a brake.
+    fn clear_toggles(&mut self) {
+        self.crouching = false;
+        self.sprinting = false;
+        self.aiming = false;
     }
     fn key(&mut self, k: Key, pressed: bool, repeat: bool) {
         if pressed {
@@ -87,18 +94,8 @@ impl Input {
         if self.sprinting && pressed(Sprint) && b.toggle_crouch {
             self.crouching = false;
         }
-        if pressed(Ride) || held(Scope) || pressed(Beacon) {
-            if b.toggle_aim {
-                self.aiming = false;
-            }
-            if pressed(Ride) {
-                if b.toggle_crouch {
-                    self.crouching = false;
-                }
-                if b.toggle_sprint {
-                    self.sprinting = false;
-                }
-            }
+        if (held(Scope) || pressed(Beacon)) && b.toggle_aim {
+            self.aiming = false;
         }
         Controls {
             movement: vec2(axis(Right, Left), axis(Forward, Back)) + self.stick,
@@ -118,7 +115,6 @@ impl Input {
             hold_bait: held(Bait),
             grenade: pressed(Grenade),
             hold_grenade: held(Grenade),
-            mount: pressed(Ride),
             command_scout: pressed(Scout),
             beacon: pressed(Beacon),
             ability: pressed(Ability),
@@ -150,7 +146,8 @@ impl State {
         let mut canvas = Canvas::new(&gpu, &world);
         canvas.begin(gpu.w, gpu.h);
         let campaigns = save::Campaigns::read(&dir, &world);
-        let game = Game::new(&world, campaigns.current().cloned().unwrap_or_else(|| Run::fresh(&world)));
+        let game =
+            Game::new(&world, campaigns.current().cloned().unwrap_or_else(|| Run::new(&world, Class::Soldier)));
         let ui = Ui::new(campaigns);
         Self {
             gpu,
@@ -233,6 +230,7 @@ impl State {
         }
         self.canvas.begin(self.gpu.w, self.gpu.h);
         let before = self.ui.page;
+        let riding = self.game.motion.mounted;
         self.input.commands.pointer.pos = self.canvas.to_ui(self.input.mouse);
         self.input.commands.pointer.held = self.input.primary;
         self.ui.input(&self.world, &mut self.game, &mut self.settings, &self.input.commands, dt);
@@ -257,6 +255,8 @@ impl State {
         }
         if self.ui.page != before {
             self.input.release();
+        } else if self.game.motion.mounted != riding {
+            self.input.clear_toggles();
         }
         self.input.reset_edges();
         if self.ui.settings_due {
@@ -309,6 +309,20 @@ mod tests {
         input.release();
         let released = input.controls(&options);
         assert!(!released.aim && !released.crouch && !released.sprint);
+    }
+
+    #[test]
+    fn switching_vehicle_modes_clears_toggles_but_keeps_movement() {
+        let mut options = Settings::default();
+        options.bindings.toggle_aim = true;
+        options.bindings.toggle_sprint = true;
+        options.bindings.toggle_crouch = true;
+        let mut input = Input { aiming: true, crouching: true, sprinting: true, ..Default::default() };
+        input.key(Key::KeyW, true, false);
+        input.clear_toggles();
+        let next = input.controls(&options);
+        assert!(!next.crouch && !next.sprint && !next.aim);
+        assert_eq!(next.movement, Vec2::Y);
     }
 
     #[test]

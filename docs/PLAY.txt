@@ -4,7 +4,8 @@ North Pole, the hundredth year of winter.
 Last Hearth is the only city of living elves.
 
 Play online at https://wiltaylor.github.io/darkpole/ in a web browser.
-Click Begin campaign and allow mouse capture. Esc releases it. C crouches.
+Choose New campaign, pick a class and confirm. Allow mouse capture to look
+around. Esc releases the mouse. C crouches.
 The web game saves in this browser's site data. Clearing that data removes
 your web saves. The desktop game has separate saves.
 On a touchscreen, turn to landscape. Move with the stick, swipe to look,
@@ -18,9 +19,9 @@ a graphics driver with 3D acceleration. All game assets are in the executable.
 
 CHOOSE YOUR CLASS
 
-Before your first campaign, press Tab, pick 1, 2 or 3 and press Enter.
-You can also change class with K then Tab while on foot at Last Hearth
-or a liberated settlement outside combat. You keep your XP and gear.
+Press 1, 2 or 3 to preview your hunter, then Enter to begin. Your class is
+permanent, including in New Game +. Start a new hunter in another campaign
+slot to try a different class. K then Tab shows your perks and gear.
 
   1  Soldier    Aim on the move. Rally reloads your weapon, restores stamina
                 and gives you ten seconds of faster fire and extra protection.
@@ -35,22 +36,36 @@ The timer below the laser beacon shows when you can use it again.
 
 Every 260 XP improves your weapons, maximum health and armour. Take a
 skill point for each of the first 15 levels gained. Your class gains perks
-at levels 5, 12, 25 and 40. Older campaigns start as Soldier at your saved
-level. Choose another class in Skills at a free settlement.
+at levels 5, 12, 25 and 40. Existing hunters keep their class. Campaigns
+from before classes were introduced use Soldier at your saved level.
 
 YOUR FIRST SORTIE
 
-Press Enter to begin. Move with W A S D and look with the mouse. The captain
+Move with W A S D and look with the mouse. The captain
 beside the fire is Yrsa. Press E to talk to her. The chest beside Ivar's
 shop on your right brings you to 90 scrap. Try Courier mail for 80 scrap
 or an Icicle machine pistol for 85. Head north through the gate.
 Briar's End lies to the northwest in Lanternwood. Watch the Lamp hunter's
 lantern. When it lights up, move sideways to dodge the fan of bolts.
 
-Look for the blue snowmobile marker in Last Hearth or near any town gate.
-Use E to get on and off. W drives forward, S reverses, and the mouse or A/D
-turns. Hold Shift to boost. C brakes. On a phone, tap Use and drive with the
-stick. You can still call your own iron sled with V on open ground.
+Press J then B to track Cold Start. Speak to Rune near the forge. Salvage
+the brass starter from the wreck just left of the road past the north gate.
+Bring it back for 25 scrap, 65 XP and access to the motor pools in Last
+Hearth and liberated towns. Old free machines return to their bays.
+
+Use E at the blue snowmobile marker. Preview with 1 to 4 and pay with Enter.
+
+  Level  1   Rook          25 scrap   120 km/h   100 hull   Unarmed
+  Level  3   Winter Wolf   55 scrap   152 km/h   165 hull   Unarmed
+  Level  6   Harrier      105 scrap   184 km/h   235 hull   Machine gun
+  Level 10   Reaver       170 scrap   216 km/h   330 hull   Twin guns
+
+W drives, S reverses, and the mouse or A/D turns. Hold Shift to boost and
+C to brake. Hold Fire to shoot mounted guns. Fire in bursts to avoid
+overheating. E parks the machine or remounts it for free. To replace it,
+stop at its original bay and press R. Every new machine costs scrap.
+On a phone, tap Use to ride. Drive with the stick and tap Brake to stop.
+Tap Pool at the original bay to trade up. Park gets you off the machine.
 
 Buy guns and armour at Last Hearth or any town you free. Look for the gold
 shop marker, dismount and press E at the counter. Tab switches between guns
@@ -90,7 +105,7 @@ mouse and hold Shift to dive. Right click a surveyed tower to return to it.
 
 QUICK KEYS
 
-  Shift           Sprint, boost the sled or dive with the glider
+  Shift           Sprint, boost a snowmobile or dive with the glider
   Ctrl or C       Crouch, slide from a sprint or brake
   Space           Jump, then tap again from a height to glide
   Mouse buttons   Left fires, right aims, middle throws a distraction stone
@@ -98,11 +113,12 @@ QUICK KEYS
   R / F / Q       Reload / knife / medkit
   G / X / Z       Grenade / meat bait / stone. Hold to aim, release to throw.
   E               Talk, loot, harvest, cook, climb or take down a sentry
-  E / V           Ride a nearby snowmobile / call the iron sled in the open
+  J then B        Track Cold Start or the Last Hearth snowmobile
+  E / R           Hire or park a snowmobile / replace it at its home bay
   T               Find your first captive, then call or dismiss your ranger
   L               Aim or put away the laser beacon. Left click to call backup.
   Y               Use Rally, Dead calm or Sentry
-  K then Tab      Check level bonuses and class perks, or change class
+  K then Tab      Check level bonuses and class perks
   M               Atlas. Click to mark. Right click on a friendly site to travel.
   M then N        Inspect 13 snowfields and their foes. Enter marks a town.
   M then G        Mark the shop in a selected free town or Last Hearth

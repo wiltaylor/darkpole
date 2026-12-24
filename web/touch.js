@@ -11,9 +11,9 @@ const icons = {
   heal: "M9 2H15V9H22V15H15V22H9V15H2V9H9Z",
   use: "M9 21 3 13Q3 10 6 12L8 14V5A1.5 1.5 0 0 1 11 5V11 3A1.5 1.5 0 0 1 14 3V11 5A1.5 1.5 0 0 1 17 5V12 8A1.5 1.5 0 0 1 20 8V16L18 21Z",
   crouch: "M15 5A2.5 2.5 0 1 0 15 4.99 M12 9 6 14 15 15 17 21 M12 9 16 12H21 M6 14V18H2",
+  brake: "M12 5A7 7 0 1 0 12.01 5 M4 4Q-2 12 4 20 M20 4Q26 12 20 20 M12 8V13 M12 15V17",
   swap: "M2 7H21L16 2 M22 17H3L8 22",
   full: "M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15",
-  sled: "M1 15H22L19 19H5Z M7 15 10 10H15L17 15 M2 10H6L11 15 M14 10 16 5H19"
 };
 function control(name, label = "") {
   const button = document.createElement("button");
@@ -23,7 +23,7 @@ function control(name, label = "") {
   if (icons[name]) {
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[name] + '"/></svg>';
   }
-  if (label) button.append(label);
+  if (label || name === "crouch" || name === "reload") button.append(document.createTextNode(label));
   return button;
 }
 const keys = { pause: "Escape", map: "KeyM", arsenal: "KeyI", journal: "KeyJ", skills: "KeyK",
@@ -46,8 +46,10 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   power.ariaLabel = "Use class power";
   power.hidden = true;
   field.append(stick, power);
-  for (const name of ["jump", "crouch", "heal", "fire", "reload", "aim", "use", "sled", "swap", "pack", "map", "pause"]) {
-    field.append(control(name, ["use", "sled", "pack"].includes(name) ? name : ""));
+  const buttons = {};
+  for (const name of ["jump", "crouch", "heal", "fire", "reload", "aim", "use", "swap", "pack", "map", "pause"]) {
+    buttons[name] = control(name, ["use", "pack"].includes(name) ? name : "");
+    field.append(buttons[name]);
   }
   const kit = document.createElement("div");
   kit.id = "kit";
@@ -68,7 +70,7 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   const toggled = new Set();
   const menu = () => Array.from(pointers.values()).filter(p => p.action === "menu");
   const radius = () => stick.clientWidth * .5;
-  let screen, pinch, powerRow;
+  let screen, pinch, powerRow, mountedGuns;
   function setLatch(name, active) {
     if (active) toggled.add(name);
     else toggled.delete(name);
@@ -88,8 +90,23 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
     releaseStick();
     game.button(0, false);
   }
-  function sync() {
-    const page = game.screen;
+  function sync(page) {
+    const guns = game.mounted_guns;
+    const driving = guns !== undefined;
+    if (mountedGuns !== guns) {
+      mountedGuns = guns;
+      for (const name of toggled) setLatch(name, false);
+      field.classList.toggle("driving", driving);
+      for (const name of ["jump", "aim", "heal", "swap"]) buttons[name].hidden = driving;
+      buttons.fire.hidden = driving && !guns;
+      buttons.crouch.querySelector("path").setAttribute("d", driving ? icons.brake : icons.crouch);
+      for (const [name, label, normal] of [["use", "Park", "Use"], ["crouch", "Brake", ""], ["reload", "Pool", ""]]) {
+        buttons[name].lastChild.nodeValue = driving ? label : normal;
+        buttons[name].ariaLabel = driving ? label : name;
+      }
+    }
+    const hidePool = driving && !game.at_motor_pool;
+    if (buttons.reload.hidden !== hidePool) buttons.reload.hidden = hidePool;
     const row = game.power_row;
     if (row !== powerRow) {
       powerRow = row;
@@ -100,7 +117,6 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
     reset();
     pad.dataset.screen = screen = page;
   }
-  sync();
 
   function moveStick(p, x, y) {
     const dx = x - p.cx, dy = y - p.cy;
@@ -161,7 +177,6 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
     } else if (keys[action]) {
       game.key(keys[action], true, false);
     } else if (action !== "look" && action !== "full") {
-      if (action === "sled") for (const name of latch) setLatch(name, false);
       if (action === "beacon") {
         setLatch("scan", false);
         setLatch("aim", false);

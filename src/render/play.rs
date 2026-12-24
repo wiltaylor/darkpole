@@ -63,8 +63,7 @@ pub fn title(w: &World, time: f32, aspect: f32) -> Scene {
     scene
 }
 
-pub fn conversation(w: &World, g: &Game, camera: Camera, time: f32, n: usize) -> Scene {
-    let index = w.speaker(n, g.run.quests[n].stage);
+pub fn conversation(w: &World, g: &Game, camera: Camera, time: f32, index: usize) -> Scene {
     let ally = &w.allies[index];
     let pos = w.ground(ally.pos);
     let face = (SITES[ally.site].pos - ally.pos).normalize();
@@ -157,11 +156,6 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
             super::hearth::envelope(&mut s.moving, pt.pos + Vec3::Y * 0.84, pt.yaw - 0.21);
         }
         s.object(Prop::new(model, pt.pos, pt.yaw, 1.));
-    }
-    if let Some((pos, yaw)) = g.motion.parked
-        && pos.distance(eye) < 115.
-    {
-        s.object(Prop::new(Model::Sled, pos, yaw, 1.));
     }
     super::support::parked(&mut s, w, g);
     super::outfitter::shops(&mut s, w, g);

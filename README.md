@@ -16,9 +16,9 @@ A single-player, open-world first-person shooter built in Rust. Santa has become
 
 ### Browser
 
-Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a browser with hardware acceleration. Pick **Choose class** or start as a Soldier. Click **Begin campaign** and allow mouse capture. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
+Open **[Darkpole on GitHub Pages](https://wiltaylor.github.io/darkpole/)** in a browser with hardware acceleration. Choose **New campaign**, pick a class and confirm your choice. Allow mouse capture to look around. **Esc** pauses and releases the mouse. **F11** toggles fullscreen. Use **C** to crouch in the browser.
 
-**Touchscreen** — Turn the device sideways. Move with the left stick and swipe on the right to look. Drag the bullet to fire and aim together. Tap **Use** to interact, **Sled** to ride, and **Pack** for equipment, skills and the journal. Touch controls are experimental. A physical keyboard and mouse give the most precise control.
+**Touchscreen** — Turn the device sideways. Move with the left stick and swipe on the right to look. Drag the bullet to fire and aim together. Tap **Use** to interact or hire a snowmobile. When riding, tap **Park** to get off. Open **Pack** for equipment, skills and the journal. Touch controls are experimental. A physical keyboard and mouse give the most precise control.
 
 The browser runs the Rust campaign as WebAssembly with WebGPU or WebGL 2. All three save slots and their backups live in this browser’s site data. Clearing that data removes them. Desktop saves are separate. If your browser has trouble with WebGPU, [use WebGL 2 directly](https://wiltaylor.github.io/darkpole/?renderer=webgl).
 
@@ -40,13 +40,15 @@ Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first buil
 
 ## First night
 
-Press **Enter** to start. Walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Take the snowmobile through the north gate towards Briar's End.
+After choosing your class, walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Head northwest on foot for Briar's End, or [help Rune](#ride-a-snowmobile) to get a ride first.
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
 
 ### Choose a class
 
-Press **Tab** before starting a fresh campaign, or **K → Tab** on foot at Last Hearth or a liberated town outside combat. Pick **1**, **2** or **3** and press **Enter**. Use **Y** for your power. On a touchscreen, tap the **Power** row at the top left or choose **Pack → Power**.
+Pick **1**, **2** or **3** to inspect a class, then press **Enter** to begin. **Your class is permanent**, including in New Game +. Start a different character in another slot under **Campaigns**. During play, **K → Tab** shows your perks and gear growth. Use **Y** for your power. On a touchscreen, tap the **Power** row at the top left or choose **Pack → Power**.
+
+![The three classes on the campaign selection screen](docs/shots/class_picker.jpg)
 
 | Class | Specialty | Power |
 |---|---|---|
@@ -54,7 +56,7 @@ Press **Tab** before starting a fresh campaign, or **K → Tab** on foot at Last
 | [Marksman](docs/shots/marksman.jpg) | A scoped Vigil DMR and stronger headshots | **Dead calm** tags visible enemies. Aimed shots punch through shields and deal extra damage. |
 | [Engineer](docs/shots/engineer.jpg) | More powerful grenades and rockets | **Sentry** plants a clockwork gun that covers a 48 m radius, even underground. |
 
-Every **260 XP** raises your level. All your weapons hit harder and every suit gains health and protection. Class perks unlock at **5, 12, 25 and 40**. Look at your wrist guard to see how many you've earned. The insignia lights up while your power is active. Older saves start as Soldier with their existing XP, skills and equipment.
+Every **260 XP** raises your level. All your weapons hit harder and every suit gains health and protection. Class perks unlock at **5, 12, 25 and 40**. Look at your wrist guard to see how many you've earned. The insignia lights up while your power is active. Existing characters keep their saved class. Saves that predate classes use Soldier.
 
 ![The Engineer's sentry beside the bonfire at Last Hearth](docs/shots/sentry.jpg)
 
@@ -72,11 +74,22 @@ Press **M → N** to see the [biomes and their enemies](docs/FIELD_GUIDE.md#biom
 
 ### Ride a snowmobile
 
-Last Hearth and all twelve towns have a drivable snowmobile. Look for the blue vehicle marker near the gate. You can even steal a ride from an occupied town. Open **M**, select the town and press **B** to mark its machine wherever you parked it.
+Press **J → B** to track **Cold Start**. Talk to Rune near the forge in Last Hearth. Go through the north gate, salvage the brass starter by the wreck on the left, then bring it back. Rune pays **25 scrap and 65 XP** and opens the motor pools in Last Hearth and every town you liberate.
 
-Press **E** beside it, use **W/S** for forward and reverse, steer with the mouse or **A/D**, hold **Shift** to boost, brake with **C** and press **E** to get off. On touchscreens, tap **Use**, then drive with the stick and swipe to turn.
+Press **E** beside a town machine. Preview the models with **1–4** and confirm the price with **Enter**. Every new machine costs scrap. You can park and remount the same one for free.
 
-![A snowmobile waiting beside the gate in Briar's End](docs/shots/motor_pool.jpg)
+| Snowmobile | Level | Scrap | Boost speed | Hull | Guns |
+|---|---:|---:|---:|---:|---|
+| Rook | 1 | 25 | 120 km/h | 100 | None |
+| Winter Wolf | 3 | 55 | 152 km/h | 165 | None |
+| Harrier | 6 | 105 | 184 km/h | 235 | Machine gun |
+| Reaver | 10 | 170 | 216 km/h | 330 | Twin guns |
+
+![Reaver in the Last Hearth motor pool](docs/shots/hire_reaver.jpg)
+
+Drive with **W/S**, steer with the mouse or **A/D**, hold **Shift** to boost and press **C** to brake. Hold **Fire** to shoot from the two armed models. Watch the heat gauge and fire in bursts. Press **E** to park. On touchscreens, tap **Use** to ride, drive with the stick, swipe to turn and tap **Park** to get off.
+
+Open **M**, select the home town and press **B** to find your machine. While you're riding, the same shortcut marks the original bay. Stop there and press **R** or tap **Pool** to trade up. A replacement costs full price. See the [field guide](docs/FIELD_GUIDE.md#driving-a-snowmobile) for hull damage, parking and returns.
 
 ### Town quests and dungeons
 
@@ -117,8 +130,9 @@ Three elves ride in from Last Hearth, dismount and defend the marked position fo
 | Biomes, local enemy guide and area levels | M then N |
 | Aim or cancel beacon, call Frostguard | L, then left click |
 | Interact, takedown, heal | E, E near an unaware enemy, Q |
-| Drive or leave a town snowmobile | E near the vehicle, W/S to drive, A/D to steer, C to brake |
-| Mount or leave sled, jump, glide | V, Space, Space again during a high fall |
+| Track Cold Start, hire or park, replace at home bay | J then B, E, R while stopped |
+| Drive, steer, boost, brake, fire mounted guns | W/S, mouse or A/D, Shift, C, left click |
+| Jump, glide | Space, Space again during a high fall |
 | Climb a lookout, launch, dive | E at the ladder, E on the deck, Shift in flight |
 | Atlas and fast travel | M, right click a haven, visited camp or surveyed lookout outside combat |
 | Town quests, quest sites | J then Q to track a town, M then V to browse locations |

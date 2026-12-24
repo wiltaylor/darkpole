@@ -10,9 +10,9 @@ Santa has become a lich. The twelve soul bells call the dead back to their posts
 
 Play the web version in landscape on a device with a modern 3D graphics driver. On hybrid devices, [force touch controls on](https://wiltaylor.github.io/darkpole/?touch=1) or [switch to mouse and keyboard](https://wiltaylor.github.io/darkpole/?touch=0).
 
-- **Travel** — Drag the left stick. Push fully forward to sprint, boost the sled or dive while gliding. Swipe the right side to turn. Tap **Sled** to mount or dismount. The crouching elf toggles crouch or the brake. Tap the up arrow to jump and again during a high fall to glide.
+- **Travel** — Drag the left stick. Push fully forward to sprint, boost a snowmobile or dive while gliding. Swipe the right side to turn. Tap **Use** to hire or remount. The crouch button changes to **Brake** while driving. Tap **Park** to get off. Tap the up arrow to jump and again during a high fall to glide.
 - **Combat** — Drag the bullet to shoot while turning. Tap the crosshair to aim, opposing arrows to change weapons and the circular arrow to reload. The cross applies a medkit. For [Frostguard support](#frostguard-snowmobile), tap **Pack → Beacon**, swipe to mark open ground and tap the bullet.
-- **Classes** — Tap **Choose class** before a new campaign. Tap the **Power** row at the top left or choose **Pack → Power** to use your ability. Open **Pack → Skills → Class & progression** to check your perks and gear. Tap **Biomes & foes** on the atlas to study each district.
+- **Classes** — Tap **New campaign**, select a hunter and confirm your class. Tap the **Power** row at the top left or choose **Pack → Power** to use your ability. Open **Pack → Skills → Class progression** to check your perks and gear. Tap **Biomes & foes** on the atlas to study each district.
 - **Exploration** — Tap **Use** for a nearby action. Open **Pack** for binoculars, throwables, a scout command, the arsenal, journal and skills. Tap Scan again to lower the binoculars.
 - **Town quests** — Tap **Use** beside an elf with a gold quill, then **Accept quest**. Open the folded map and tap **Town quests** to follow another story or **Show quest sites** to see every destination. Return to the elf and tap **Collect reward**.
 - **Shopping** — Tap **Use** at a counter. Tap **Guns** or **Armour**, then tap a row to inspect the item. Drag the model to turn it. For a gun, tap the slot you want. Tap **Buy and equip** to confirm. **Pack → Arsenal → Armour** lets you change suits later.
@@ -23,7 +23,7 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest beside Ivar's stall. You now have 90 scrap.
 2. Press **E** at the counter. Buy the Icicle for 85 scrap or switch to **Armour** with **Tab** and buy Courier mail for 80. For a quiet approach, you could spend 50 scrap on a Night shroud for the Vigil instead. Open the arsenal with **I**, highlight the Vigil and press **Tab** to visit the gunsmith.
 3. **M** opens the atlas. The gold diamond points to the next objective. The closest town, Briar's End, is about 440 m away as the crow flies. You can start in any region.
-4. Press **E** beside the Last Hearth snowmobile. Drive through the north gate with **W** and turn northwest with the mouse. Keep the gold route on your radar. Dismount with **E** well short of the enemy.
+4. To ride there, [finish Cold Start](#driving-a-snowmobile) and spend Rune's reward on a Rook. Drive through the north gate with **W** and turn northwest with the mouse. Keep the gold route on your radar. Dismount with **E** well short of the enemy. You can also walk there.
 5. Hold **B** and look at the sentries to mark them. Find the red box on the horn post. Shoot the box or sneak close enough to cut the wire with **E**.
 6. Clear the garrison. If someone is hiding, walk to the soul bell and press **E** to reveal the remaining defenders for 24 seconds. Press **E** at the bell once no defenders remain. Its light turns blue, the town resupplies you and fast travel opens.
 7. Find the gold quill near the bell. Speak to Siv, accept **The last shift** and head to Sawtooth Vault. The ledger waits in a gold case. See [Town quests](#town-quests) for the route back.
@@ -32,7 +32,9 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 
 ## Classes and progression
 
-Press **Tab** on the first title screen or on an empty campaign slot. Use **1**, **2** or **3** to preview a class, then **Enter** to choose. If you skip this step, you start as Soldier. During play, press **K → Tab** to preview any class. To change, stand on foot in Last Hearth or a liberated settlement out of combat. Changing ends the current power. You keep your XP, skill tree, guns, magazines, armour and remaining cooldown.
+Select **New campaign** on the title screen, or select an empty slot under **Campaigns**. Pick **1**, **2** or **3** to preview a class. You can compare hunters with **Tab** or back out with **Esc** before confirming. Press **Enter** on a preview to begin. Every new hunter must choose a class.
+
+**Your choice is permanent** for this hunter, including New Game +. During play, **K → Tab** shows your hunter's perks and gear. To try another class while keeping this world, start a fresh campaign in another slot.
 
 ![A Marksman preview with the current and next level of equipment](shots/marksman.jpg)
 
@@ -61,13 +63,14 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | During play | Action |
 |---|---|
 | W A S D, mouse | Move and look |
-| Shift + W | Sprint on foot or boost the sled. Shift alone dives during a glide. |
+| Shift + W | Sprint on foot or boost a snowmobile. Shift alone dives during a glide. |
 | Ctrl or C | Crouch, slide from a sprint or brake |
 | Space | Jump. In a high fall, tap again to open the glider. Tap once more to close it. |
-| V | Call and mount the iron sled on open ground, or dismount |
-| E by a snowmobile | Get on or off. W drives, S reverses, A/D and the mouse steer. |
+| J then B | Track Cold Start, then locate the Last Hearth snowmobile after the quest |
+| E by a snowmobile | Hire, remount or park. W drives, S reverses, A/D and the mouse steer. |
+| R while stopped at the original bay | Open the motor pool to replace your current machine |
 | E | Talk, loot, dress game, gather herbs, use a fire, climb a tower or perform the nearby action |
-| Left mouse | Fire. Hold for automatic weapons. |
+| Left mouse | Fire. Hold for automatic weapons and mounted guns. |
 | Right mouse | Aim or use the mounted optic |
 | 1–4 or mouse wheel | Switch weapon |
 | R / F / Q | Reload / knife attack / medkit |
@@ -78,7 +81,7 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | T | Mark the nearest captive before your first rescue. Later, call or dismiss your current ranger outside combat. |
 | L | Raise or cancel the Frostguard laser. Left click to send the team to the marked ground. |
 | Y | Use Rally, Dead calm or Sentry |
-| K then Tab | Check class perks and gear bonuses, or change class at a freed settlement |
+| K then Tab | Check class perks and gear bonuses |
 | M / I / K / J | Atlas / arsenal / skills / journal |
 | I then R / I then F | Change armour / mark the nearest open shop |
 | M then G | Mark the counter in a selected free town |
@@ -93,11 +96,32 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 
 ### Driving a snowmobile
 
-Look for the blue vehicle icon on your radar. Last Hearth has a machine on the street leading to the north gate. All twelve towns have one by the arch, even under occupation. You can drive away as soon as you reach the seat. The engine and a hard charge through the garrison will attract attention.
+**Cold Start** opens the motor pools. Press **J → B** or select the quest in your journal to track it. The quest is available as soon as you arrive in Last Hearth.
 
-Use **E** beside the machine. Hold **W** to drive, **Shift** to boost and **C** to brake. **S** reverses. Turn with the mouse or **A/D**. On a touchscreen tap **Use** and drive with the stick. Swipe to steer and tap the crouch control to brake. Stop and press **E** or **V** to leave the machine.
+1. Find **Rune**, the machinist with the gold quill near the forge. Speak with **E** and accept the quest.
+2. Follow the road on foot through the north gate. Look to the left for a courier's overturned machine. Press **E** at the brass starter to salvage it.
+3. Bring the starter back to Rune. You'll earn **25 scrap and 65 XP**. The first motor pool is marked on your compass.
 
-The snowmobile stays where you park it. Driving into a dungeon parks it beside the arch facing out. To locate it, select its home town on the atlas and press **B** or tap **Snowmobile**. Fast travel or death while riding returns it to its own town. If you left it more than 120 metres away when you re-enter the settlement, it returns to its gate. Your iron sled remains available on open ground with **V**. The Frostguard bring their own vehicle.
+![Rune offers Cold Start in Last Hearth](shots/cold_start.jpg)
+
+Look for the blue vehicle icon near the gate of Last Hearth or any of the twelve **liberated towns**. At the machine, press **E** or tap **Use**. Choose **1–4** to inspect each model and press **Enter** to pay the displayed price. Previewing and leaving cost nothing.
+
+| Model | Minimum level | Scrap | Top speed with boost | Hull HP | Armament |
+|---|---:|---:|---:|---:|---|
+| Rook | 1 | 25 | 120 km/h | 100 | Unarmed |
+| Winter Wolf | 3 | 55 | 152 km/h | 165 | Unarmed |
+| Harrier | 6 | 105 | 184 km/h | 235 | Machine gun |
+| Reaver | 10 | 170 | 216 km/h | 330 | Twin guns |
+
+Hold **W** to drive, **Shift** to boost and **C** to brake. **S** reverses. Turn with the mouse or **A/D**. On a touchscreen drive with the stick, swipe to steer and tap **Brake** to stop. Press **E** or tap **Park** to get off.
+
+**Combat** — Aim with your view and hold **left click** or the touch fire button. The Harrier and Reaver use a heat gauge and leave your personal ammunition untouched. Release the trigger between bursts. Overheated guns lock until the gauge drops to 20%. The hull absorbs up to 80% of incoming damage before your armour takes effect. Hard crashes and ramming enemies also damage the machine. At zero hull you continue on foot.
+
+![Firing twin guns from the Reaver on the approach to Briar's End](shots/reaver.jpg)
+
+**Parking** — Your paid machine keeps its model and remaining hull when you leave it. Get back on with **E** for free. Driving into a dungeon parks it beside the arch facing out. To find it, select its home town on the atlas and press **B** or tap **Snowmobile**.
+
+**Replacement** — To trade up, open the atlas while riding, select your machine's home town and press **B** to mark the service bay. Stop within seven metres of the timber platform with the blue lamps. Press **R** or tap **Pool**. Confirming replaces your current machine at full price. Cancel to keep it. Fast travel or death while riding ends the hire. If you re-enter its home settlement with the machine parked over 120 metres away, the crew recovers it. After recovery or destruction, hire a fresh machine at the gate. The Frostguard bring their own vehicle.
 
 ### Frostguard snowmobile
 
@@ -121,7 +145,7 @@ Click a site, a moving flame or a point in the wilderness to set a waypoint. The
 | Backspace or Delete | Remove a custom waypoint and follow the next campaign objective |
 | Right click or F | Travel to a free settlement, visited camp or surveyed lookout outside combat |
 
-Settlements restore supplies. Camps are travel and cooking stops. Visit a camp on foot or by sled to unlock it. A high flyover lets you scout a settlement without claiming supplies or losing the marker.
+Settlements restore supplies. Camps are travel and cooking stops. Visit a camp on foot or by snowmobile to unlock it. A high flyover lets you scout a settlement without claiming supplies or losing the marker.
 
 ### Fly from a lookout
 
@@ -151,7 +175,7 @@ Defeating a warden frees the region, puts living guards on its roads and grants 
 
 Move across the red rails before the Black Sleigh arrives. When Santa drops, turn toward the bell. Shoot the exposed heart or use **E** at the bell within **22 seconds**. If he rises, knock him down again. The heart can be reached from the courtyard.
 
-After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Class, weapons, armour, upgrades, crafted kits, loadout, XP and skills carry over. Area and enemy levels rise by 20. You take an additional 16% damage and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
+After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Class, weapons, armour, upgrades, crafted kits, loadout, XP, skills and a completed Cold Start unlock carry over. Area and enemy levels rise by 20. You take an additional 16% damage and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
 
 </details>
 
@@ -185,7 +209,7 @@ Hold **B** to tag an enemy, or aim at it to check rank and level. The area sets 
 
 - **Quiet approach.** Crouch out of sight. A stone draws one idle sentry toward the sound. Look for a gold question mark. Approach an unaware elf and use **E** for a silent takedown. A suppressed shot can still be heard within a few paces.
 - **Sabotage.** The intact horn can call three more defenders in about seven seconds. Shooting the alarm box is quicker, cutting the wire attracts less attention. Red powder kegs explode when shot.
-- **Full assault.** Ramming a group with a boosted sled buys room to dismount. Use walls, market stalls and the two open halls as cover. Loot the fallen between engagements.
+- **Full assault.** Ramming a group with a boosted snowmobile buys room to dismount. Use walls, market stalls and the two open halls as cover. Loot the fallen between engagements.
 - **Garrison record.** An unaware garrison earns you an extra 55 scrap and 75 XP on liberation. If the guards were alerted but reserves never arrived, you get 25 scrap and 35 XP. A full assault still earns the normal liberation reward. The atlas remembers the highest alert reached, including after a retreat.
 - **Specialists.** Thornwald sawyers throw three blades. Aim over the Rimeguard's shield or flank it. Cinder March powder bearers explode shortly after death. In the Spine, follow the violet healing threads back to the cantor.
 
@@ -340,9 +364,9 @@ Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophi
 
 Slot one lives in the data folder. Slots two and three live in its `slot-2` and `slot-3` subfolders. Each slot uses `campaign.json` and keeps the previous valid save as `campaign.bak`. If loading fails, the game tries the backup. The root folder also stores shared preferences in `options.json` and the last slot number in `last-slot.json`. Copy the whole folder with the game closed to keep a separate backup. Set `DARKPOLE_SAVE_DIR` to choose a different data folder.
 
-A checkpoint preserves your progress, equipment, class, XP, class power and cooldown, deployed sentry, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, your iron sled, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+A checkpoint preserves your progress, equipment, class, XP, class power and cooldown, deployed sentry, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
 
-Campaigns saved before classes start as Soldier. Your existing XP counts towards levels, class perks and equipment bonuses immediately. Use **K → Tab** in a safe town to change class.
+Existing hunters keep their saved class. Campaigns that predate classes use Soldier. Your existing XP counts towards levels, class perks and equipment bonuses immediately. In saves from before Cold Start, the old free machines go back to their bays. Speak to Rune to unlock paid transport.
 
 Older campaigns gain quest givers in every town you've already freed. Saves remember quest progress, defeated site guards and where you rode or parked each town's snowmobile. You can save underground. If you travel or reload while a rescued elf is on the way home, you'll find them in their freed town. You can finish the stories after defeating Santa.
 

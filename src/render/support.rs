@@ -1,7 +1,11 @@
 //! Tracked snowmobiles for the towns and the three-man Frostguard patrol.
 //! Keep the ski runners, passengers and lights in the same terrain frame.
 use super::{Scene, figures::Pose, mesh::*, models::rune, weapon};
-use crate::{game::*, math::*, world::World};
+use crate::{
+    game::*,
+    math::*,
+    world::{COURIER_HULL, COURIER_YAW, HOME, SITES, World},
+};
 use glam::{Quat, Vec2, Vec3, vec2, vec3 as v};
 use std::f32::consts::TAU;
 
@@ -106,7 +110,149 @@ fn machine(m: &mut Mesh, travel: f32, close: bool, town: Option<usize>) {
     m.orb(v(-0.427, 1.982, 1.314), Vec3::splat(0.04), 6, SOUL);
 }
 
+// The town fleet shares a chassis. Add armour, runners, and the same
+// gun assembly to the parked model and the motor pool turntable.
+fn outfitted(m: &mut Mesh, id: usize, tier: Tier, close: bool) {
+    machine(m, 0., close, Some(id));
+    if tier == Tier::Rook {
+        return;
+    }
+    let armour = match tier {
+        Tier::Wolf => 0x03b0c6cd,
+        Tier::Harrier => 0x03315c58,
+        _ => 0x0359292e,
+    };
+    for side in [-1., 1.] {
+        m.beam(v(side * 0.37, 0.846, -1.5), v(side * 0.37, 1.094, -0.87), 0.192, 0.066, armour);
+        m.rect(v(side * 0.642, 0.136, -1.05), 0.148, 0.05, 1.18, armour);
+        m.beam(v(side * 0.518, 0.98, 1.31), v(side * 0.518, 1.17, 0.73), 0.086, 0.45, armour);
+        if tier == Tier::Wolf {
+            m.tube(v(side * 0.503, 0.49, 0.163), v(side * 0.503, 0.58, 1.526), 0.083, 0.114, 9, STEEL);
+            m.tube(v(side * 0.503, 0.58, 1.525), v(side * 0.503, 0.58, 1.54), 0.084, 0.084, 9, SOUL);
+            continue;
+        }
+        m.rect(v(side * 0.467, 0.772, -1.08), 0.112, 0.381, 0.93, armour);
+        m.rect(v(side * 0.494, 0.645, -1.08), 0.085, 0.051, 0.967, BRASS);
+        if tier == Tier::Reaver {
+            for j in 0..4 {
+                let p = v(side * 0.526, 0.781, -1.379 + j as f32 * 0.178);
+                m.tube(p, p + X * side * 0.129, 0.082, 0., 6, STEEL);
+            }
+            m.rect(v(side * 0.431, 0.667, -1.636), 0.29, 0.096, 0.154, BRASS);
+        }
+        if side > 0. || tier == Tier::Reaver {
+            let base = v(side * 0.542, 1.154, -1.16);
+            m.beam(v(side * 0.37, 0.734, -1.266), base, 0.127, 0.181, IRON);
+            m.cyl(base - Y * 0.078, 0.08, 0.152, 9, BRASS);
+            m.at(base, Quat::IDENTITY, |m| mounted_gun(m, side, 0., false));
+        }
+    }
+}
+
+pub(super) fn mounted_gun(m: &mut Mesh, side: f32, heat: f32, flash: bool) {
+    m.rect(Vec3::ZERO, 0.188, 0.19, 0.557, BLACK);
+    m.rect(Y * 0.087, 0.213, 0.08, 0.463, IRON);
+    m.rect(Z * 0.28, 0.191, 0.184, 0.031, BRASS);
+    m.rect(Z * 0.306, 0.139, 0.051, 0.036, if heat > 0.72 { EVIL } else { SOUL });
+    m.rect(X * side * 0.16 - Y * 0.05, 0.17, 0.202, 0.267, STEEL);
+    m.rect(X * side * 0.16 + Y * 0.051, 0.19, 0.021, 0.284, BRASS);
+    m.tube(-Z * 0.232, -Z * 0.936, 0.075, 0.052, 10, STEEL);
+    for j in 0..6 {
+        let z = -Z * (0.297 + j as f32 * 0.074);
+        m.tube(z, z - Z * 0.034, 0.09, 0.09, 10, if heat > 0.7 { EVIL } else { IRON });
+    }
+    m.tube(-Z * 0.847, -Z * 1.027, 0.088, 0.077, 9, BLACK);
+    m.tube(-Z * 0.949, -Z * 0.977, 0.086, 0.086, 9, BRASS);
+    if flash {
+        m.orb(-Z * 1.075, v(0.093, 0.093, 0.206), 7, WINDOW);
+        for d in [X, -X, Y, -Y] {
+            m.tube(-Z * 1.081, -Z * 1.216 + d * 0.208, 0.05, 0., 5, WINDOW);
+        }
+    }
+}
+
+pub fn machine_preview(aspect: f32, time: f32, id: usize, tier: Tier) -> Scene {
+    super::bench::studio(aspect, time, vec2(226., 40.), |m, center| {
+        let spin = 2.286 + (time * 0.47).sin() * 0.265;
+        let transform = glam::Mat4::from_scale_rotation_translation(
+            Vec3::splat(0.401),
+            Quat::from_rotation_x(0.246) * rotate_y(spin),
+            center,
+        );
+        m.with(transform, |m| m.at(v(0., -0.86, 0.29), Quat::IDENTITY, |m| outfitted(m, id, tier, true)));
+    })
+}
+
+// A stripped courier machine lies half buried beyond the fortress wall.
+// The loose starter is the only part that can be salvaged.
+fn wreck(s: &mut Scene, w: &World, stage: ColdStart) {
+    let at = ColdStart::Searching.target();
+    if at.distance_squared(s.cam.eye.flat()) > 132. * 132. {
+        return;
+    }
+    let pos = w.ground(at);
+    let hull = w.ground(SITES[HOME].pos + COURIER_HULL) - Y * 0.14;
+    let rot = rotate_y(COURIER_YAW) * Quat::from_rotation_z(0.91) * Quat::from_rotation_x(0.23);
+    s.moving.at(hull, rot, |m| machine(m, 0., hull.distance(s.cam.eye) < 34., None));
+    if matches!(stage, ColdStart::Available | ColdStart::Searching) {
+        s.moving.at(pos, rotate_y(-0.38), |m| {
+            m.rect(Y * 0.143, 0.79, 0.33, 0.59, BLACK);
+            m.rect(Y * 0.265, 0.82, 0.056, 0.61, BRASS);
+            m.rect(Y * 0.325, 0.71, 0.109, 0.53, IRON);
+            m.tube(v(-0.29, 0.49, 0.), v(0.29, 0.49, 0.), 0.16, 0.16, 10, 0x04b45b3c);
+            for x in [-0.27, -0.11, 0.11, 0.27] {
+                m.tube(v(x - 0.03, 0.49, 0.), v(x + 0.03, 0.49, 0.), 0.186, 0.186, 10, GOLD);
+            }
+            for x in [-0.19, 0., 0.19] {
+                m.tube(v(x - 0.028, 0.49, 0.), v(x + 0.028, 0.49, 0.), 0.167, 0.167, 10, WINDOW);
+            }
+        });
+        if stage == ColdStart::Searching {
+            let light = pos + Y * 0.76;
+            s.glow(light, 0.47, v(1.18, 0.59, 0.12));
+            s.light(light, 3.1, v(1.82, 0.79, 0.21));
+        }
+    }
+}
+
+// The ski guides and brass inlay stay behind when the machine leaves.
+// Keep the surface flush so a driver can approach from either side.
+fn service_bay(m: &mut Mesh, light: Paint) {
+    for j in 0..15 {
+        let z = (j as f32 - 7.) * 0.31;
+        let wood = if j % 3 == 0 { PLANK } else { TIMBER };
+        m.rect(v(0., 0.007, z), 2.46, 0.064, 0.3, wood);
+    }
+    for sign in [-1., 1.] {
+        let x = sign * 1.105;
+        m.rect(v(x, 0.045, 0.), 0.214, 0.04, 4.72, IRON);
+        m.rect(v(x, 0.069, 0.), 0.044, 0.016, 3.86, BRASS);
+        for z in [-2.09, 2.09] {
+            m.rect(v(x, 0.071, z), 0.28, 0.066, 0.4, BLACK);
+            m.rect(v(x, 0.111, z), 0.198, 0.044, 0.317, GOLD);
+            m.rect(v(x, 0.14, z), 0.134, 0.036, 0.246, light);
+        }
+        for z in [-1.46, -0.96, 0.96, 1.46] {
+            m.beam(v(x - 0.065, 0.086, z), v(x + 0.065, 0.086, z), 0.04, 0.016, STEEL);
+        }
+    }
+    m.at(Y * 0.072, Quat::from_rotation_x(-TAU / 4.), |m| rune(m, Vec3::ZERO, 0.67, GOLD));
+}
+
 pub(super) fn parked(s: &mut Scene, w: &World, g: &Game) {
+    wreck(s, w, g.run.cold_start);
+    for bay in &w.motor_pools {
+        if bay.pos.distance_squared(s.cam.eye) <= 74. * 74. {
+            let light = if !g.run.free[bay.site] {
+                EVIL
+            } else if g.run.cold_start.complete() {
+                SOUL
+            } else {
+                WINDOW
+            };
+            s.moving.at(bay.pos, rotate_y(bay.yaw), |m| service_bay(m, light));
+        }
+    }
     for (id, ground, yaw) in g.run.parked_machines(w) {
         let d = ground.distance(s.cam.eye);
         if d > 128. {
@@ -114,7 +260,7 @@ pub(super) fn parked(s: &mut Scene, w: &World, g: &Game) {
         }
         let normal = (-w.terrain.slope(ground.flat())).at(1.).normalize();
         let rot = Quat::from_rotation_arc(Y, normal) * rotate_y(yaw);
-        s.moving.at(ground, rot, |m| machine(m, 0., d < 34., Some(id)));
+        s.moving.at(ground, rot, |m| outfitted(m, id, g.run.fleet[id].tier, d < 34.));
         if d < 54. {
             let lamp = ground + rot * v(0., 0.83, -1.74);
             s.light(lamp, 4.3, v(1.41, 1.06, 0.71));

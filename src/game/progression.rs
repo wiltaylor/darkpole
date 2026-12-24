@@ -1,5 +1,5 @@
 //! Permanent growth belongs to the campaign, including to equipment left
-//! in the arsenal. A change of class only replaces the current field role.
+//! in the arsenal. The hunter keeps the class chosen at creation.
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -146,13 +146,13 @@ impl Run {
         Growth::at(self.level())
     }
     pub fn powered(&self, class: Class) -> bool {
-        self.class == class && self.power.active > 0.
+        self.class() == class && self.power.active > 0.
     }
     pub fn trained(&self, class: Class, perk: usize) -> bool {
-        self.class == class && self.level() >= MILESTONES[perk]
+        self.class() == class && self.level() >= MILESTONES[perk]
     }
     pub fn ordnance(&self) -> f32 {
-        if self.class == Engineer { 1.3 } else { 1. }
+        if self.class() == Engineer { 1.3 } else { 1. }
     }
     pub fn blast_size(&self) -> f32 {
         if self.trained(Engineer, 0) { 1.2 } else { 1. }
@@ -162,7 +162,7 @@ impl Run {
     /// supply and ranks. The shop's Black Glass remains a separate weapon.
     pub fn issued(&self, id: usize) -> Weapon {
         let mut gun = WEAPONS[id];
-        if self.class == Marksman && id == 0 {
+        if self.class() == Marksman && id == 0 {
             gun.name = "Vigil DMR";
             gun.class = "Marksman rifle";
             gun.text =
@@ -227,35 +227,12 @@ impl Game {
             "Gear improved".into()
         };
         self.message(format!("Level {level}    /    {reward}"));
-        for (lv, perk) in MILESTONES.into_iter().zip(self.run.class.perks()) {
+        for (lv, perk) in MILESTONES.into_iter().zip(self.run.class().perks()) {
             if old < lv && lv <= level {
-                self.message(format!("{}    /    {}", self.run.class.name(), perk));
+                self.message(format!("{}    /    {}", self.run.class().name(), perk));
             }
         }
         self.save_due = true;
-    }
-    pub fn can_change_class(&self) -> bool {
-        self.home()
-            && self.dungeon.is_none()
-            && !self.danger()
-            && !self.motion.air
-            && !self.motion.mounted
-            && !self.motion.gliding
-            && self.run.hp > 0.
-            && self.hands.throw <= 0.
-    }
-    pub fn change_class(&mut self, class: Class) -> bool {
-        if !self.can_change_class() || class == self.run.class {
-            return false;
-        }
-        self.run.power.end();
-        self.run.class = class;
-        self.weapon_changed();
-        self.hands.wait_for_release = true;
-        self.cue(Sound::Skill);
-        self.message(format!("{}    /    [{{ability}}] {}", class.name(), class.ability()));
-        self.save_due = true;
-        true
     }
     pub(super) fn dead_calm(&self) -> bool {
         self.run.powered(Marksman) && self.hands.ads > 0.7
@@ -287,7 +264,7 @@ impl Game {
         None
     }
     fn use_power(&mut self, w: &World) {
-        let class = self.run.class;
+        let class = self.run.class();
         if self.run.power.cooldown > 0. {
             self.message(format!(
                 "{}    /    Ready in {:.0}s",

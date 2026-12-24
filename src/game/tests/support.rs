@@ -49,7 +49,7 @@ fn laser_miss_obstacle_and_cancel_cost_nothing() {
     assert!(g.hands.laser.is_none() && g.run.squad.is_none());
     assert_eq!(g.run.beacon_cooldown, 0.);
     assert_eq!(g.run.mag, mag);
-    advance(&mut g, Controls { mount: true, ..Default::default() }, 1);
+    riding(&mut g, Tier::Rook);
     toggle(&mut g);
     assert!(g.motion.mounted && g.hands.laser.is_none());
 }
@@ -63,7 +63,8 @@ fn keep_the_snowmobile_clear_of_friendly_traffic() {
     let mark = origin.flat() - Vec2::Y * 10.;
     let approach = laser(&g, mark).landing.unwrap();
     let obstruction = approach.mark + approach.lane * 0.43;
-    g.motion.parked = Some((w.ground(obstruction), 0.));
+    g.run.cold_start = ColdStart::Complete;
+    g.run.snowmobiles[0] = Snowmobile::Parked { pos: w.ground(obstruction), yaw: 0. };
     assert!(laser(&g, obstruction).landing.is_err());
     if let Ok(rerouted) = laser(&g, mark).landing {
         for i in 0..=100 {

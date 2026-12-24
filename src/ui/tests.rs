@@ -14,6 +14,16 @@ impl Harness {
             options: Settings::default(),
         }
     }
+    fn start(&mut self) {
+        self.press(Key::Enter);
+        assert_eq!(self.ui.page, Classes);
+        assert!(self.ui.restart.class.is_none());
+        assert!(!self.ui.in_game && !self.ui.save_requested);
+        self.press(Key::Digit1);
+        self.press(Key::Enter);
+        assert_eq!(self.ui.page, Play);
+        assert_eq!(self.game.run.class(), Class::Soldier);
+    }
     fn press(&mut self, key: Key) {
         let keys = [key].into_iter().collect();
         self.input(Commands { keys, ..Commands::default() });
@@ -44,6 +54,11 @@ fn start_and_move_in_one_frame_cannot_wrap_to_quit() {
         let keys = [Key::Enter, Key::KeyW].into_iter().collect();
         h.input(Commands { keys, ..Commands::default() });
         assert!(!h.ui.quit);
+        if expected == Title {
+            assert_eq!(h.ui.page, Classes);
+            h.press(Key::Digit1);
+            h.press(Key::Enter);
+        }
         assert_eq!(h.ui.page, Play);
         h.press(Key::Escape);
     }
@@ -59,7 +74,7 @@ fn title_help_controls_and_campaign_confirmation() {
     assert_eq!(h.ui.guide_tab, 1);
     h.press(Key::F1);
     assert_eq!(h.ui.page, Title);
-    h.press(Key::Enter);
+    h.start();
     assert_eq!(h.ui.page, Play);
     assert!(h.ui.in_game && h.ui.save_requested);
     h.ui.campaigns.slots[0].run = Some(h.game.run.clone());
@@ -74,11 +89,14 @@ fn title_help_controls_and_campaign_confirmation() {
     h.press(Key::Enter);
     assert_eq!(h.ui.page, Campaigns);
     h.press(Key::KeyN);
+    assert_eq!(h.ui.page, Classes);
+    h.press(Key::Digit2);
+    h.press(Key::Enter);
     assert_eq!(h.ui.page, Confirm);
     h.press(Key::Enter);
     assert_eq!(h.ui.page, Campaigns);
     assert_eq!(h.game.run.scrap, initial + 100);
-    for key in [Key::KeyN, Key::KeyS, Key::Enter] {
+    for key in [Key::KeyN, Key::Digit3, Key::Enter, Key::KeyS, Key::Enter] {
         h.press(key);
     }
     assert_eq!(h.ui.page, Play);
@@ -88,7 +106,7 @@ fn title_help_controls_and_campaign_confirmation() {
 #[test]
 fn settings_pause_and_hotkeys() {
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::Escape);
     for _ in 0..4 {
         h.press(Key::KeyS);
@@ -138,7 +156,7 @@ fn settings_pause_and_hotkeys() {
 fn map_selection_drag_and_fast_travel_rules() {
     let mut h = Harness::new();
     let project = |p: Vec2| v(744., 483.) + p * (658. / (2. * LIMIT));
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::KeyM);
     h.point(project(SITES[5].pos), true, false, false);
     assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(5)));
@@ -178,7 +196,7 @@ fn map_selection_drag_and_fast_travel_rules() {
 fn archive_tracks_each_town_and_marks_missing_letters() {
     let mut h = Harness::new();
     let w = test_world();
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::KeyJ);
     assert!(!h.ui.archive);
     h.press(Key::Tab);
@@ -222,6 +240,7 @@ fn archive_tracks_each_town_and_marks_missing_letters() {
 fn new_game_plus_is_optional_preserves_the_arsenal_and_restores_the_war() {
     let mut h = Harness::new();
     let w = test_world();
+    h.game.run = Run::new(w, Class::Marksman);
     h.game.run.free.fill(true);
     h.game.run.ranks[11] = 3;
     h.game.run.slots[0] = 11;
@@ -248,6 +267,7 @@ fn new_game_plus_is_optional_preserves_the_arsenal_and_restores_the_war() {
     }
     assert_eq!(h.ui.page, Page::Play);
     assert!(h.game.run.veteran);
+    assert_eq!(h.game.run.class(), Class::Marksman);
     assert_eq!(h.ui.campaigns.active, 1);
     assert!(h.ui.campaigns.slots[0].run.as_ref().unwrap().free[CITADEL]);
     assert_eq!(h.game.run.weapon(), 11);
@@ -269,7 +289,7 @@ fn new_game_plus_is_optional_preserves_the_arsenal_and_restores_the_war() {
 #[test]
 fn atlas_tracks_moving_tithe_sleds_without_allowing_fast_travel() {
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::KeyM);
     for r in 0..4 {
         let p = h.game.run.tithes[r].pos.flat();
@@ -327,7 +347,7 @@ fn beacon_can_be_rebound_and_both_columns_wrap_after_the_extra_row() {
     h.ui.open(Settings, &mut h.game);
     h.press(Key::Tab);
     h.press(Key::ArrowRight);
-    for _ in 0..7 {
+    for _ in keymap::LEFT..Beacon as usize {
         h.press(Key::ArrowDown);
     }
     h.press(Key::Enter);
@@ -353,7 +373,7 @@ fn beacon_can_be_rebound_and_both_columns_wrap_after_the_extra_row() {
 #[test]
 fn inspecting_and_rotating_costs_nothing_and_crafting_preserves_slot() {
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::KeyI);
     h.press(Key::Digit4);
     h.press(Key::Tab);
@@ -408,6 +428,10 @@ fn campaign_picker_switches_only_on_commit_and_never_autoloads_a_broken_slot() {
     assert!(!h.ui.save_requested);
     h.press(Key::ArrowRight);
     h.press(Key::Enter);
+    assert_eq!(h.ui.page, Classes);
+    assert!(h.ui.restart.class.is_none());
+    h.press(Key::Digit2);
+    h.press(Key::Enter);
     assert_eq!(h.ui.page, Play);
     assert!(h.ui.save_requested);
     assert_eq!(h.ui.campaigns.active, 1);
@@ -421,7 +445,7 @@ fn campaign_picker_switches_only_on_commit_and_never_autoloads_a_broken_slot() {
     assert_eq!(h.ui.page, Title);
     assert_eq!(h.ui.campaigns.active, 1);
     assert!(!h.ui.save_requested);
-    for k in [Key::KeyS, Key::Enter, Key::KeyS, Key::Enter] {
+    for k in [Key::KeyS, Key::Enter, Key::KeyS, Key::Enter, Key::Digit3, Key::Enter] {
         h.press(k);
     }
     assert_eq!(h.ui.campaigns.active, 2);
@@ -435,12 +459,14 @@ fn campaign_picker_switches_only_on_commit_and_never_autoloads_a_broken_slot() {
     assert_eq!(h.ui.campaigns.active, 1);
     assert_eq!(h.ui.page, Play);
     assert_eq!(h.game.run.scrap, 987);
+    assert_eq!(h.game.run.class(), Class::Marksman);
 }
 #[test]
 fn old_hunt_tracks_each_new_sign_and_can_be_abandoned_and_resumed() {
     let mut h = Harness::new();
     let w = test_world();
-    for key in [Key::Enter, Key::KeyJ, Key::KeyH, Key::KeyW] {
+    h.start();
+    for key in [Key::KeyJ, Key::KeyH, Key::KeyW] {
         h.press(key);
     }
     assert_eq!(h.ui.page, Hunts);
@@ -474,7 +500,7 @@ fn lookout_atlas_travel_requires_a_climb_and_returns_to_the_launch_deck() {
     let w = test_world();
     let id = w.points.iter().position(|pt| pt.kind == PointKind::Ladder).unwrap();
     let ladder = w.points[id];
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::KeyM);
     h.press(Key::KeyC);
     let pixel = v(744., 483.) + (ladder.pos.flat() - h.game.run.pos.flat()) * (5. * 658. / (LIMIT * 2.));
@@ -503,7 +529,7 @@ fn lookout_atlas_travel_requires_a_climb_and_returns_to_the_launch_deck() {
 #[test]
 fn trade_requires_confirmation_and_the_armour_menu_only_changes_owned_suits() {
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     h.game.run.scrap = 950;
     h.visit_ivar();
     let w = test_world();
@@ -568,7 +594,7 @@ fn locating_a_shop_marks_a_free_counter_without_travelling_or_buying() {
     let mut h = Harness::new();
     let w = test_world();
     let marker = |site| Some(Waypoint::Shop(site, w.shop(site).unwrap().counter().flat()));
-    h.press(Key::Enter);
+    h.start();
     let origin = h.game.run.pos;
     for key in [Key::KeyI, Key::KeyF] {
         h.press(key);
@@ -601,7 +627,7 @@ fn locating_a_shop_marks_a_free_counter_without_travelling_or_buying() {
 #[test]
 fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     h.game.run.scrap = 950;
     h.visit_ivar();
     let keys = [Key::KeyS, Key::KeyE].into_iter().collect();
@@ -623,7 +649,7 @@ fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
 fn towns_offer_jobs_in_person_and_journal_tracks_without_accepting() {
     let w = test_world();
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     h.press(Key::KeyJ);
     h.press(Key::KeyQ);
     assert_eq!(h.ui.page, Quests);
@@ -671,7 +697,7 @@ fn towns_offer_jobs_in_person_and_journal_tracks_without_accepting() {
 fn atlas_can_cycle_all_quest_sites_and_only_travel_to_havens() {
     let w = test_world();
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     let pos = h.game.run.pos;
     h.press(Key::KeyM);
     h.press(Key::KeyV);
@@ -698,12 +724,101 @@ fn atlas_can_cycle_all_quest_sites_and_only_travel_to_havens() {
 }
 
 #[test]
+fn journal_and_atlas_track_rune_before_unlock_and_only_mark_free_motor_pools_after() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.start();
+    for hotkey in [Key::KeyJ, Key::KeyM] {
+        h.game.run.waypoint = Some(Waypoint::Site(HOME));
+        h.press(hotkey);
+        h.press(Key::KeyB);
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.game.run.cold_start, ColdStart::Available);
+        assert_eq!(h.game.run.waypoint, Some(Waypoint::ColdStart));
+        assert!(h.game.run.valid(w));
+    }
+    h.game.run.cold_start = ColdStart::Complete;
+    h.game.run.waypoint = Some(Waypoint::Site(1));
+    h.press(Key::KeyM);
+    h.press(Key::KeyB);
+    assert_eq!(h.ui.page, Map);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(1)));
+    assert!(!h.game.run.free[1]);
+}
+
+#[test]
+fn motor_pool_requires_explicit_payment_and_permits_exchange_only_at_the_home_bay() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.start();
+    h.game.run.cold_start = ColdStart::Complete;
+    h.game.run.scrap = 200;
+    let bay = w.motor_pools[0];
+    h.game.travel(w, bay.pos.flat() - heading(bay.yaw) * 2.3, false);
+    h.game.run.yaw = bay.yaw;
+    h.game.update_interactions(w, true);
+    h.ui.signal(&mut h.game);
+    assert_eq!(h.ui.page, Hire(0));
+    h.press(Key::Digit4);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.page, Hire(0));
+    assert_eq!(h.game.run.scrap, 200);
+    h.game.run.xp = 9 * XP_PER_LEVEL;
+    let keys = [Key::Digit2, Key::Enter].into_iter().collect();
+    h.input(Commands { keys, ..Default::default() });
+    assert_eq!(h.ui.selected, 1);
+    assert_eq!(h.game.run.scrap, 200);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.machine(), Some(Machine::new(Tier::Wolf)));
+    assert_eq!(h.game.run.scrap, 145);
+
+    let reload = Controls { reload: true, ..Default::default() };
+    h.game.update(w, reload, 0.01);
+    h.ui.signal(&mut h.game);
+    assert_eq!(h.ui.page, Hire(0));
+    assert_eq!(h.ui.selected, 1);
+    h.press(Key::Enter); // No charge for accidentally confirming a pristine model.
+    h.press(Key::Digit4);
+    h.press(Key::Enter); // Not enough scrap.
+    assert_eq!(h.ui.page, Hire(0));
+    h.press(Key::Escape);
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.machine(), Some(Machine::new(Tier::Wolf)));
+    assert_eq!(h.game.run.scrap, 145);
+    h.game.update(w, reload, 0.01);
+    h.ui.signal(&mut h.game);
+    h.press(Key::Digit3);
+    h.press(Key::Enter);
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.run.machine(), Some(Machine::new(Tier::Harrier)));
+    assert_eq!(h.game.run.scrap, 40);
+    assert!(h.game.run.valid(w));
+    h.game.run.pos = w.ground(bay.pos.flat() + heading(bay.yaw) * 12.);
+    h.game.update(w, reload, 0.01);
+    assert_eq!(h.game.signal, Signal::None);
+    assert!(!h.game.hire_machine(w, 0, Tier::Rook));
+    assert_eq!(h.game.run.scrap, 40);
+    h.press(Key::KeyJ);
+    h.press(Key::KeyB);
+    assert_eq!(h.game.run.waypoint, Some(Waypoint::Snowmobile(HOME, bay.pos.flat())));
+    assert!(h.game.run.valid(w));
+    let parked = h.game.run.pos.flat();
+    h.game.update_interactions(w, true);
+    assert_eq!(h.game.run.waypoint, None);
+    assert_eq!(h.game.run.motor_pool_target(w, HOME), Some(parked));
+    assert!(h.game.run.valid(w));
+}
+
+#[test]
 fn the_atlas_can_locate_each_snowmobile_even_after_parking_outside_a_vault() {
     let w = test_world();
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     let start = h.game.run.pos;
+    h.game.run.cold_start = ColdStart::Complete;
     for m in &w.motor_pools {
+        h.game.run.free[m.site] = true;
         h.game.run.waypoint = Some(Waypoint::Site(m.site));
         h.press(Key::KeyM);
         h.input(Commands {
@@ -734,41 +849,75 @@ fn the_atlas_can_locate_each_snowmobile_even_after_parking_outside_a_vault() {
 }
 
 #[test]
-fn class_choice_is_a_preview_until_committed_and_cannot_open_a_shop() {
+fn a_fresh_campaign_requires_an_explicit_class_and_a_separate_commit() {
+    for (i, key) in [Key::Digit1, Key::Digit2, Key::Digit3].into_iter().enumerate() {
+        let mut h = Harness::new();
+        h.press(key);
+        assert_eq!(h.ui.page, Classes);
+        assert_eq!(h.ui.restart.class, Some(CLASSES[i]));
+        h.press(Key::Escape);
+        assert_eq!(h.ui.page, Title);
+        h.press(Key::Enter);
+        for k in [Key::Enter, Key::Space, Key::KeyE, Key::NumpadEnter, Key::KeyK] {
+            h.press(k);
+            assert_eq!(h.ui.page, Classes);
+            assert_eq!(h.ui.restart.class, None);
+            assert!(!h.ui.save_requested && !h.ui.in_game);
+        }
+        h.input(Commands { keys: [key, Key::Enter].into_iter().collect(), ..Commands::default() });
+        assert_eq!(h.ui.page, Classes);
+        assert_eq!(h.ui.restart.class, Some(CLASSES[i]));
+        assert!(!h.ui.save_requested && !h.ui.in_game);
+        h.press(Key::Tab);
+        assert_eq!(h.ui.restart.class, None);
+        h.press(key);
+        h.press(Key::Enter);
+        assert!(h.ui.save_requested && h.ui.in_game);
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.game.run.class(), CLASSES[i]);
+        assert_eq!(h.game.run.gun().scoped(), CLASSES[i] == Class::Marksman);
+    }
+}
+
+#[test]
+fn progression_is_read_only_including_in_town_and_continue_preserves_class() {
     let mut h = Harness::new();
     h.press(Key::Tab);
-    assert_eq!(h.ui.page, Classes);
-    h.press(Key::Digit2);
-    assert_eq!(h.game.run.class, Class::Soldier);
+    h.press(Key::ArrowUp);
     h.press(Key::Enter);
-    assert_eq!(h.ui.page, Title);
-    assert!(!h.ui.save_requested && !h.ui.in_game);
-    h.press(Key::Enter);
-    assert_eq!(h.game.run.class, Class::Marksman);
-    assert_eq!(h.ui.page, Play);
-    assert!(h.game.run.gun().scoped());
+    assert_eq!(h.game.run.class(), Class::Engineer);
     h.game.xp(932);
-    let (xp, ranks, scrap) = (h.game.run.xp, h.game.run.ranks, h.game.run.scrap);
-    for k in [Key::KeyK, Key::Tab, Key::KeyD, Key::Enter] {
-        h.press(k);
+    h.ui.save_requested = false;
+    for site in [HOME, 1] {
+        h.game.run.free[site] = true;
+        h.game.travel(test_world(), SITES[site].pos, false);
+        let original = serde_json::to_value(&h.game.run).unwrap();
+        for k in [Key::KeyK, Key::Tab, Key::KeyD, Key::Digit2, Key::Enter, Key::Space] {
+            h.press(k);
+        }
+        assert_eq!(h.ui.page, Progression);
+        h.ui.open(Classes, &mut h.game);
+        assert_eq!(h.ui.page, Progression);
+        assert_eq!(serde_json::to_value(&h.game.run).unwrap(), original);
+        assert!(!h.ui.save_requested);
+        h.press(Key::Escape);
+        assert_eq!(h.ui.page, Skills);
+        h.press(Key::Escape);
+    }
+    h.ui.campaigns.slots[0].run = Some(h.game.run.clone());
+    h.ui.open(Title, &mut h.game);
+    for key in [Key::Digit1, Key::Tab, Key::Enter] {
+        h.press(key);
     }
     assert_eq!(h.ui.page, Play);
-    assert_eq!(h.game.run.class, Class::Engineer);
-    assert_eq!((xp, ranks, scrap), (h.game.run.xp, h.game.run.ranks, h.game.run.scrap));
-    h.game.travel(test_world(), SITES[1].pos, false);
-    for k in [Key::KeyK, Key::Tab, Key::Digit1, Key::Enter] {
-        h.press(k);
-    }
-    assert_eq!(h.ui.page, Classes);
-    assert_eq!(h.game.run.class, Class::Engineer);
-    h.press(Key::Escape);
-    assert_eq!(h.ui.page, Skills);
+    assert_eq!(h.game.run.class(), Class::Engineer);
+    assert_eq!(h.game.run.xp, h.ui.campaigns.current().unwrap().xp);
 }
 
 #[test]
 fn atlas_browses_the_selected_biome_and_marks_its_town_without_travel() {
     let mut h = Harness::new();
-    h.press(Key::Enter);
+    h.start();
     let start = h.game.run.pos;
     h.game.run.waypoint = Some(Waypoint::Site(Biome::Glassfall.seat()));
     h.press(Key::KeyM);
@@ -800,35 +949,42 @@ fn atlas_browses_the_selected_biome_and_marks_its_town_without_travel() {
 fn a_second_hunter_can_start_in_another_class_without_touching_slot_one() {
     for replace in [false, true] {
         let mut h = Harness::new();
-        h.game.run.class = Class::Marksman;
+        h.game.run = Run::new(test_world(), Class::Marksman);
         h.game.run.xp = 4217;
         h.ui.campaigns.slots[0].run = Some(h.game.run.clone());
         h.press(Key::ArrowDown);
         h.press(Key::Enter);
         assert_eq!(h.ui.page, Campaigns);
-        if replace {
-            h.press(Key::KeyN);
-        } else {
+        if !replace {
             h.press(Key::ArrowDown);
         }
-        let parent = h.ui.page;
-        h.press(Key::Tab);
-        assert_eq!(h.ui.page, Classes);
-        assert_eq!(h.ui.selected, Class::Soldier as usize);
-        h.press(Key::Digit3);
-        h.press(Key::Enter);
-        assert_eq!(h.ui.page, parent);
-        assert_eq!(h.game.run.class, Class::Marksman);
-        assert_eq!(h.game.run.xp, 4217);
-        assert!(!h.ui.save_requested && !h.ui.in_game);
-        if replace {
-            assert_eq!(parent, Confirm);
-            h.press(Key::ArrowDown);
+        for cancel in [true, false] {
+            h.press(if replace { Key::KeyN } else { Key::Enter });
+            assert_eq!(h.ui.page, Classes);
+            assert_eq!(h.ui.restart.class, None);
+            h.press(Key::Digit3);
+            if replace {
+                h.press(Key::Enter);
+                assert_eq!(h.ui.page, Confirm);
+            }
+            assert_eq!(h.game.run.class(), Class::Marksman);
+            assert_eq!(h.game.run.xp, 4217);
+            assert!(!h.ui.save_requested && !h.ui.in_game);
+            if cancel {
+                h.press(Key::Escape);
+                assert_eq!(h.ui.page, Campaigns);
+                assert_eq!(h.ui.selected, usize::from(!replace));
+                assert_eq!(h.ui.campaigns.active, 0);
+            } else {
+                if replace {
+                    h.press(Key::ArrowDown);
+                }
+                h.press(Key::Enter);
+            }
         }
-        h.press(Key::Enter);
         assert_eq!(h.ui.page, Play);
         assert_eq!(h.ui.campaigns.active, usize::from(!replace));
-        assert_eq!(h.game.run.class, Class::Engineer);
+        assert_eq!(h.game.run.class(), Class::Engineer);
         assert_eq!(h.game.run.xp, 0);
         assert!(h.ui.save_requested);
     }

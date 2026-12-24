@@ -37,7 +37,7 @@ function stop(error) {
   stopped = true;
   clearInterval(audioTimer);
   clearTimeout(captureTimer);
-  if (locked()) document.exitPointerLock();
+  releasePointer();
   if (sound) sound.close().catch(() => {});
   grab.hidden = true;
   element("alert").hidden = true;
@@ -121,8 +121,16 @@ function offerCapture() {
   element("resume").focus({preventScroll: true});
 }
 
+// The browser can dispatch pointerlockchange *after* a quick interaction
+// has already returned from a menu. Only an unsolicited unlock is a pause.
+let releasing = false;
+function releasePointer() {
+  if (!locked() || releasing) return;
+  releasing = true;
+  document.exitPointerLock();
+}
 function capture() {
-  if (touch || freeLook || locked() || !game.playing || stopped) return;
+  if (releasing || touch || freeLook || locked() || !game.playing || stopped) return;
   clearTimeout(captureTimer);
   canvas.focus({preventScroll: true});
   // Safari and older browsers signal completion with an event only.
@@ -143,7 +151,7 @@ function focus(active) {
   pad?.reset();
   if (!active) {
     grab.hidden = true;
-    if (locked()) document.exitPointerLock();
+    releasePointer();
     sound?.suspend().catch(() => {});
   } else if (sound) {
     sound.resume().catch(() => {});
@@ -157,7 +165,7 @@ function pause() {
   if (!blurred) game.focus(true);
   arrows.clear();
   grab.hidden = true;
-  if (locked()) document.exitPointerLock();
+  releasePointer();
 }
 
 async function fullscreen(active) {
@@ -195,9 +203,12 @@ function bindInput() {
   document.addEventListener("pointerlockchange", () => {
     if (stopped) return;
     if (locked()) {
-      if (!game.playing || blurred) document.exitPointerLock();
+      if (!game.playing || blurred) releasePointer();
       grab.hidden = true;
       previous = performance.now();
+    } else if (releasing) {
+      releasing = false;
+      if (!blurred && game.playing) capture();
     } else if (!freeLook) {
       pause();
     }
@@ -263,6 +274,22 @@ function bindInput() {
   window.addEventListener("keyup", keyboard);
 }
 
+// Announce menu transitions without rebuilding the label during combat.
+const titleLabel = canvas.ariaLabel;
+function syncScreen() {
+  const screen = game.playing ? "Play" : game.screen;
+  if (canvas.dataset.screen !== screen) {
+    canvas.dataset.screen = screen;
+    if (screen === "Title") canvas.ariaLabel = titleLabel;
+    else if (screen === "Classes") canvas.ariaLabel =
+      "Choose your permanent class. Press 1 for Soldier, 2 for Marksman or 3 for Engineer. Enter begins the campaign. Escape cancels.";
+    else if (screen.startsWith("Hire(")) canvas.ariaLabel =
+      "Snowmobile hire. Press 1 through 4 to preview a model. Enter pays for the selected model. Escape cancels.";
+    else canvas.ariaLabel = "Darkpole. " + screen.split("(")[0];
+  }
+  pad?.sync(screen);
+}
+
 function frame(time) {
   if (stopped) return;
   try {
@@ -280,11 +307,11 @@ function frame(time) {
                   (arrows.has("ArrowDown") - arrows.has("ArrowUp")) * step);
       }
       if (!game.frame(elapsed)) return stop();
-      pad?.sync();
+      syncScreen();
       if (game.playing !== playing) {
         arrows.clear();
         if (game.playing) capture();
-        else if (locked()) document.exitPointerLock();
+        else releasePointer();
       }
       if (game.fullscreen !== !!document.fullscreenElement) fullscreen(game.fullscreen);
     }
@@ -331,6 +358,7 @@ async function start() {
     const {attachPad} = await import("./touch.js" + version);
     pad = attachPad(game, canvas, {unlockAudio, fullscreen, setCursor});
   }
+  syncScreen();
   bindInput();
   canvas.focus({preventScroll: true});
   body.dataset.state = "ready";

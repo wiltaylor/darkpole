@@ -13,7 +13,6 @@ pub enum Bind {
     Crouch,
     Jump,
     Use,
-    Ride,
     Bait,
     Reload,
     Heal,
@@ -26,9 +25,9 @@ pub enum Bind {
     Ability,
 }
 use Bind::*;
-pub const BINDS: [Bind; 19] = [
-    Forward, Left, Back, Right, Sprint, Crouch, Jump, Use, Ride, Bait, Reload, Heal, Knife, Grenade, Scope,
-    Scout, Distract, Beacon, Ability,
+pub const BINDS: [Bind; 18] = [
+    Forward, Left, Back, Right, Sprint, Crouch, Jump, Use, Bait, Reload, Heal, Knife, Grenade, Scope, Scout,
+    Distract, Beacon, Ability,
 ];
 pub const CAPTIONS: [&str; BINDS.len()] = [
     "Move forward",
@@ -39,7 +38,6 @@ pub const CAPTIONS: [&str; BINDS.len()] = [
     "Crouch / slide / brake",
     "Jump / glider",
     "Interact / takedown",
-    "Iron sled",
     "Hunting bait",
     "Reload",
     "Use medkit",
@@ -61,7 +59,6 @@ const DEFAULTS: [Key; BINDS.len()] = [
     if cfg!(target_arch = "wasm32") { Key::KeyC } else { Key::ControlLeft },
     Key::Space,
     Key::KeyE,
-    Key::KeyV,
     Key::KeyX,
     Key::KeyR,
     Key::KeyQ,
@@ -82,7 +79,6 @@ const TOKENS: [&str; BINDS.len()] = [
     "{crouch}",
     "{jump}",
     "{use}",
-    "{ride}",
     "{bait}",
     "{reload}",
     "{heal}",
@@ -102,7 +98,7 @@ pub struct Bindings {
     // keys stay available when switching between touch and keyboard.
     #[serde(skip)]
     pub touch: bool,
-    #[serde(deserialize_with = "read_keys")]
+    #[serde(serialize_with = "write_keys", deserialize_with = "read_keys")]
     keys: [Key; BINDS.len()],
     pub toggle_aim: bool,
     pub toggle_crouch: bool,
@@ -113,10 +109,28 @@ impl Default for Bindings {
         Self { touch: false, keys: DEFAULTS, toggle_aim: false, toggle_crouch: false, toggle_sprint: false }
     }
 }
-/// Preserve existing layouts as actions are added. Never bind a new
-/// action to a key the player already assigned to something else.
+// Store named actions. An 18-key list would otherwise be ambiguous with
+// the old layout that had a sled button but no class power.
+fn write_keys<S: serde::Serializer>(keys: &[Key; BINDS.len()], s: S) -> Result<S::Ok, S::Error> {
+    s.collect_map(TOKENS.into_iter().zip(keys))
+}
 fn read_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Key; BINDS.len()], D::Error> {
-    let mut saved = Vec::<Key>::deserialize(d)?;
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Layout {
+        Named(std::collections::HashMap<String, Key>),
+        Legacy(Vec<Key>),
+    }
+    let old = Layout::deserialize(d)?;
+    let mut saved = match old {
+        Layout::Named(keys) => {
+            return Ok(std::array::from_fn(|i| keys.get(TOKENS[i]).copied().unwrap_or(DEFAULTS[i])));
+        }
+        Layout::Legacy(keys) if (15..=19).contains(&keys.len()) => keys,
+        Layout::Legacy(_) => return Ok(DEFAULTS),
+    };
+    // All legacy layouts reserved index 8 for the summonable sled.
+    saved.remove(8);
     let spare = |keys: &[Key], preferred: Key| {
         [preferred, Key::KeyL, Key::KeyO, Key::KeyP, Key::Insert, Key::PageUp, Key::PageDown]
             .into_iter()
@@ -124,16 +138,16 @@ fn read_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Key; BINDS.len()
             .find(|k| !keys.contains(k))
             .unwrap_or(preferred)
     };
-    if saved.len() == 15 {
+    if saved.len() == 14 {
         saved.insert(Bait as usize, spare(&saved, Key::KeyX));
     }
-    if saved.len() == 16 {
+    if saved.len() == 15 {
         saved.push(spare(&saved, Key::KeyZ));
     }
-    if saved.len() == 17 {
+    if saved.len() == 16 {
         saved.push(spare(&saved, Key::KeyL));
     }
-    if saved.len() == 18 {
+    if saved.len() == 17 {
         saved.push(spare(&saved, Key::KeyY));
     }
     Ok(saved.try_into().unwrap_or(DEFAULTS))
@@ -247,14 +261,17 @@ impl Bindings {
     pub fn name(&self, bind: Bind) -> &'static str {
         if self.touch {
             return [
-                "Forward", "Left", "Back", "Right", "Stick up", "Crouch", "Jump", "Use", "Sled", "Bait",
-                "Reload", "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone", "Beacon", "Power",
+                "Forward", "Left", "Back", "Right", "Stick up", "Crouch", "Jump", "Use", "Bait", "Reload",
+                "Heal", "Knife", "Grenade", "Scan", "Scout", "Stone", "Beacon", "Power",
             ][bind as usize];
         }
         self.key_name(bind)
     }
     pub fn key_name(&self, bind: Bind) -> &'static str {
         label(self.keys[bind as usize]).unwrap_or("?")
+    }
+    pub fn pool_button(&self) -> &'static str {
+        if self.touch { "Pool" } else { self.key_name(Reload) }
     }
     pub fn alt_crouch(&self) -> bool {
         self.keys[Crouch as usize] == Key::ControlLeft && !self.keys.contains(&Key::KeyC)
@@ -295,13 +312,15 @@ mod tests {
         previous.rebind(Scout, Key::KeyL);
         previous.toggle_sprint = true;
         previous.rebind(Heal, Key::KeyY);
-        for n in [15, 16, 17, 18] {
+        for n in [15, 16, 17, 18, 19] {
             let mut old = serde_json::to_value(&previous).unwrap();
-            let keys = old["keys"].as_array_mut().unwrap();
+            let mut keys = previous.keys.to_vec();
+            keys.insert(8, Key::KeyV);
             keys.truncate(n.max(16));
             if n == 15 {
-                keys.remove(Bait as usize);
+                keys.remove(9);
             }
+            old["keys"] = serde_json::json!(keys);
             let mut next: Bindings = serde_json::from_value(old).unwrap();
             next.sanitize();
             assert!(next.toggle_sprint);
@@ -312,6 +331,9 @@ mod tests {
             assert_ne!(next.name(Beacon), "L");
             assert_eq!(next.name(Heal), "Y");
             assert_ne!(next.name(Ability), "Y");
+            assert!(!next.keys.contains(&Key::KeyV));
+            let saved = serde_json::to_vec(&next).unwrap();
+            assert_eq!(serde_json::from_slice::<Bindings>(&saved).unwrap().keys, next.keys);
         }
     }
 }

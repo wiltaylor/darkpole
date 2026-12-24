@@ -73,19 +73,21 @@ impl Ui {
             } else if self.campaigns.slots.iter().any(|s| s.damaged) {
                 &["Campaigns", "Field guide", "Settings", "Quit"]
             } else {
-                &["Begin campaign", "Field guide", "Settings", "Quit"]
+                &["New campaign", "Field guide", "Settings", "Quit"]
             };
             self.rows(c, rows, 143., 459., 62.);
             if self.new_hunter() {
-                self.command(
-                    c,
-                    v(116., 689.),
-                    409.,
-                    "TAB",
-                    &format!("Choose class    /    {}", g.run.class.name()),
-                    Action::Page(Classes),
-                    true,
-                );
+                for (i, class) in CLASSES.into_iter().enumerate() {
+                    self.command(
+                        c,
+                        v(116. + i as f32 * 178., 698.),
+                        166.,
+                        &(i + 1).to_string(),
+                        class.name(),
+                        Action::PreviewClass(i),
+                        true,
+                    );
+                }
             }
             if saved {
                 c.label(
@@ -93,7 +95,7 @@ impl Ui {
                     789.,
                     &format!(
                         "{}    /    LEVEL {}    /    {} OF {TOWNS} TOWNS    /    {} OF 4 SEALS",
-                        g.run.class.name().to_uppercase(),
+                        g.run.class().name().to_uppercase(),
                         g.run.level(),
                         g.run.towns(),
                         g.run.seals()
@@ -130,7 +132,7 @@ impl Ui {
                     "Paused",
                     format!(
                         "{}    /    Level {}    /    Towns  {} of {TOWNS}    /    Seals  {} of 4",
-                        g.run.class.name(),
+                        g.run.class().name(),
                         g.run.level(),
                         g.run.towns(),
                         g.run.seals()
@@ -520,8 +522,8 @@ impl Ui {
             v(583., 142.),
             440.,
             "TAB",
-            &format!("{}    /    Class & progression", g.run.class.name()),
-            Action::Page(Classes),
+            &format!("{}    /    Class progression", g.run.class().name()),
+            Action::Page(Progression),
             true,
         );
         let points = g.run.points();
@@ -605,11 +607,19 @@ impl Ui {
         );
         if g.run.free[CITADEL] {
             c.wrapped(91.,300.,"The heart of the lich has shattered. Living elves keep the roads. Search the halls for lost letters, free the remaining prisoners and hunt under the sun.",23.,587.,SILVER);
-            c.wrapped(91.,435.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over class, XP, gear and skills.",22.,586.,SILVER);
+            c.wrapped(91.,397.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over class, XP, gear and skills.",22.,586.,SILVER);
         } else {
             c.wrapped(91.,300.,"Santa returned as a lich and bound the elves of the North Pole to twelve soul bells. His four wardens guard the road to the Crown of Midnight.",23.,587.,SILVER);
-            c.wrapped(91.,435.,"Cut each alarm before the horn sounds. Kill the garrison, then sever the bell at the centre. Three freed towns expose a warden.",22.,586.,SILVER);
+            c.wrapped(91.,397.,"Cut each alarm before the horn sounds. Kill the garrison, then sever the bell at the centre. Three freed towns expose a warden.",22.,586.,SILVER);
         }
+        let label = if g.run.driving_from(w, HOME) {
+            "Mark Last Hearth motor pool".to_string()
+        } else if g.run.cold_start.complete() {
+            "Mark Last Hearth snowmobile".to_string()
+        } else {
+            format!("Cold Start    /    {}", g.run.cold_start.goal())
+        };
+        self.command(c, v(91., 494.), 570., "B", &label, Action::FindSnowmobile(HOME), true);
         c.edge(91., 554., 570., FAINT);
         c.label(91., 594., "FIELD RECORD", 16., GOLD);
         for (j, (name, value)) in [
@@ -745,7 +755,7 @@ impl Ui {
                     ("Sprint / boost", "Full forward"),
                     ("Crouch / brake", "Kneeling elf"),
                     ("Jump / glide", "Up arrow"),
-                    ("Mount / leave", "Sled"),
+                    ("Hire / leave snowmobile", "Use / Park"),
                     ("Interact / harvest", "Use"),
                     ("Heal", "Cross"),
                     ("Pause and save", "Pause"),
@@ -765,7 +775,7 @@ impl Ui {
                     ("Mark a destination", "Tap map"),
                     ("Arsenal", "Pack / Arsenal"),
                     ("Skills", "Pack / Skills"),
-                    ("Change class", "Skills / Class"),
+                    ("Class perks", "Skills / Class"),
                     ("Contracts", "Pack / Journal"),
                     ("Distract", "Pack / Stone"),
                     ("Guide", "Pause / Field guide"),
@@ -774,11 +784,11 @@ impl Ui {
             } else {
                 [
                     ("Move", "{forward} {left} {back} {right}"),
-                    ("Look / steer sled", "Mouse"),
-                    ("Sprint / sled boost", "{sprint}"),
-                    ("Crouch / slide / sled brake", if b.alt_crouch() { "Ctrl or C" } else { "{crouch}" }),
+                    ("Look / steer", "Mouse"),
+                    ("Sprint / boost", "{sprint}"),
+                    ("Crouch / slide / brake", if b.alt_crouch() { "Ctrl or C" } else { "{crouch}" }),
                     ("Jump / deploy glider in a fall", "{jump}"),
-                    ("Mount / leave iron sled", "{ride}"),
+                    ("Hire / leave snowmobile", "{use}"),
                     ("Interact / harvest / takedown", "{use}"),
                     ("Heal with medkit", "{heal}"),
                     ("Pause / back", "Esc"),
@@ -796,7 +806,7 @@ impl Ui {
                     ("Biomes and enemies", "M, then N"),
                     ("Arsenal / gunsmith / armour", "I, then Tab or R"),
                     ("Skills", "K"),
-                    ("Change class", "K, then Tab"),
+                    ("Class perks", "K, then Tab"),
                     ("Contracts / journal", "J"),
                     ("Bait / distraction stone", "{bait}  /  {distract} or middle mouse"),
                     ("Guide", "F1"),
@@ -827,7 +837,7 @@ impl Ui {
                 [
                     (
                         "Last Hearth",
-                        "Yrsa commands the last free city of the living elves. Take the green supply chest, speak to the guards and call your iron sled with {ride}.",
+                        "Take the green supply chest. Speak to Rune near the forge and complete Cold Start to unlock snowmobiles. Track the quest from your journal.",
                     ),
                     (
                         "The four regions",
@@ -865,8 +875,8 @@ impl Ui {
                         "Use {use} at the gold shop marker in Last Hearth or a free town. Buy guns and armour with scrap. Open the arsenal to change gear or fit kits.",
                     ),
                     (
-                        "The iron sled",
-                        "Steer with the mouse. Use {forward} and {sprint} to boost. Follow the gold trail on your map and radar. Dots show the off-road stretches.",
+                        "Snowmobiles",
+                        "Steer with {look}, boost with {sprint} and brake with {crouch}. Hold Fire on armed models. Watch gun heat and hull health. A wreck leaves you on foot.",
                     ),
                     (
                         "Fast travel",
@@ -908,7 +918,7 @@ impl Ui {
                 [
                     (
                         "Choose your class",
-                        "Open Skills and choose Class & progression. Change class on foot at Last Hearth or a liberated town outside combat. Gear and XP carry over.",
+                        "Choose a class before you start. Your hunter keeps it through New Game +. Review perks under Skills or start another hunter in a separate slot.",
                     ),
                     (
                         "Thirteen snowfields",
@@ -942,8 +952,8 @@ impl Ui {
                         "Open Town quests in your journal or atlas. Choose Track quest to put the next step on your compass. In the atlas, Show quest sites reveals all 48 locations.",
                     ),
                     (
-                        "Borrow a snowmobile",
-                        "Select a town on the atlas and choose Snowmobile to find its ride. Press {use} to get on or off. Steer with {look}, boost with {sprint} and brake with {crouch}.",
+                        "Hire a snowmobile",
+                        "Finish Cold Start for Rune. Mark a machine in a free town on the atlas. Press {use} to hire for scrap, park or get back on for free. Armed tiers open at levels 6 and 10.",
                     ),
                     (
                         "Descend a vault",

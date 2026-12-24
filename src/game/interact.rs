@@ -10,6 +10,7 @@ pub enum Interaction {
     Survivor(usize),
     Shop(usize),
     Drive(usize),
+    Starter,
     Loot(usize),
     Sign(usize),
     Point(usize),
@@ -19,7 +20,20 @@ pub enum Interaction {
 impl Interaction {
     pub fn text(self, g: &Game, w: &World) -> String {
         match self {
-            Self::Drive(_) => "Drive snowmobile".into(),
+            Self::Starter => "Salvage the starter    /    Cold Start".into(),
+            Self::Drive(id) if !g.run.free[w.motor_pools[id].site] => {
+                "Motor pool closed    /    liberate the town".into()
+            }
+            Self::Drive(_) if !g.run.cold_start.complete() => {
+                "Snowmobile locked    /    track Cold Start".into()
+            }
+            Self::Drive(id) if g.run.snowmobiles[id] == Snowmobile::InTown => {
+                format!("Hire snowmobile    /    from {HIRE_PRICE} scrap")
+            }
+            Self::Drive(id) => {
+                let bike = g.run.fleet[id];
+                format!("Drive {}    /    {} hull    /    paid", bike.tier.specs().name, bike.hp.ceil() as u32)
+            }
             Self::Survivor(id) => format!("Talk to {}", job(id).target),
             Self::Launch => "Ride the updraft    /    launch glider".into(),
             Self::Meat(_) => "Recover bait".into(),
@@ -28,6 +42,9 @@ impl Interaction {
             Self::Tithe(r) => format!("Reclaim {}    /    +5 max health", FLAMES[r]),
             Self::Talk(id) => {
                 let name = w.allies[id].given_name();
+                if !g.run.cold_start.complete() && id == w.machinist() {
+                    return "Rune    /    Cold Start".into();
+                }
                 if let Some(n) = g.run.giver(w, id) {
                     let action = match g.run.quest_state(w, n) {
                         QuestState::Offer => "New quest",
@@ -87,6 +104,9 @@ impl Interaction {
         }
     }
     pub fn usable(self, g: &Game, w: &World) -> bool {
+        if let Self::Drive(id) = self {
+            return g.run.free[w.motor_pools[id].site];
+        }
         if let Self::Shop(site) = self {
             return g.run.free[site] && !g.motion.air;
         }
@@ -174,6 +194,12 @@ impl Game {
             consider(Interaction::Shop(shop.site), shop.counter(), 3.65, 0.86);
         }
         if !self.motion.air && w.dungeon_at(self.run.pos).is_none() {
+            if self.run.cold_start == ColdStart::Searching {
+                let at = self.run.cold_start.target();
+                if p.flat().distance_squared(at) < 16. {
+                    consider(Interaction::Starter, w.ground(at), 3.8, 0.5);
+                }
+            }
             for (i, pos, _) in self.run.parked_machines(w) {
                 consider(Interaction::Drive(i), pos, 3.55, 0.89);
             }
@@ -209,7 +235,7 @@ impl Game {
             return;
         }
         if self.motion.mounted {
-            self.toggle_sled(w);
+            self.dismount(w);
             return;
         }
         let Some(action) = self.prompt else { return };
@@ -219,7 +245,15 @@ impl Game {
         }
         self.prompt = None;
         match action {
-            Interaction::Drive(i) => self.drive_machine(w, i),
+            Interaction::Drive(i) => self.request_machine(w, i),
+            Interaction::Starter => self.recover_starter(),
+            Interaction::Talk(i)
+                if !self.run.cold_start.complete() && i == w.machinist() && !self.motion.air =>
+            {
+                self.hands.laser = None;
+                self.dialogue = None;
+                self.signal = Signal::Machinist;
+            }
             Interaction::Survivor(id) => {
                 self.say(job(id).target, STORIES[id / JOBS].homecoming);
                 self.cue(Sound::Page);

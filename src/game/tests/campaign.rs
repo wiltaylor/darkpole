@@ -176,10 +176,7 @@ fn journey_from_the_fortress_to_the_throne() {
     for class in CLASSES {
         // Leave the Soldier's power unused in the first run. Use only
         // the issued Vigil (or DMR), with no shop purchases or skills.
-        let mut g = fresh();
-        if class != Class::Soldier {
-            assert!(g.change_class(class));
-        }
+        let mut g = Game::new(w, Run::new(w, class));
         journey(&mut g);
 
         // Spend the actual campaign earnings at Ivar's counter before
@@ -199,7 +196,7 @@ fn journey_from_the_fortress_to_the_throne() {
         }
         let run = g.run.reprise(w);
         assert!(run.valid(w) && run.veteran);
-        assert_eq!((run.weapon(), run.armour.worn, run.class), (gun, armour, class));
+        assert_eq!((run.weapon(), run.armour.worn, run.class()), (gun, armour, class));
         assert_eq!(run.level(), g.run.level());
         let mut second = Game::new(w, run);
         journey(&mut second);
@@ -208,9 +205,57 @@ fn journey_from_the_fortress_to_the_throne() {
         assert!(second.run.damage(gun) > g.run.damage(gun));
     }
 }
+fn approach_and_use(g: &mut Game, goal: Vec2, expected: Interaction) {
+    let w = world();
+    let mut path = plot(w, g.run.pos.flat(), goal, 0.48);
+    for _ in 0..1900 {
+        let pos = g.run.pos.flat();
+        while path.last().is_some_and(|q| q.distance(pos) < 0.6) {
+            path.pop();
+        }
+        let next = if pos.distance(goal) < 4. && w.sight(pos, goal) {
+            goal
+        } else {
+            path.last().copied().unwrap_or(goal)
+        };
+        let look = vec2(wrap(bearing(next - pos) - g.run.yaw), g.run.pitch + 0.09);
+        let use_now = g.interaction(w) == Some(expected) && next == goal;
+        g.update(
+            w,
+            Controls {
+                look,
+                interact: use_now,
+                movement: if use_now { Vec2::ZERO } else { Vec2::Y },
+                ..Default::default()
+            },
+            1. / 50.,
+        );
+        if use_now {
+            return;
+        }
+    }
+    panic!(
+        "No approach from {:?} to {goal:?} for {expected:?}, prompt {:?}, signal {:?}",
+        g.run.pos, g.prompt, g.signal
+    );
+}
 fn journey(g: &mut Game) {
     let w = world();
-    let class = g.run.class;
+    let rune = Interaction::Talk(w.machinist());
+    if !g.run.cold_start.complete() {
+        approach_and_use(g, ColdStart::Available.target(), rune);
+        assert_eq!(g.signal, Signal::Machinist);
+        g.signal = Signal::None;
+        assert!(g.speak_machinist(w));
+        approach_and_use(g, g.run.target(), Interaction::Starter);
+        assert_eq!(g.run.cold_start, ColdStart::Recovered);
+        approach_and_use(g, g.run.target(), rune);
+        assert_eq!(g.signal, Signal::Machinist);
+        g.signal = Signal::None;
+        assert!(g.speak_machinist(w));
+    }
+    assert!(g.run.cold_start.complete());
+    let class = g.run.class();
     let power = class != Class::Soldier || g.run.veteran;
     let weapon = g.run.weapon();
     let mode = if g.run.veteran { "NG+" } else { "War" };
@@ -222,6 +267,12 @@ fn journey(g: &mut Game) {
     for s in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] {
         let site = SITES[s];
         assert!(g.run.open(s));
+        if let Some((id, bay)) = w.motor_pools.iter().enumerate().find(|(_, bay)| bay.site == s - 1) {
+            approach_and_use(g, bay.pos.flat(), Interaction::Drive(id));
+            assert_eq!(g.signal, Signal::Hire(id));
+            g.signal = Signal::None;
+            assert!(g.hire_machine(w, id, Tier::Rook));
+        }
         let mut path = vec![];
         let mut next_target = site.pos;
         let mut last_pos = g.run.pos.flat();
@@ -279,9 +330,7 @@ fn journey(g: &mut Game) {
                 path.pop();
             }
             let dest = path.last().copied().unwrap_or(goal);
-            let can_ride = dist > 85. && w.clear(pos, 0.86) && dest.distance(pos) > 3. && target.is_none();
-            ctrl.mount =
-                if g.motion.mounted { dist < 77. || target.is_some() || stuck > 0.57 } else { can_ride };
+            ctrl.interact = g.motion.mounted && (dist < 77. || target.is_some() || stuck > 0.57);
             ctrl.heal = g.run.hp < 52. && g.run.kits > 0;
             let mut go = dest - pos;
             let mut look_point = go.at(0.);
@@ -315,7 +364,7 @@ fn journey(g: &mut Game) {
                 if ctrl.movement.y > 0.98 && g.motion.mounted && go.length() < 7. {
                     ctrl.crouch = true;
                 }
-                ctrl.sprint = !g.motion.mounted;
+                ctrl.sprint = !g.motion.mounted || go.length() > 14.;
             }
             let moving = go.length_squared() > 0.01;
             if stage_steps % 20 == 0 {
@@ -328,7 +377,7 @@ fn journey(g: &mut Game) {
             }
             if stuck > 0.52 {
                 ctrl.jump = true;
-                ctrl.mount = g.motion.mounted;
+                ctrl.interact = g.motion.mounted;
             }
             g.update(w, ctrl, 1. / 50.);
             if ctrl.ability && g.run.power.active > 0. {
@@ -364,7 +413,7 @@ fn journey(g: &mut Game) {
             }
             steps += 1;
             stage_steps += 1;
-            if stage_steps > 26000 {
+            if stage_steps > 56000 {
                 panic!(
                     "stalled at {} pos={pos:?} goal={goal:?} next={dest:?} distance={dist}, moving={moving} vel={:?}, sled={} hp={} mag={} stock={} guards={} prompt={:?} target={target:?}",
                     site.name,

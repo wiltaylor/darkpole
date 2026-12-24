@@ -189,7 +189,9 @@ fn only_the_worn_suit_reduces_incoming_damage_and_stacks_multiplicatively() {
 fn courier_sprint_and_heavy_plate_penalty_only_apply_on_foot() {
     let travel = |s, mounted, sprint| {
         let mut g = dressed(s);
-        g.motion.mounted = mounted;
+        if mounted {
+            riding(&mut g, Tier::Rook);
+        }
         let controls = Controls { movement: Vec2::Y, sprint, ..Default::default() };
         for _ in 0..24 {
             g.movement(world(), controls, 1. / 60.);
@@ -264,7 +266,9 @@ fn ash_veil_changes_sentry_vision_and_hearing_but_cannot_hide_a_sled() {
         g.site = None;
         g.storm = 0.;
         g.motion.sprint = true;
-        g.motion.mounted = mounted;
+        if mounted {
+            riding(&mut g, Tier::Rook);
+        }
         g.think(world(), 1. / 60.);
         g.actors[0].notice > 0.
     };

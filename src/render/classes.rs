@@ -63,23 +63,40 @@ pub fn sentry(s: &mut Scene, gun: Sentry) {
     }
 }
 
-pub fn class_preview(aspect: f32, time: f32, class: Class) -> Scene {
-    bench::studio(aspect, time, vec2(0., -46.), |m, center| {
-        let yaw = 0.19 * (time * 0.65).sin() - 0.229;
-        let suit = match class {
-            Class::Soldier => Armour::Bastion,
-            Class::Marksman => Armour::Veil,
-            Class::Engineer => Armour::Gunner,
-        };
-        m.at(center - Y * 0.143, Quat::from_rotation_y(yaw), |m| {
-            outfitter::armour(m, suit);
-            mantle(m, class);
-            m.at(Y * 0.511 + Z * 0.022, Quat::from_rotation_y((time * 0.71).cos() * 0.086), |m| mask(m, class));
-            m.cyl(-Y * 0.466, 0.071, 0.331, 24, BLACK);
-            m.cyl(-Y * 0.452, 0.016, 0.337, 24, BRASS);
-            m.cyl(-Y * 0.395, 0.012, 0.313, 24, IRON);
-        });
+pub fn class_preview(aspect: f32, time: f32, choice: Option<Class>) -> Scene {
+    let offset = if choice.is_some() { -46. } else { 81. };
+    bench::studio(aspect, time, vec2(0., offset), |m, center| {
+        if let Some(class) = choice {
+            portrait(m, center, 0.19 * (time * 0.65).sin() - 0.229, time, class);
+        } else {
+            // Screen positions align with the three focus targets, including
+            // on wide screens where the studio and menu share a letterbox.
+            for (i, class) in CLASSES.into_iter().enumerate() {
+                let side = i as f32 - 1.;
+                let at = center + X * (side * 488. * 0.00232);
+                let yaw = -side * 0.486 + 0.104 * (time * 0.65 + side).sin();
+                let transform =
+                    glam::Mat4::from_scale_rotation_translation(Vec3::splat(0.63), Quat::IDENTITY, at);
+                m.with(transform, |m| portrait(m, O, yaw, time + side, class));
+            }
+        }
     })
+}
+
+fn portrait(m: &mut Mesh, center: Vec3, yaw: f32, time: f32, class: Class) {
+    let suit = match class {
+        Class::Soldier => Armour::Bastion,
+        Class::Marksman => Armour::Veil,
+        Class::Engineer => Armour::Gunner,
+    };
+    m.at(center - Y * 0.143, Quat::from_rotation_y(yaw), |m| {
+        outfitter::armour(m, suit);
+        mantle(m, class);
+        m.at(Y * 0.511 + Z * 0.022, Quat::from_rotation_y((time * 0.71).cos() * 0.086), |m| mask(m, class));
+        m.cyl(-Y * 0.466, 0.071, 0.331, 24, BLACK);
+        m.cyl(-Y * 0.452, 0.016, 0.337, 24, BRASS);
+        m.cyl(-Y * 0.395, 0.012, 0.313, 24, IRON);
+    });
 }
 
 // A ceremonial effigy on the armourer's stand. Masks identify each

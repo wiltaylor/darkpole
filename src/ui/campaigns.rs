@@ -7,14 +7,9 @@ use crate::save::{SLOT_COUNT, Slot};
 pub(super) struct Restart {
     pub destination: usize,
     pub source: Option<usize>,
-    pub class: Class,
+    pub class: Option<Class>,
 }
 impl Ui {
-    pub(super) fn new_run(&self, w: &World) -> Run {
-        let mut run = Run::fresh(w);
-        run.class = self.restart.class;
-        run
-    }
     /// Pick up the current hunter's gear when several campaigns are complete.
     pub(super) fn plus_source(&self) -> Option<usize> {
         let won = |&i: &usize| self.campaigns.slots[i].run.as_ref().is_some_and(|r| r.free[CITADEL]);
@@ -38,22 +33,32 @@ impl Ui {
             self.hint("Unable to load this slot. Restore a backup or select New campaign.");
             return;
         } else {
-            *g = Game::new(w, self.new_run(w));
+            self.open(Classes, g);
+            return;
         }
         self.enter_campaign(id, g);
     }
     pub(super) fn request_restart(&mut self, g: &mut Game, plus: bool) {
-        let source = if plus {
-            let Some(id) = self.plus_source() else {
-                self.hint("Defeat the Hollow King to unlock New Game +");
-                return;
-            };
-            Some(id)
-        } else {
-            None
+        if !plus {
+            self.open(Classes, g);
+            return;
+        }
+        let Some(id) = self.plus_source() else {
+            self.hint("Defeat the Hollow King to unlock New Game +");
+            return;
         };
-        self.restart = Restart { destination: self.selected, source, class: self.restart.class };
+        self.restart = Restart { destination: self.selected, source: Some(id), class: None };
         self.open(Confirm, g);
+    }
+    pub(super) fn choose_class(&mut self, w: &World, g: &mut Game) {
+        if self.in_game || self.page != Classes || self.restart.class.is_none() {
+            return;
+        }
+        if self.campaigns.slots[self.restart.destination].empty() {
+            self.restart_campaign(w, g);
+        } else {
+            self.open(Confirm, g);
+        }
     }
     pub(super) fn restart_campaign(&mut self, w: &World, g: &mut Game) {
         let run = match self.restart.source {
@@ -64,7 +69,10 @@ impl Ui {
                 };
                 r.reprise(w)
             }
-            None => self.new_run(w),
+            None => {
+                let Some(class) = self.restart.class else { return };
+                Run::new(w, class)
+            }
         };
         *g = Game::new(w, run);
         self.enter_campaign(self.restart.destination, g);
@@ -89,23 +97,17 @@ impl Ui {
                 800.,
                 464.,
                 &format!(
-                    "Carry over your class, weapons, armour, upgrades, XP and skills from slot {}.",
+                    "Keep your {} from slot {} with all gear, upgrades, XP and skills.",
+                    self.campaigns.slots[source].run.as_ref().unwrap().class().name(),
                     source + 1
                 ),
                 22.,
                 SILVER,
             );
             c.center(800., 496., "Enemy levels rise by 20. Extra guards defend each bell.", 22., SILVER);
-        } else {
-            self.command(
-                c,
-                v(593., 457.),
-                414.,
-                "Tab",
-                &format!("Choose class    /    {}", self.restart.class.name()),
-                Action::Page(Classes),
-                true,
-            );
+        } else if let Some(class) = self.restart.class {
+            c.center(800., 464., &format!("Begin as a {}. Your class is permanent.", class.name()), 24., IVORY);
+            c.center(800., 496., "Progress in the old campaign will be lost.", 21., SILVER);
         }
         c.divider(v(800., 540.), 532., FAINT);
         self.rows(c, &["Go back", if replace { "Replace save" } else { "Begin" }], 633., 594., 68.);
@@ -130,22 +132,14 @@ impl Ui {
             v(88., 718.),
             300.,
             "Enter",
-            if empty { "Begin campaign" } else { "Continue" },
+            if empty { "Choose class" } else { "Continue" },
             Action::ResumeCampaign,
             !damaged,
         );
         if !empty {
             self.command(c, v(414., 718.), 235., "N", "New campaign", Action::Restart(false), true);
         } else {
-            self.command(
-                c,
-                v(414., 718.),
-                414.,
-                "Tab",
-                &format!("Choose class    /    {}", self.restart.class.name()),
-                Action::Page(Classes),
-                true,
-            );
+            c.text(414., 740., "Your class is permanent for this campaign.", 20., SILVER);
         }
         if let Some(i) = self.plus_source() {
             self.command(c, v(1238., 718.), 274., "G", "New Game +", Action::Restart(true), true);
@@ -217,7 +211,7 @@ fn slot_row(c: &mut Canvas, p: Vec2, slot: &Slot, id: usize, selected: bool, hov
         y + 109.,
         &format!(
             "{}    /    Level {}    /    {} h {:02} min",
-            run.class.name(),
+            run.class().name(),
             run.level(),
             minutes / 60,
             minutes % 60

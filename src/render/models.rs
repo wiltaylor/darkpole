@@ -899,7 +899,6 @@ fn interactive(m: &mut Mesh, kind: Model) {
             m.cyl(Y * 0.38, 1.91, 0.048, 6, TIMBER);
             rune(m, v(0., 5.75, 0.23), 0.88, color);
         }
-        Sled => sled(m),
         Blood => {
             for _ in 0..18 {
                 let p = rng.offset(1.7).at(0.014);
@@ -912,26 +911,6 @@ fn interactive(m: &mut Mesh, kind: Model) {
         _ => unreachable!(),
     }
 }
-pub fn sled(m: &mut Mesh) {
-    m.rect(v(0., 0.42, 0.19), 0.82, 0.51, 2.36, BLACK);
-    m.rect(v(0., 0.83, 0.46), 0.56, 0.27, 1.44, LEATHER);
-    m.rect(v(0., 0.69, -0.65), 0.97, 0.53, 1.16, WINE);
-    m.rect(v(0., 0.76, -1.25), 0.68, 0.18, 0.08, WINDOW);
-    m.tube(v(0., 0.7, -0.69), v(0., 1.16, -0.41), 0.19, 0.16, 8, IRON);
-    m.rect(v(0., 1.14, -0.41), 1.24, 0.07, 0.083, STEEL);
-    for s in [-1., 1.] {
-        let p = v(s * 0.67, 0.13, -0.97);
-        m.rect(p, 0.21, 0.12, 1.46, BLACK);
-        m.beam(p - Z * 0.72, p - Z * 1.05 + Y * 0.24, 0.2, 0.13, BRASS);
-        m.tube(p, v(0., 0.62, -0.97), 0.08, 0.08, 7, STEEL);
-        m.rect(v(s * 0.49, 1.14, -0.41), 0.31, 0.1, 0.113, BLACK);
-        m.rect(v(s * 0.48, 0.81, -0.61), 0.064, 0.072, 1.24, GOLD);
-    }
-    for i in 0..10 {
-        m.rect(v(0., 0.12, i as f32 * 0.16 - 0.17), 0.79, 0.22, 0.099, IRON);
-    }
-}
-
 fn lookout(m: &mut Mesh) {
     use crate::world::DECK;
     let top = Y * DECK;

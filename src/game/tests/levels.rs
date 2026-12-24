@@ -18,7 +18,7 @@ fn every_gun_and_coat_tracks_the_wearer_between_workshop_ranks() {
     assert!(g.save_due && g.gain.levels == 1 && g.gain.amount == 260);
     for class in CLASSES {
         for level in [1, 2, 4, 11, 25, 39, 40, 59, 96] {
-            g.run.class = class;
+            g.run = Run::new(world(), class);
             g.run.xp = (level - 1) * XP_PER_LEVEL;
             let mut next = g.run.clone();
             next.xp += XP_PER_LEVEL;
@@ -57,8 +57,7 @@ fn every_gun_and_coat_tracks_the_wearer_between_workshop_ranks() {
 }
 
 fn range(class: Class, kind: Kind) -> Game {
-    let mut g = fresh();
-    g.run.class = class;
+    let mut g = Game::new(world(), Run::new(world(), class));
     g.motion.shield = 0.;
     let mut actor = Actor::new(kind, Group::Patrol, g.run.pos - Vec3::Z * 12., &mut g.rng);
     actor.yaw = PI;
@@ -164,13 +163,12 @@ fn engineer_scales_ordnance_and_places_one_sentry_with_real_cover_and_xp() {
 }
 
 #[test]
-fn choosing_a_discipline_never_changes_ownership_health_or_restarts_cooldown() {
+fn a_discipline_is_preserved_on_restore_travel_and_new_game_plus() {
     let w = world();
-    let mut g = fresh();
+    let mut g = Game::new(w, Run::new(w, Engineer));
     let ranks = g.run.ranks;
     g.run.hp = 47.;
     g.run.mag[0] = 19;
-    assert!(g.change_class(Engineer));
     g.class_turn(w, true, 0.02);
     assert!(g.run.valid(w));
     let restored: Run = serde_json::from_slice(&serde_json::to_vec(&g.run).unwrap()).unwrap();
@@ -180,31 +178,28 @@ fn choosing_a_discipline_never_changes_ownership_health_or_restarts_cooldown() {
     assert!(!broken.valid(w));
     broken.power.gun = None;
     assert!(!broken.valid(w));
-    broken = restored.clone();
-    broken.class = Marksman;
+    let mut tampered = serde_json::to_value(&restored).unwrap();
+    tampered["class"] = serde_json::json!(Marksman);
+    broken = serde_json::from_value(tampered).unwrap();
     assert!(!broken.valid(w));
     let mut g = Game::new(w, restored);
     assert!(g.run.power.gun.is_some() && g.run.powered(Engineer));
     let cooldown = g.run.power.cooldown;
-    assert!(g.change_class(Marksman));
-    assert!(g.run.power.gun.is_none() && !g.run.powered(Marksman));
-    close(g.run.power.cooldown, cooldown);
+    assert_eq!(g.run.class(), Engineer);
     assert_eq!(g.run.mag[0], 19);
     assert_eq!(g.run.hp, 47.);
     assert_eq!(g.run.ranks, ranks);
-    assert_eq!(g.run.reprise(w).class, Marksman);
+    assert_eq!(g.run.reprise(w).class(), Engineer);
     assert_eq!(g.run.reprise(w).power.cooldown, 0.);
-    g.combat = 1.;
-    assert!(!g.change_class(Soldier));
     g.travel(w, SITES[1].pos, false);
-    assert!(!g.change_class(Soldier));
+    assert_eq!(g.run.class(), Engineer);
     assert_eq!(g.run.power.cooldown, cooldown);
     let mut old = serde_json::to_value(&g.run).unwrap();
     old.as_object_mut().unwrap().remove("class");
     old.as_object_mut().unwrap().remove("power");
     old["stats"].as_object_mut().unwrap().remove("revenants");
     let legacy: Run = serde_json::from_value(old).unwrap();
-    assert!(legacy.valid(w) && legacy.class == Soldier);
+    assert!(legacy.valid(w) && legacy.class() == Soldier);
     assert_eq!(legacy.xp, g.run.xp);
     assert_eq!(legacy.stats.revenants, [0; BIOMES.len()]);
     assert_eq!(legacy.mag, g.run.mag);

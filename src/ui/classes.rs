@@ -13,28 +13,83 @@ pub(super) fn extra_hp(n: f32) -> String {
     if n.fract() == 0. { format!("+{n:.0}") } else { format!("+{n:.1}") }
 }
 
+pub(super) fn class_key(input: &Commands) -> Option<usize> {
+    [Key::Digit1, Key::Digit2, Key::Digit3].into_iter().position(|k| input.key(k))
+}
+
 impl Ui {
     pub(super) fn new_hunter(&self) -> bool {
         self.campaigns.slots.iter().all(crate::save::Slot::empty)
     }
-    pub(super) fn choose_class(&mut self, g: &mut Game) {
-        let class = CLASSES[self.selected];
-        if !self.in_game {
-            // The character is still a preview until Begin is selected.
-            if self.previous == Title && self.new_hunter() {
-                g.run.class = class;
-            } else {
-                self.restart.class = class;
+    fn class_list(&mut self, c: &mut Canvas) {
+        let start = -c.origin;
+        c.fade(start, v(c.screen.x, c.origin.y + 215.), INK, alpha(INK, 0.), false);
+        c.fade(v(start.x, 445.), v(c.screen.x, 167.), alpha(INK, 0.), alpha(INK, 0.97), false);
+        c.rect(start.x, 612., c.screen.x, c.origin.y + 288., alpha(INK, 0.97));
+        c.crest(v(105., 80.), 36., GOLD);
+        c.label(166., 79., &format!("SLOT 0{}", self.restart.destination + 1), 18., GOLD);
+        c.title(800., 77., "Choose your class", 46., IVORY);
+        c.right(1512., 80., "THE LAST WATCH", 18., GOLD);
+        c.edge(68., 127., 1464., FAINT);
+        for (i, class) in CLASSES.into_iter().enumerate() {
+            let x = 312. + i as f32 * 488.;
+            let act = Action::PreviewClass(i);
+            let lit = self.hovered == Some(act);
+            let col = if lit { GOLD } else { IVORY };
+            let (role, skill) = match class {
+                Class::Soldier => ("Front line   /   All weapons", "Rally to reload and resist damage."),
+                Class::Marksman => ("Long range   /   Sniper", "Mark enemies and pierce shields."),
+                Class::Engineer => ("Area control   /   Explosives", "Deploy a sentry to cover your flank."),
+            };
+            if i != 0 {
+                c.rect(x - 244., 180., 1., 560., alpha(FAINT, 0.7));
             }
-            self.back(g);
-        } else if g.run.class == class {
-            self.back(g);
-        } else if g.change_class(class) {
-            self.save_requested = true;
-            self.open(Play, g);
-        } else {
-            self.hint("Stand on foot in Last Hearth or a freed settlement, out of combat.");
+            if lit {
+                c.fade(v(x - 227., 465.), v(454., 300.), alpha(WINE, 0.), alpha(WINE, 0.38), false);
+                c.edge(x - 226., 763., 452., GOLD);
+            }
+            c.rhombus(v(x, 556.), 30., 1.5, GOLD);
+            c.icon(insignia(class), v(x, 556.), 16., GOLD);
+            c.title(x, 619., class.name(), 37., col);
+            c.center(x, 669., role, 23., GOLD);
+            c.center(x, 710., skill, 22., SILVER);
+            c.key(x - 13., 162., &(i + 1).to_string(), col);
+            self.button(v(x - 235., 138.), v(470., 635.), act);
         }
+        c.center(
+            800.,
+            800.,
+            "Select a class to review its perks. Your choice is permanent once you begin.",
+            23.,
+            IVORY,
+        );
+        c.edge(68., 836., 1464., FAINT);
+        c.key(79., 866., "Esc", IVORY);
+        c.bold(143., 866., "Back", 20., SILVER);
+        self.button(v(69., 837.), v(310., 58.), Action::Back);
+        c.right(1514., 866., "1 / 2 / 3    Choose class", 19., SILVER);
+    }
+    fn hunter_stats(&self, c: &mut Canvas, run: &Run) {
+        c.label(83., 168., "YOUR HUNTER", 17., GOLD);
+        c.icon(insignia(run.class()), v(106., 232.), 22., GOLD);
+        c.heading(155., 232., run.class().name(), 32., IVORY);
+        c.edge(83., 279., 391., FAINT);
+        for (i, (label, value)) in [
+            ("Level", run.level().to_string()),
+            ("Max health", format!("{:.0}", run.max_hp())),
+            ("Weapon", run.gun().name.to_owned()),
+            ("Damage", format!("{:.1}", run.gun().damage)),
+            ("Armour", run.suit().name.to_owned()),
+            ("Protection", format!("{:.1}%", run.suit().reduction)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 309. + i as f32 * 40.;
+            c.text(83., y, label, 21., SILVER);
+            c.right(474., y, &value, 21., IVORY);
+        }
+        c.edge(83., 540., 391., FAINT);
     }
 
     pub(super) fn portrait_frame(&self, c: &mut Canvas, run: &Run, title: &str, section: &str) {
@@ -55,45 +110,52 @@ impl Ui {
     }
     pub(super) fn classes(&mut self, c: &mut Canvas, w: &World, g: &Game, bind: &Bindings) {
         let preview;
-        let run = if !self.in_game && self.previous != Title {
-            preview = self.new_run(w);
+        let run = if self.page == Classes {
+            let Some(class) = self.restart.class else {
+                self.class_list(c);
+                return;
+            };
+            preview = Run::new(w, class);
             &preview
         } else {
             &g.run
         };
         let level = run.level();
-        let class = CLASSES[self.selected];
-        self.portrait_frame(c, run, "Class", "THE LAST WATCH");
-        c.label(83., 168., "CHOOSE A CLASS", 17., GOLD);
-        for (i, k) in CLASSES.into_iter().enumerate() {
-            let y = 205. + i as f32 * 117.;
-            let action = Action::Choice(i);
-            let sel = i == self.selected;
-            let col = if sel {
-                IVORY
-            } else if self.hovered == Some(action) {
-                GOLD
-            } else {
-                SILVER
-            };
-            if sel {
-                c.fade(v(65., y), v(432., 108.), alpha(WINE, 0.73), alpha(WINE, 0.02), true);
-                c.rect(65., y, 3., 108., GOLD);
+        let class = run.class();
+        if self.page == Progression {
+            self.portrait_frame(c, run, "Progression", "THE LAST WATCH");
+            self.hunter_stats(c, run);
+        } else {
+            self.portrait_frame(c, run, "New campaign", &format!("SLOT 0{}", self.restart.destination + 1));
+            c.label(83., 168., "CHOOSE A CLASS", 17., GOLD);
+            for (i, k) in CLASSES.into_iter().enumerate() {
+                let y = 205. + i as f32 * 117.;
+                let action = Action::PreviewClass(i);
+                let sel = k == class;
+                let col = if sel {
+                    IVORY
+                } else if self.hovered == Some(action) {
+                    GOLD
+                } else {
+                    SILVER
+                };
+                if sel {
+                    c.fade(v(65., y), v(432., 108.), alpha(WINE, 0.73), alpha(WINE, 0.02), true);
+                    c.rect(65., y, 3., 108., GOLD);
+                }
+                c.rhombus(v(116., y + 53.), 32., 1.5, if sel { GOLD } else { FAINT });
+                c.icon(insignia(k), v(116., y + 53.), 17., if sel { GOLD } else { col });
+                c.heading(170., y + 37., k.name(), 28., col);
+                let caption = match k {
+                    Class::Soldier => "All weapons   /   Front line",
+                    Class::Marksman => "Sniper   /   Long range",
+                    Class::Engineer => "Explosives   /   Turrets",
+                };
+                c.text(171., y + 75., caption, 20., if sel { IVORY } else { GREY });
+                c.key(431., y + 37., &(i + 1).to_string(), if sel { GOLD } else { GREY });
+                self.button(v(65., y), v(429., 108.), action);
+                c.edge(76., y + 108., 401., alpha(FAINT, 0.63));
             }
-            c.rhombus(v(116., y + 53.), 32., 1.5, if sel { GOLD } else { FAINT });
-            c.icon(insignia(k), v(116., y + 53.), 17., if sel { GOLD } else { col });
-            c.heading(170., y + 37., k.name(), 28., col);
-            let caption = match k {
-                Class::Soldier => "All weapons   /   Front line",
-                Class::Marksman => "Sniper   /   Long range",
-                Class::Engineer => "Explosives   /   Turrets",
-            };
-            c.text(171., y + 75., caption, 20., if sel { IVORY } else { GREY });
-            if k == run.class {
-                c.label(363., y + 37., "ACTIVE", 14., TEAL);
-            }
-            self.button(v(65., y), v(429., 108.), action);
-            c.edge(76., y + 108., 401., alpha(FAINT, 0.63));
         }
         c.label(83., 591., "GEAR AT YOUR LEVEL", 16., GOLD);
         let growth = run.growth();
@@ -158,31 +220,30 @@ impl Ui {
             c.text(x + 75., y, line, 20., if unlocked { IVORY } else { SILVER });
         }
         c.title(800., 186., class.name(), 42., IVORY);
-        let can_change = !self.in_game || g.can_change_class();
-        let active = run.class == class;
-        let label = if !self.in_game {
-            "Select class"
-        } else if active {
-            "Keep class"
+        if self.page == Classes {
+            let replacing = !self.campaigns.slots[self.restart.destination].empty();
+            let label =
+                if replacing { "Review replacement".to_owned() } else { format!("Begin as {}", class.name()) };
+            self.command(c, v(621., 737.), 358., "Enter", &label, Action::ChooseClass, true);
+            c.center(800., 805., "Your class is permanent.", 22., GOLD);
         } else {
-            "Change class"
-        };
-        if can_change || active {
-            self.command(c, v(621., 737.), 358., "Enter", label, Action::ChooseClass, true);
-        } else {
-            c.center(800., 753., "Return to a free town on foot", 21., GOLD);
-            c.center(800., 779., "and leave combat to change class.", 19., SILVER);
+            c.icon(Glyph::Lock, v(800., 744.), 15., GOLD);
+            c.center(800., 785., "Class locked for this campaign", 22., GOLD);
         }
         c.edge(68., 836., 1464., FAINT);
         c.key(79., 866., "Esc", IVORY);
         c.bold(143., 866., if self.in_game { "Skills" } else { "Back" }, 20., SILVER);
         self.button(v(69., 837.), v(310., 58.), Action::Back);
-        c.right(
-            1514.,
-            866.,
-            "Change class in a free town. Your level, skills and equipment stay with you.",
-            19.,
-            SILVER,
-        );
+        if self.page == Classes {
+            self.command(c, v(1294., 844.), 220., "Tab", "All classes", Action::ClassList, true);
+        } else {
+            c.right(
+                1514.,
+                866.,
+                "To choose another class, start a new campaign in a different slot.",
+                19.,
+                SILVER,
+            );
+        }
     }
 }
