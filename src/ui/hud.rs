@@ -43,6 +43,47 @@ impl Ui {
         let dot = cam.forward();
         let (size, shift) = (c.screen, c.origin);
         let project = |q| cam.on_screen(q).map(|v| v * size - shift);
+        if !focus && g.hands.ads < 0.35 {
+            let mut label = None;
+            let mut best = f32::INFINITY;
+            for (i, d) in run.drops.iter().enumerate() {
+                let wanted = d.better(run);
+                let dist = d.pos.distance(cam.eye);
+                if dist > if wanted { 34. } else { 10. } {
+                    continue;
+                }
+                let p = d.pos + Vec3::Y * 1.08;
+                let Some(q) = project(p) else { continue };
+                if !w.visible(cam.eye, p) {
+                    continue;
+                }
+                if !wanted {
+                    c.icon(Glyph::Coin, q, 9., alpha(SILVER, 0.82));
+                    continue;
+                }
+                c.diamond(q, 19., alpha(INK, 0.9));
+                c.rhombus(q, 18., 1.7, GOLD);
+                super::menus::silhouette(c, q, 0.125, run.issued(d.id).style, GOLD);
+                let score = q.distance(CENTER) + dist * 5.;
+                if score < best && score < 446. && g.prompt != Some(Interaction::Weapon(i)) {
+                    best = score;
+                    label = Some((d, q));
+                }
+            }
+            // A single name plate keeps a stack of drops readable.
+            if let Some((d, q)) = label {
+                let tag = if run.gun_levels[d.id] > 0 { "UPGRADE" } else { "NEW" };
+                let text = format!("{tag}    /    {}    LV {}", run.issued(d.id).name, d.level);
+                let q = if q.y - CENTER.y < 75. && (q.x - CENTER.x).abs() < 126. {
+                    q.min(v(q.x, CENTER.y + 7.))
+                } else {
+                    q
+                };
+                let width = c.width(&text, Face::Bold, 17., 0.) + 28.;
+                c.rect(q.x - width * 0.5, q.y - 54., width, 29., alpha(INK, 0.89));
+                c.center(q.x, q.y - 39., &text, 17., GOLD);
+            }
+        }
         let mut closest_focused = None;
         let mut focus_score = 0.955;
         let mut seen = 0f32;
@@ -478,15 +519,15 @@ impl Ui {
                 let old = Growth::at(r.level() - gain.levels);
                 let now = r.growth();
                 let k = gain.remaining.min(1.);
-                let damage = (now.damage - old.damage) * 100.;
+                let damage = (now.gunnery - old.gunnery) * 100.;
                 let hp = super::classes::extra_hp(now.health - old.health);
                 let guard = (now.protection - old.protection) * 100.;
                 let delta = if guard >= 0.1 {
-                    format!("+{damage:.1}% damage    /    {hp} HP    /    +{guard:.1}% protection")
+                    format!("+{damage:.1}% gunnery    /    {hp} HP    /    +{guard:.1}% protection")
                 } else if guard >= 0.013 {
-                    format!("+{damage:.2}% damage    /    {hp} HP    /    +{guard:.2}% protection")
+                    format!("+{damage:.2}% gunnery    /    {hp} HP    /    +{guard:.2}% protection")
                 } else {
-                    format!("Level {}    /    Gear improved", r.level())
+                    format!("Level {}    /    Training improved", r.level())
                 };
                 let x = 1527. - c.width(&delta, Face::Bold, 17., 0.);
                 c.fade(
@@ -1331,6 +1372,13 @@ impl Ui {
             c.right(476., 674., &b.explain(status), 15., IVORY);
             bar(c, v(241., 691.), v(236., 4.), a.hp / r.scout_health(w), color);
         }
+        for d in &r.drops {
+            let q = at(d.pos.flat());
+            if d.better(r) && q.distance(radar) < 77. && w.dungeon_at(d.pos) == g.dungeon {
+                c.diamond(q, 5., INK);
+                c.diamond(q, 3.4, GOLD);
+            }
+        }
         for stall in &w.shops {
             let q = at(stall.counter().flat());
             if r.free[stall.site] && q.distance(radar) < 77. {
@@ -1480,16 +1528,23 @@ impl Ui {
             let id = r.weapon();
             let low = r.mag[id] == 0 || (r.mag[id] <= gun.mag / 4 && gun.mag > 4);
             let count = format!("{:02}", r.mag[id]);
-            let reserve = if id == 1 { "INF".to_owned() } else { format!("{}", r.spare[id]) };
+            let reserve = if id == PISTOL { "INF".to_owned() } else { format!("{}", r.spare[id]) };
             super::menus::silhouette(c, v(1331., 798.), 0.61, gun.style, alpha(SILVER, 0.92));
             c.right(1476., 788., &count, 54., if low { RED } else { IVORY });
             c.rect(1492., 775., 1.4, 39., FAINT);
             c.bold(1507., 797., &reserve, 24., SILVER);
             c.edge(1260., 827., 293., FAINT);
+            let level = r.gun_levels[id];
+            let stale = r.stock_level().saturating_sub(level) >= DANGEROUS_GAP as u8;
+            c.center(1331., 756., &format!("LV {level}"), 19., if stale { RED } else { GOLD });
             c.bold(1261., 850., gun.name, 21., IVORY);
             for i in 0..4 {
                 let p = v(1432. + i as f32 * 34., 849.);
-                let col = if r.selected == i { GOLD } else { GREY };
+                if r.slots[i].is_none() {
+                    c.outline(p.x, p.y - 12., 25., 24., alpha(GREY, 0.42));
+                    continue;
+                }
+                let col = if r.selected == i { GOLD } else { SILVER };
                 c.outline(p.x, p.y - 12., 25., 24., col);
                 c.center(p.x + 12.5, p.y, &format!("{}", i + 1), 16., col);
             }
@@ -1533,11 +1588,13 @@ fn reticle(c: &mut Canvas, g: &Game, scope: bool, pad: Vec2) {
     c.disk(CENTER, 2.5, RED);
     c.translated(-pad, |c| {
         c.label(60., 66., if scope { "SCOPE" } else { "BINOCULARS" }, 19., GOLD);
-        c.text(60., 106., if scope { g.run.gun().name } else { "Look at a target to mark it." }, 20., SILVER);
         if scope {
             let id = g.run.weapon();
-            let spare = if id == 1 { "INF".to_owned() } else { g.run.spare[id].to_string() };
+            c.text(60., 106., &format!("{}   /   LV {}", g.run.gun().name, g.run.gun_levels[id]), 20., SILVER);
+            let spare = if id == PISTOL { "INF".to_owned() } else { g.run.spare[id].to_string() };
             c.bold(60., 141., &format!("{}   /   {spare} rounds", g.run.mag[id]), 19., IVORY);
+        } else {
+            c.text(60., 106., "Look at a target to mark it.", 20., SILVER);
         }
     });
     c.translated(pad, |c| c.right(1526., 814., &format!("{:.1} x", g.zoom()), 25., GOLD));

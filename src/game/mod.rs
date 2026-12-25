@@ -2,11 +2,13 @@
 //! Actors, transients, and presentation cues are rebuilt around it on load.
 mod actor;
 mod warbands;
-pub use warbands::{DANGEROUS_GAP, Rank, SPORE_DELAY, SPORE_INTERVAL};
+pub use warbands::{DANGEROUS_GAP, Rank, SPORE_DELAY, SPORE_INTERVAL, VETERAN_LEVELS};
 mod progression;
 pub use progression::*;
 mod armour;
 pub use armour::*;
+mod loot;
+pub use loot::*;
 mod trade;
 pub use trade::*;
 mod workshop;
@@ -609,8 +611,7 @@ impl Game {
             let d = a.pos.flat().distance_squared(p);
             if self.run.opening.convoy() && !matches!(a.group, Group::Ambush(_))
                 || d > (SIGHT_RANGE + 15.).powi(2)
-                || (!a.enabled)
-                || (a.hp <= 0. && (a.looted || a.death_age > 190.))
+                || !a.present()
             {
                 continue;
             }
@@ -769,7 +770,7 @@ impl Game {
         self.signal = Signal::None;
         if resupply {
             self.run.provision();
-            self.run.mag = WEAPONS.map(|w| w.mag);
+            self.run.fill_magazines();
         }
         self.site = None;
         self.rally(w);

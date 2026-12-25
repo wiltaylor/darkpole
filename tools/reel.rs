@@ -186,7 +186,7 @@ fn aim(g: &Game, point: Vec3) -> (f32, f32) {
     (bearing(d.flat()), d.y.asin())
 }
 fn equip(g: &mut Game, weapon: usize) {
-    g.run.ranks[weapon] = 1;
+    g.run.acquire(weapon, g.run.stock_level());
     assert!(g.run.equip(weapon, 0));
     g.weapon_changed();
     g.hands = Hands::default();
@@ -194,7 +194,8 @@ fn equip(g: &mut Game, weapon: usize) {
 impl Shot {
     fn new(name: &'static str, w: &World) -> Self {
         use Page::*;
-        let mut g = Game::new(w, Run::fresh(w));
+        let mut g =
+            Game::new(w, if name == "Hunt" { Run::fresh(w) } else { Run::outfitted(w, Class::Soldier) });
         let mut ui = Ui::new(Default::default());
         let mut page = Play;
         let mut subject = None;
@@ -202,9 +203,9 @@ impl Shot {
         g.place_tithes(w, false, 0.);
         g.banner = None;
         if matches!(name, "Stall" | "Ivar" | "Armour" | "Gunsmith" | "Powder") {
-            g.run.scrap = 578;
+            g.run.scrap = 588;
             g.run.hides = 5;
-            g.run.xp = 1460;
+            g.run.xp = 1560;
             g.run.pos = w.ground(vec2(6.25, 2171.5));
             (g.run.yaw, g.run.pitch) = aim(&g, w.shop(HOME).unwrap().counter() + Vec3::Y);
             if matches!(name, "Armour" | "Gunsmith" | "Powder") {
@@ -388,6 +389,8 @@ impl Shot {
                     _ => (17, 13),
                 };
                 g.run.free[1..site].fill(true);
+                g.run.xp = (SITES[site].challenge(false) - 1) * XP_PER_LEVEL;
+                g.run.provision();
                 equip(&mut g, gun);
                 let center = SITES[site].pos;
                 let (id, a) = g
@@ -415,7 +418,7 @@ impl Shot {
                 a.can_see = true;
                 a.cooldown = 0.047;
                 if name == "Crown" {
-                    a.hp = Kind::Santa.hp() * 0.68;
+                    a.hp = a.max_hp() * 0.68;
                 }
                 if matches!(site, 8 | 12 | 16) {
                     a.attack_count = 1;
@@ -483,7 +486,9 @@ impl Shot {
             }
             "Cookfire" | "Ivar" | "Armour" => {
                 let mut cmd = crate::ui::Commands::default();
-                if self.name != "Cookfire" && matches!(frame, 12 | 24) {
+                if self.name == "Armour" && matches!(frame, 12 | 24)
+                    || self.name == "Ivar" && matches!(frame, 6 | 12 | 18 | 24 | 30 | 36)
+                {
                     cmd.keys.insert(winit::keyboard::KeyCode::ArrowDown);
                 }
                 if frame == 65 {
@@ -654,7 +659,13 @@ impl Shot {
         if self.name == "Stall" {
             ui.signal(g);
         }
-        assert!(g.signal == Signal::None);
+        assert!(
+            g.signal == Signal::None,
+            "{} at frame {frame} ended with {:?} / {}",
+            self.name,
+            g.signal,
+            g.note
+        );
     }
 }
 

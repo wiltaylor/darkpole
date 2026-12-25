@@ -768,13 +768,17 @@ impl Ui {
                 g.cue(Sound::Click);
             }
             Action::Slot(i) => {
-                self.equipped = i;
+                if matches!(self.page, Trade(_)) {
+                    self.shop.slot = Some(i);
+                } else {
+                    self.equipped = i;
+                }
                 g.cue(Sound::Click);
             }
             Action::Upgrade => {
                 let id = self.selected;
                 if g.run.upgrade(id) {
-                    self.hint(format!("{} improved to rank {}", WEAPONS[id].name, g.run.ranks[id]));
+                    self.hint(format!("{} improved to rank {}", g.run.issued(id).name, g.run.ranks[id]));
                     g.cue(Sound::Skill);
                     g.save_due = true;
                 } else {
@@ -901,7 +905,7 @@ impl Ui {
                         } else if i >= FIRST_RELIC {
                             self.hint(format!("Defeat {} to claim this weapon", WARDENS[i - FIRST_RELIC]));
                         } else {
-                            self.hint("Buy guns at a town shop    /    F to mark the nearest counter");
+                            self.hint("Loot enemies or buy at a town shop    /    F marks the nearest");
                         }
                     }
                     Skills => {

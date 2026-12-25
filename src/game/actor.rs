@@ -76,7 +76,7 @@ impl Kind {
             Huntsman => 1590.,
             Matron => 1710.,
             Founder => 2090.,
-            Bishop => 1880.,
+            Bishop => 2260.,
             Santa => 4080.,
             Stag => 86.,
             Hare => 16.,
@@ -369,6 +369,17 @@ impl Actor {
         self.kind
             .ray(Vec3::ZERO, self.yaw, (o - self.pos) / scale, dir, self.dip())
             .map(|(t, head)| (t * scale, head))
+    }
+    /// A gun bundles its owner's salvage on death. Let the soldier finish
+    /// falling even though the normal loot action is already taken.
+    pub fn present(&self) -> bool {
+        self.enabled
+            && (self.hp > 0.
+                || if self.looted {
+                    self.death_age < 7. && !self.kind.wild() && !self.kind.boss()
+                } else {
+                    self.death_age <= 190.
+                })
     }
     pub fn alive(&self) -> bool {
         self.enabled && self.hp > 0.

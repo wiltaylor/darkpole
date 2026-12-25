@@ -6,13 +6,20 @@ pub(super) fn initial_row(r: &Run, suits: bool) -> usize {
     if suits {
         SUITS.iter().position(|&s| !r.armour.has(s)).unwrap_or(r.armour.worn as usize)
     } else {
-        r.ranks[SHOP_GUNS].iter().position(|&rank| rank == 0).unwrap_or(0)
+        SHOP_GUNS
+            .iter()
+            .position(|&id| {
+                let offer = r.offer(id);
+                !offer.locked && offer.price > 0
+            })
+            .unwrap_or(0)
     }
 }
 
 #[derive(Default)]
 pub(super) struct Display {
     pub suits: bool,
+    pub slot: Option<usize>,
     pub drag: Option<f32>,
     pub yaw: Option<f32>,
 }
@@ -25,11 +32,16 @@ impl Display {
 
 impl Ui {
     pub(super) fn stock(&self) -> Stock {
-        if self.shop.suits {
-            Stock::Suit(SUITS[self.selected])
-        } else {
-            Stock::Gun(SHOP_GUNS.start + self.selected)
-        }
+        if self.shop.suits { Stock::Suit(SUITS[self.selected]) } else { Stock::Gun(SHOP_GUNS[self.selected]) }
+    }
+
+    fn destination(&self, run: &Run) -> usize {
+        let Stock::Gun(i) = self.stock() else { return run.selected };
+        self.shop
+            .slot
+            .or_else(|| run.slots.iter().position(|&s| s == Some(i)))
+            .or_else(|| run.slots.iter().position(Option::is_none))
+            .unwrap_or(run.selected)
     }
 
     pub(super) fn shop_input(&mut self, input: &Commands, dx: i32, confirm: bool) -> Option<Action> {
@@ -42,7 +54,7 @@ impl Ui {
         if !self.shop.suits {
             for (i, key) in [Key::Digit1, Key::Digit2, Key::Digit3, Key::Digit4].into_iter().enumerate() {
                 if input.key(key) {
-                    self.equipped = i;
+                    self.shop.slot = Some(i);
                 }
             }
         }
@@ -79,10 +91,13 @@ impl Ui {
 
     pub(super) fn checkout(&mut self, w: &World, g: &mut Game) {
         let item = self.stock();
+        let slot = self.destination(&g.run);
         let owned = match item {
             Stock::Suit(s) if s == g.run.armour.worn => return,
-            Stock::Gun(i) if g.run.selected == self.equipped && g.run.weapon() == i => return,
-            Stock::Gun(i) => g.run.ranks[i] > 0,
+            Stock::Gun(i) if g.run.offer(i).price == 0 && g.run.selected == slot && g.run.weapon() == i => {
+                return;
+            }
+            Stock::Gun(i) => g.run.offer(i).price == 0,
             Stock::Suit(s) => g.run.armour.has(s),
         };
         let paid = if owned {
@@ -102,11 +117,12 @@ impl Ui {
         };
         let mut note = match item {
             Stock::Gun(i) => {
-                if !g.run.equip(i, self.equipped) {
+                if !g.run.equip(i, slot) {
                     return;
                 }
+                self.shop.slot = None;
                 g.weapon_changed();
-                format!("{} equipped in slot {}", WEAPONS[i].name, self.equipped + 1)
+                format!("{} LV {}    /    slot {}", g.run.issued(i).name, g.run.gun_levels[i], slot + 1)
             }
             Stock::Suit(suit) => {
                 if !g.change_armour(suit) {
@@ -175,88 +191,106 @@ impl Ui {
         let suits = self.shop.suits;
         let list_title = if suits { "ARMOUR" } else { "FIREARMS" };
         c.label(77., 169., list_title, 17., GOLD);
-        c.right(465., 169., if field { "Ownership" } else { "Stock" }, 19., GREY);
+        if suits {
+            c.right(465., 169., if field { "Ownership" } else { "Stock" }, 19., GREY);
+        } else {
+            c.right(465., 169., &format!("Hunter LV {}", run.level()), 19., SILVER);
+        }
+        let step = if suits { 94. } else { 61. };
         for i in 0..self.count() {
-            let y = 206. + 94. * i as f32;
-            let (name, info, cost, owned, wearing) = if suits {
-                let suit = SUITS[i];
-                let stats = run.armour_stats(suit);
-                (
-                    stats.name,
-                    format!(
-                        "{:.1}% block   /   {} HP",
-                        stats.reduction,
-                        super::classes::extra_hp(stats.health)
-                    ),
-                    stats.price,
-                    run.armour.has(suit),
-                    run.armour.worn == suit,
-                )
-            } else {
-                let id = SHOP_GUNS.start + i;
-                let gun = WEAPONS[id];
-                (gun.name, gun.class.to_owned(), gun.price, run.ranks[id] > 0, run.slots.contains(&id))
-            };
+            let y = 201. + step * i as f32;
+            let h = step - 4.;
+            let cy = y + h * 0.5;
             let action = Action::Choice(i);
             let active = self.selected == i;
             if active || self.hovered == Some(action) {
                 c.fade(
                     v(62., y),
-                    v(424., 87.),
+                    v(424., h),
                     alpha(WINE, if active { 0.72 } else { 0.23 }),
                     alpha(WINE, 0.04),
                     true,
                 );
             }
             if active {
-                c.rect(62., y, 3., 87., GOLD);
+                c.rect(62., y, 3., h, GOLD);
             }
             let col = if active { IVORY } else { SILVER };
-            if suits {
-                c.icon(Glyph::Shield, v(115., y + 43.), 23., if active { GOLD } else { GREY });
-                c.diamond(v(115., y + 40.), 5.5, col);
+            let (cost, owned, wearing, lock) = if suits {
+                let suit = SUITS[i];
+                let stats = run.armour_stats(suit);
+                c.icon(Glyph::Shield, v(115., cy), 23., if active { GOLD } else { GREY });
+                c.diamond(v(115., cy - 3.), 5.5, col);
+                c.bold(174., cy - 14., stats.name, 23., col);
+                let info = format!(
+                    "{:.1}% block   /   {} HP",
+                    stats.reduction,
+                    super::classes::extra_hp(stats.health)
+                );
+                c.text(174., cy + 15., &info, 18., if active { SILVER } else { GREY });
+                (stats.price, run.armour.has(suit), run.armour.worn == suit, None)
             } else {
-                super::menus::silhouette(c, v(115., y + 43.), 0.36, WEAPONS[SHOP_GUNS.start + i].style, col);
-            }
-            c.bold(174., y + 29., name, 23., col);
-            c.text(174., y + 58., &info, 18., if active { SILVER } else { GREY });
-            if wearing {
-                c.right(465., y + 41., "Equipped", 19., TEAL);
+                let id = SHOP_GUNS[i];
+                let offer = run.offer(id);
+                let hue = if offer.locked && !active { GREY } else { col };
+                super::menus::silhouette(c, v(115., cy), 0.35, offer.gun.style, hue);
+                c.bold(169., cy, offer.gun.name, 21., hue);
+                if offer.replacement {
+                    c.right(378., cy, &format!("{} > {}", run.gun_levels[id], offer.level), 17., TEAL);
+                }
+                (
+                    offer.price,
+                    offer.price == 0,
+                    offer.price == 0 && run.slots.contains(&Some(id)),
+                    offer.locked.then_some(offer.level),
+                )
+            };
+            if let Some(level) = lock {
+                c.right(465., cy, &format!("LV {level}"), 18., GREY);
+            } else if wearing {
+                c.right(465., cy, "Equipped", 19., TEAL);
             } else if owned {
-                c.right(465., y + 41., "Owned", 19., SILVER);
+                c.right(465., cy, "Owned", 19., SILVER);
             } else {
-                c.icon(Glyph::Coin, v(407., y + 42.), 10., GOLD);
-                c.right(465., y + 41., &cost.to_string(), 21., if cost <= run.scrap { GOLD } else { GREY });
+                c.icon(Glyph::Coin, v(400., cy + 1.), 10., GOLD);
+                c.right(465., cy, &cost.to_string(), 21., if cost <= run.scrap { GOLD } else { GREY });
             }
-            c.edge(74., y + 88., 401., alpha(FAINT, 0.59));
-            self.button(v(61., y), v(427., 88.), action);
+            c.edge(74., y + h, 401., alpha(FAINT, 0.59));
+            self.button(v(61., y), v(427., h), action);
         }
 
         let item = self.stock();
-        let (name, category, desc, price, owned, equipped) = match item {
+        let (name, category, desc, price, owned, equipped, level, locked, replacement) = match item {
             Stock::Gun(i) => {
-                let gun = run.configured(i);
+                let offer = run.offer(i);
                 (
-                    gun.name,
-                    gun.class,
-                    gun.text,
-                    gun.price,
-                    run.ranks[i] > 0,
-                    run.selected == self.equipped && run.weapon() == i,
+                    offer.gun.name,
+                    offer.gun.class,
+                    offer.gun.text,
+                    offer.price,
+                    offer.price == 0,
+                    offer.price == 0 && run.selected == self.destination(run) && run.weapon() == i,
+                    offer.level as u32,
+                    offer.locked,
+                    offer.replacement,
                 )
             }
             Stock::Suit(s) => {
                 let a = s.stats();
-                (a.name, "Body armour", a.description, a.price, run.armour.has(s), run.armour.worn == s)
+                (
+                    a.name,
+                    "Body armour",
+                    a.description,
+                    a.price,
+                    run.armour.has(s),
+                    run.armour.worn == s,
+                    run.level(),
+                    false,
+                    false,
+                )
             }
         };
-        c.center_label(
-            800.,
-            174.,
-            &format!("{}    /    LEVEL {}", category.to_uppercase(), run.level()),
-            17.,
-            GOLD,
-        );
+        c.center_label(800., 174., &format!("{}    /    LEVEL {}", category.to_uppercase(), level), 17., GOLD);
         c.title(800., 226., name, 40., IVORY);
         let x = 1125.;
         c.label(x, 169., if suits { "PROTECTION" } else { "WEAPON STATS" }, 17., GOLD);
@@ -284,18 +318,12 @@ impl Ui {
         } else {
             c.center_label(800., 705., "EQUIP IN SLOT", 15., GOLD);
             for i in 0..4 {
-                let on = i == self.equipped;
+                let on = i == self.destination(run);
                 let pos = v(514. + i as f32 * 145., 730.);
                 let col = if on { GOLD } else { SILVER };
                 c.rect(pos.x, pos.y, 137., 55., if on { alpha(WINE, 0.7) } else { DARK });
                 c.outline(pos.x, pos.y, 137., 55., if on { GOLD } else { FAINT });
-                c.center(
-                    pos.x + 68.,
-                    pos.y + 28.,
-                    &format!("{}  {}", i + 1, run.issued(run.slots[i]).name),
-                    17.,
-                    col,
-                );
+                c.center(pos.x + 68., pos.y + 28., &format!("{}  {}", i + 1, run.slot_name(i)), 17., col);
                 self.button(pos, v(137., 55.), Action::Slot(i));
             }
         }
@@ -304,22 +332,30 @@ impl Ui {
             c.text(x, 676., "For sale at an open town shop.", 20., SILVER);
             self.command(c, v(x, 727.), 387., "F", "Mark nearest shop", Action::FindShop(None), true);
         } else {
-            let can = owned || price <= run.scrap;
-            let prompt = if equipped {
+            let can = !locked && (owned || price <= run.scrap);
+            let prompt = if locked {
+                format!("Unlocks at level {level}")
+            } else if equipped {
                 "Equipped".to_string()
             } else if owned {
                 "Equip".into()
+            } else if replacement {
+                format!("Upgrade    /    {price} scrap")
             } else {
                 format!("Buy and equip    /    {price} scrap")
             };
-            let line = if equipped {
+            let line = if locked {
+                format!("Gain {} more levels to buy", level - run.level())
+            } else if equipped {
                 "Currently equipped".to_string()
             } else if owned {
                 "Already owned    /    Free to equip".to_string()
-            } else if can {
-                format!("{} scrap left after purchase", run.scrap - price)
-            } else {
+            } else if !can {
                 format!("You need {} more scrap", price - run.scrap)
+            } else if replacement {
+                "Keeps your rank and fittings".to_string()
+            } else {
+                format!("{} scrap left after purchase", run.scrap - price)
             };
             c.bold(x, 677., &line, 20., if can { SILVER } else { RED });
             self.command(c, v(x, 727.), 387., "E", &prompt, Action::Checkout, can && !equipped);
@@ -387,7 +423,8 @@ impl Ui {
         }
     }
     fn gun_stats(&self, c: &mut Canvas, r: &Run, id: usize) {
-        let gun = r.configured(id);
+        let offer = r.offer(id);
+        let gun = offer.gun;
         let damage = if gun.pellets > 1 {
             format!("{:.0} x {}", gun.damage, gun.pellets)
         } else {
@@ -398,20 +435,32 @@ impl Ui {
             ("Rate of fire", format!("{:.0} rpm", 60. / gun.delay)),
             ("Magazine", format!("{} rounds", gun.mag)),
             ("Reload", format!("{:.2} sec", gun.load)),
-            ("Reserve", format!("{} rounds", r.capacity(id))),
+            ("Reserve", if id == PISTOL { "Unlimited".into() } else { format!("{} rounds", r.capacity(id)) }),
         ]
         .iter()
         .enumerate()
         {
             stat(c, 341. + n as f32 * 48., label, value, IVORY);
         }
-        c.text(
-            1125.,
-            606.,
-            &format!("Slot {}    /    {}", self.equipped + 1, r.issued(r.slots[self.equipped]).name),
-            20.,
-            GOLD,
-        );
+        if offer.replacement {
+            let current = r.configured(id);
+            let damage = (gun.damage - current.damage) * gun.pellets as f32;
+            c.bold(
+                1125.,
+                606.,
+                &format!("LV {} > {}    /    +{damage:.0} damage", r.gun_levels[id], offer.level),
+                21.,
+                TEAL,
+            );
+        } else {
+            c.text(
+                1125.,
+                606.,
+                &format!("Slot {}    /    {}", self.destination(r) + 1, r.slot_name(self.destination(r))),
+                20.,
+                GOLD,
+            );
+        }
     }
 }
 fn stat(c: &mut Canvas, y: f32, label: &str, value: &str, col: Color) {

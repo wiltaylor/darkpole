@@ -18,11 +18,14 @@ const levels = args.includes("--levels");
 const vehicles = args.includes("--vehicles");
 const network = args.includes("--network");
 const intro = args.includes("--intro");
+const weapons = args.includes("--weapons");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
 const wait = (page, predicate) => page.waitForFunction(predicate, null, {timeout});
 const key = "darkpole/campaign.json";
+// Old checkpoints pre-filled every magazine. Migration clears unowned stock.
+const ownedMag = run => run.mag.map((n, i) => run.ranks[i] ? n : 0);
 const read = (page, name = key) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), name);
 const ready = async page => {
   await wait(page, () => document.body.dataset.state === "ready");
@@ -51,6 +54,13 @@ async function oldHearth(page) {
   const saved = await read(page);
   assert.equal(saved.opening, "Truck");
   delete saved.opening;
+  delete saved.gun_levels;
+  delete saved.drops;
+  saved.version = 1;
+  saved.slots = [0, 1, 2, 3];
+  saved.ranks.fill(1, 0, 4);
+  saved.mag = [30, 12, 7, 1, 40, 6, 5, 12, 100, 1, 7, 32, 9, 17];
+  saved.spare = [180, 96, 56, 36, 240, 66, 45, 84, 400, 15, 63, 192, 72, 119];
   Object.assign(saved, {pos: [0, 70, 2177], seconds: 0, yaw: 0, pitch: 0.055});
   saved.visited[0] = true;
   await page.addInitScript(([key, run]) => {
@@ -80,7 +90,7 @@ async function resume(page) {
     await menuClick(page, ...start);
   }
   await inWorld(page);
-  if (fresh && !intro && !network && !quests && !levels) return oldHearth(page);
+  if (fresh && !intro && !network && !quests && !levels && !weapons) return oldHearth(page);
   return start.map(n => n * 0.8);
 }
 
@@ -102,6 +112,9 @@ async function desktopTest(page) {
   assert.notDeepEqual(walked.pos, initial.pos);
   assert.notEqual(walked.yaw, initial.yaw);
   assert.ok(walked.mag[0] < initial.mag[0]);
+  assert.equal(walked.version, 2);
+  assert.deepEqual(walked.gun_levels, initial.ranks);
+  assert.deepEqual(walked.slots, initial.slots);
   await page.keyboard.press("m");
   await wait(page, () => !document.pointerLockElement);
   await page.keyboard.press("m");
@@ -246,7 +259,7 @@ async function beaconTest(page) {
   await resume(page);
   const restored = await read(page);
   assert.deepEqual(restored.squad.landing, dispatch.squad.landing);
-  assert.deepEqual(restored.mag, initial.mag);
+  assert.deepEqual(restored.mag, ownedMag(initial));
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("darkpole/campaign.json")).beacon_cooldown > 0,
     null, {timeout: 150000});
   await page.keyboard.press("l");
@@ -268,7 +281,7 @@ async function beaconTest(page) {
   await page.mouse.down();
   await page.mouse.up();
   await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
-  assert.deepEqual((await read(page)).mag, initial.mag);
+  assert.deepEqual((await read(page)).mag, ownedMag(initial));
 }
 
 async function touchTest(page) {
@@ -297,7 +310,7 @@ async function touchTest(page) {
   await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).squad);
   const call = await read(page);
   assert.equal(call.squad.guards.length, 3);
-  assert.deepEqual(call.mag, initial.mag);
+  assert.deepEqual(call.mag, ownedMag(initial));
   await page.waitForTimeout(430);
   await fingers("touchStart", [[62, 229, 1]]);
   await fingers("touchMove", [[62, 176, 1]]);
@@ -489,8 +502,8 @@ async function vehicleTest(page) {
     else await page.mouse.up();
     assert.equal(burst.snowmobiles[0], "Riding");
     assert.ok(burst.fleet[0].heat > 0.02);
-    assert.deepEqual(burst.mag, initial.mag);
-    assert.deepEqual(burst.spare, initial.spare);
+    assert.deepEqual(burst.mag, armed.mag);
+    assert.deepEqual(burst.spare, armed.spare);
     console.log("Armed vehicle", tier, hull, "HP, burst heat", burst.fleet[0].heat);
     await reload();
     const restored = await checkpoint();
@@ -592,6 +605,7 @@ async function main() {
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
     const test = intro ? introTest
+      : weapons ? weaponsTest
       : vehicles ? vehicleTest
       : levels ? levelTest
       : classes ? classTest
@@ -890,6 +904,7 @@ async function classTest(page) {
   await playing();
   const initial = await read(page);
   assert.equal(initial.class, "Engineer");
+  assert.deepEqual(initial.slots, [1, null, null, null]);
   assert.equal(initial.power.gun, null);
   await oldHearth(page);
   if (touch) await pack("ability");
@@ -933,7 +948,9 @@ async function classTest(page) {
   assert.equal(locked.class, "Engineer");
   assert.ok(locked.power.gun);
   assert.ok(locked.power.cooldown > 0 && locked.power.cooldown <= marked.power.cooldown);
-  assert.deepEqual(locked.mag, initial.mag);
+  assert.deepEqual(locked.mag, active.mag);
+  assert.equal(locked.version, 2);
+  assert.deepEqual(locked.gun_levels.slice(0, 4), [1, 1, 1, 1]);
   assert.equal(locked.scrap, initial.scrap);
   await page.reload();
   await ready(page);
@@ -977,6 +994,7 @@ async function classTest(page) {
   await playing();
   const second = await page.evaluate(() => JSON.parse(localStorage.getItem("darkpole/slot-2/campaign.json")));
   assert.equal(second.class, "Marksman");
+  assert.deepEqual(second.slots, [1, null, null, null]);
   assert.equal(second.opening, "Truck");
   assert.deepEqual(await read(page), preserved);
   console.log("Separate campaigns", preserved.class, second.class);
@@ -1114,6 +1132,9 @@ async function introTest(page) {
   await resume(page);
   const board = await stage("Truck");
   assert.equal(board.class, "Engineer");
+  assert.deepEqual(board.slots, [1, null, null, null]);
+  assert.deepEqual(board.gun_levels, board.ranks);
+  assert.deepEqual(board.ranks, [0, 1, ...Array(12).fill(0)]);
   assert.ok(board.pos[2] > 2450 && !board.visited[0]);
   if (touch) {
     assert.ok(await pad("pause").isVisible());
@@ -1149,7 +1170,9 @@ async function introTest(page) {
   }
   const clear = await stage("Escort");
   assert.equal(clear.stats.slain, 4);
-  assert.ok(clear.mag[0] < board.mag[0] && !clear.visited[0]);
+  assert.ok(clear.mag[1] < board.mag[1] && !clear.visited[0]);
+  assert.equal(clear.drops.length, 1);
+  assert.equal(clear.drops[0].id, 0);
   assert.ok(clear.power.gun);
   await move("w", true, () => page.waitForTimeout(4100));
   const marching = await save();
@@ -1158,7 +1181,25 @@ async function introTest(page) {
   await page.reload();
   await ready(page);
   await resume(page);
-  assert.equal((await read(page)).stats.slain, 4);
+  const reloaded = await read(page);
+  assert.equal(reloaded.stats.slain, 4);
+  assert.deepEqual(reloaded.drops, clear.drops);
+  const [x, , z] = clear.drops[0].pos;
+  await walk(2, z + 2.05, .74);
+  await walk(0, x, 1.05);
+  await use();
+  await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).ranks[0] === 1);
+  const salvaged = await read(page);
+  assert.deepEqual(salvaged.slots, [1, 0, null, null]);
+  assert.equal(salvaged.selected, 0);
+  assert.equal(salvaged.mag[0], 30);
+  assert.equal(salvaged.drops.length, 0);
+  if (touch) await pad("swap").tap();
+  else await page.keyboard.press("2");
+  const armed = await save();
+  assert.equal(armed.selected, 1);
+  console.log("Recovered Vigil LV", armed.gun_levels[0], "from raider at", [x, z]);
+  await walk(0, 0, 1.1);
   const arrived = await move("w", true, () => stage("Captain"));
   assert.ok(arrived.visited[0] && arrived.cold_start === "Available");
   assert.ok(arrived.snowmobiles.every(s => s === "InTown"));
@@ -1209,4 +1250,70 @@ async function introTest(page) {
   assert.ok(region.xp >= 260 && region.scrap >= 25 && !region.free[1]);
   assert.ok(region.snowmobiles.every(s => s === "InTown"));
   console.log("Cold Start complete at", region.pos, "after", Math.round(region.seconds), "seconds");
+}
+
+// Stage a level 17 hunter at Ivar's stall. The UI must gate purchases,
+// fill empty slots, keep an existing slot on upgrade and save real builds.
+async function weaponsTest(page) {
+  const tap = async (x, y) => {
+    await menuClick(page, x, y);
+    await page.waitForTimeout(285);
+  };
+  const use = () => touch ? page.locator('[data-pad="use"]').tap() : page.keyboard.press("e");
+  await resume(page);
+  await page.keyboard.press("Escape");
+  await onScreen(page, "Pause");
+  const hunter = await read(page);
+  assert.deepEqual(hunter.slots, [1, null, null, null]);
+  delete hunter.opening;
+  hunter.visited[0] = true;
+  hunter.ranks[1] = 2;
+  Object.assign(hunter, {pos: [5.04, 70, 2171.8], yaw: 0, pitch: -.17, xp: 16 * 260, seconds: 75, scrap: 900});
+  await page.addInitScript(([k, run]) => {
+    if (sessionStorage.getItem("trade")) return;
+    sessionStorage.setItem("trade", "1");
+    localStorage.setItem(k, JSON.stringify(run));
+  }, [key, hunter]);
+  await page.reload();
+  await ready(page);
+  await resume(page);
+  await page.waitForTimeout(360);
+  await use();
+  await page.waitForTimeout(400);
+  if (await page.locator("canvas").getAttribute("data-screen") === "Play") await use();
+  await onScreen(page, "Trade(0)");
+  const wallet = (await read(page)).scrap;
+  const row = n => tap(208, 229 + n * 61);
+  const pay = () => tap(1298, 747);
+  await row(8); // Furnace requires level 20.
+  await pay();
+  assert.equal((await read(page)).scrap, wallet);
+  await row(6); // Black Glass
+  assert.equal((await read(page)).scrap, wallet);
+  await pay();
+  const bought = await read(page);
+  assert.equal(bought.gun_levels[6], 17);
+  assert.equal(bought.scrap, wallet - 185);
+  assert.deepEqual(bought.slots, [1, 6, null, null]);
+  assert.equal(bought.selected, 1);
+  await row(3); // Upgrade the pistol in its own slot.
+  await pay();
+  const better = await read(page);
+  assert.equal(better.scrap, bought.scrap - 74);
+  assert.equal(better.gun_levels[1], 17);
+  assert.equal(better.ranks[1], 2);
+  assert.deepEqual(better.slots, bought.slots);
+  assert.equal(better.selected, 0);
+  await pay();
+  assert.deepEqual(await read(page), better);
+  await tap(150, 861);
+  await inWorld(page);
+  await page.reload();
+  await ready(page);
+  await resume(page);
+  const restored = await read(page);
+  for (const k of ["slots", "scrap", "gun_levels", "ranks", "mag", "spare"]) {
+    assert.deepEqual(restored[k], better[k]);
+  }
+  console.log("Black Glass and rank 2 Mercy at LV 17", restored.slots, restored.scrap, "scrap left");
 }

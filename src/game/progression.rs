@@ -1,5 +1,5 @@
-//! Permanent growth belongs to the campaign, including to equipment left
-//! in the arsenal. The hunter keeps the class chosen at creation.
+//! Permanent training belongs to the hunter. Individual weapons also have
+//! their own build level, independent of XP and workshop ranks.
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +35,7 @@ impl Class {
     pub fn specialty(self) -> &'static str {
         match self {
             Soldier => "Advance 20% faster while aiming any weapon.",
-            Marksman => "Scoped Vigil rifle and 30% stronger headshots.",
+            Marksman => "Converts the Vigil to a DMR. Headshots hit 30% harder.",
             Engineer => "Grenades and launchers hit 30% harder.",
         }
     }
@@ -81,7 +81,9 @@ pub struct XpGain {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Growth {
+    /// Grenades, allies and other abilities scale with training alone.
     pub damage: f32,
+    pub gunnery: f32,
     pub health: f32,
     pub protection: f32,
 }
@@ -94,7 +96,12 @@ impl Growth {
         let ranks = n.min(40.) + 40. * extra / (40. + extra);
         // Keep fractional HP like other combat values. Even after the
         // taper a level can improve how much of the next hit we survive.
-        Self { damage: 1. + 0.03 * ranks, health: 2. * ranks, protection: 0.005 * ranks }
+        Self {
+            damage: 1. + 0.03 * ranks,
+            gunnery: 1. + 0.005 * ranks,
+            health: 2. * ranks,
+            protection: 0.005 * ranks,
+        }
     }
 }
 
@@ -158,10 +165,39 @@ impl Run {
         if self.trained(Engineer, 0) { 1.2 } else { 1. }
     }
 
-    /// The Vigil's marksman conversion shares its magazine, fittings,
-    /// supply and ranks. The shop's Black Glass remains a separate weapon.
+    /// The Vigil's marksman conversion uses a shorter magazine and shares
+    /// fittings, supply and ranks. Black Glass remains a separate weapon.
     pub fn issued(&self, id: usize) -> Weapon {
         let mut gun = WEAPONS[id];
+        if id == PISTOL {
+            gun.sidearm = Some(self.class());
+            match self.class() {
+                Soldier => (),
+                Marksman => {
+                    gun.name = "Vesper";
+                    gun.class = "Marksman pistol";
+                    gun.text =
+                        "A suppressed longslide with a 2.4x optic. Slow, accurate shots. Unlimited spares.";
+                    gun.damage = 46.;
+                    gun.delay = 0.33;
+                    gun.spread = 0.009;
+                    gun.kick = 0.021;
+                    gun.zoom = 2.4;
+                    gun.load = 1.42;
+                }
+                Engineer => {
+                    gun.name = "Rivet";
+                    gun.class = "Engineer pistol";
+                    gun.text =
+                        "A suppressed workshop pistol. Heavy bolts, quick magazine changes. Unlimited spares.";
+                    gun.damage = 37.;
+                    gun.delay = 0.245;
+                    gun.spread = 0.018;
+                    gun.kick = 0.017;
+                    gun.load = 0.89;
+                }
+            }
+        }
         if self.class() == Marksman && id == 0 {
             gun.name = "Vigil DMR";
             gun.class = "Marksman rifle";
@@ -169,6 +205,7 @@ impl Run {
                 "The watch rifle with a long optic and a single-shot trigger. Shares Vigil ranks and rounds.";
             gun.style = Style::Long;
             gun.damage = 98.;
+            gun.mag = 12;
             gun.delay = 0.67;
             gun.kick = 0.046;
             gun.spread = 0.027;
@@ -191,10 +228,10 @@ impl Run {
 
     pub(super) fn reload_mag(&mut self) {
         let id = self.weapon();
-        let need = WEAPONS[id].mag - self.mag[id];
-        let n = if id == 1 { need } else { need.min(self.spare[id]) };
+        let need = self.issued(id).mag - self.mag[id];
+        let n = if id == PISTOL { need } else { need.min(self.spare[id]) };
         self.mag[id] += n;
-        if id != 1 {
+        if id != PISTOL {
             self.spare[id] -= n;
         }
     }
@@ -224,13 +261,19 @@ impl Game {
         let reward = if earned > 0 {
             format!("+{earned} skill point{}    [{{skills}}]", if earned > 1 { "s" } else { "" })
         } else {
-            "Gear improved".into()
+            "Training and armour improved".into()
         };
         self.message(format!("Level {level}    /    {reward}"));
         for (lv, perk) in MILESTONES.into_iter().zip(self.run.class().perks()) {
             if old < lv && lv <= level {
                 self.message(format!("{}    /    {}", self.run.class().name(), perk));
             }
+        }
+        if let Some(id) = SHOP_GUNS.iter().copied().rev().find(|&i| {
+            let unlock = u32::from(STOCK_LEVEL[i]);
+            old < unlock && unlock <= level && self.run.ranks[i] == 0
+        }) {
+            self.message(format!("Town shops now carry {}", self.run.issued(id).name));
         }
         self.save_due = true;
     }
@@ -242,7 +285,7 @@ impl Game {
             self.run.hp = (self.run.hp + 6.).min(self.run.max_hp());
         } else if self.run.trained(Marksman, 1) && head {
             let id = self.run.weapon();
-            self.run.mag[id] = (self.run.mag[id] + 1).min(WEAPONS[id].mag);
+            self.run.mag[id] = (self.run.mag[id] + 1).min(self.run.issued(id).mag);
         }
     }
     fn deploy_sentry(&self, w: &World) -> Option<Sentry> {

@@ -104,7 +104,13 @@ impl Ui {
                 22.,
                 SILVER,
             );
-            c.center(800., 496., "Enemy levels rise by 20. Extra guards defend each bell.", 22., SILVER);
+            c.center(
+                800.,
+                496.,
+                &format!("Enemy levels rise by {VETERAN_LEVELS}. Extra guards defend each bell."),
+                22.,
+                SILVER,
+            );
         } else if let Some(class) = self.restart.class {
             c.center(800., 464., &format!("Begin as a {}. Your class is permanent.", class.name()), 24., IVORY);
             c.center(800., 496., "Progress in the old campaign will be lost.", 21., SILVER);

@@ -393,16 +393,16 @@ impl Ui {
             let col = if self.equipped == i { GOLD } else { SILVER };
             c.rect(p.x, p.y, 211., 54., if self.equipped == i { alpha(WINE, 0.53) } else { 0x1c2228ff });
             c.key(p.x + 13., p.y + 27., &format!("{}", i + 1), col);
-            c.bold(p.x + 51., p.y + 27., run.issued(run.slots[i]).name, 20., col);
+            c.bold(p.x + 51., p.y + 27., run.slot_name(i), 20., col);
             c.outline(p.x, p.y, 211., 54., alpha(col, 0.57));
             self.button(p, v(211., 54.), Action::Slot(i));
         }
-        for i in 0..WEAPON_COUNT {
+        for (i, &rank) in run.ranks.iter().enumerate() {
             let gun = run.issued(i);
             let x = 78. + (i % 2) as f32 * 452.;
             let y = 276. + (i / 2) as f32 * 77.;
             let sel = self.selected == i;
-            let available = run.ranks[i] > 0;
+            let available = rank > 0;
             let color = if sel {
                 IVORY
             } else if available {
@@ -420,14 +420,19 @@ impl Ui {
             c.bold(x + 157., y + 21., gun.name, 22., color);
             c.text(x + 157., y + 49., gun.class, 18., if sel { SILVER } else { GREY });
             if available {
-                for n in 0..run.ranks[i] {
-                    c.diamond(v(x + 409. - n as f32 * 11., y + 32.), 4.5, GOLD);
+                let level = run.gun_levels[i];
+                let stale = run.stock_level().saturating_sub(level) >= DANGEROUS_GAP as u8;
+                c.right(x + 412., y + 21., &format!("LV {level}"), 18., if stale { RED } else { TEAL });
+                for n in 0..rank {
+                    c.diamond(v(x + 408. - n as f32 * 11., y + 49.), 4.5, GOLD);
                 }
             } else if i >= FIRST_RELIC {
                 c.icon(Glyph::Skull, v(x + 394., y + 34.), 13., RED);
+            } else if run.offer(i).locked {
+                c.right(x + 411., y + 35., &format!("LV {}", STOCK_LEVEL[i]), 18., GREY);
             } else {
-                c.icon(Glyph::Coin, v(x + 359., y + 36.), 10., GOLD);
-                c.right(x + 411., y + 36., &format!("{}", gun.price), 20., GOLD);
+                c.icon(Glyph::Coin, v(x + 348., y + 36.), 10., GOLD);
+                c.right(x + 411., y + 36., &run.offer(i).price.to_string(), 20., GOLD);
             }
         }
         let i = self.selected;
@@ -438,7 +443,14 @@ impl Ui {
         if i >= FIRST_RELIC {
             c.icon(Glyph::Bolt, v(x + 411., 233.), 18., GOLD);
         }
-        c.label(x, 261., &gun.class.to_uppercase(), 16., GOLD);
+        let level_tag = if rank == 0 { "PREVIEW LV" } else { "LV" };
+        c.label(
+            x,
+            261.,
+            &format!("{}   /   {level_tag} {}", gun.class.to_uppercase(), run.preview_level(i)),
+            16.,
+            GOLD,
+        );
         c.wrapped(x, 300., gun.text, 20., 444., SILVER);
         let labels = ["Damage", "Rate of fire", "Magazine", "Reload"];
         let stats = [
@@ -479,15 +491,20 @@ impl Ui {
             );
         } else if rank == 0 {
             c.icon(Glyph::Shop, v(x + 18., 638.), 16., GOLD);
-            c.label(x + 51., 639., "SOLD AT TOWN SHOPS", 16., GOLD);
-            c.wrapped(
-                x,
-                686.,
-                &format!("Bring {} scrap to the counter at Last Hearth or a liberated town.", gun.price),
-                22.,
-                442.,
-                SILVER,
-            );
+            c.label(x + 51., 639., "ENEMY LOOT OR TOWN SHOP", 16., GOLD);
+            let offer = run.offer(i);
+            let text = if offer.locked {
+                format!(
+                    "Loot in tougher districts or reach level {} to buy this gun in a free town.",
+                    offer.level
+                )
+            } else {
+                format!(
+                    "Look for gold markers on the battlefield or pay {} scrap at a town counter.",
+                    offer.price
+                )
+            };
+            c.wrapped(x, 686., &text, 22., 442., SILVER);
         } else {
             let text = format!("Equip in slot {}", self.equipped + 1);
             self.command(c, v(x, 621.), 448., "E", &text, Action::Choice(i), true);
@@ -499,15 +516,25 @@ impl Ui {
                     448.,
                     "U",
                     &format!(
-                        "Improve    /    {cost} scrap    {hides} hide{}",
+                        "Rank up    /    {cost} scrap    {hides} hide{}",
                         if hides == 1 { "" } else { "s" }
                     ),
                     Action::Upgrade,
                     run.scrap >= cost && run.hides >= hides,
                 );
-                c.text(x, 763., "Each improvement adds 18% base damage.", 19., GREY);
+                c.text(x, 753., "Each rank adds 18% base damage.", 19., GREY);
             } else if rank == 3 {
-                c.label(x, 719., "FULLY IMPROVED", 17., TEAL);
+                c.label(x, 719., "MAXIMUM RANK", 17., TEAL);
+            }
+            if i < FIRST_RELIC && run.offer(i).replacement {
+                let offer = run.offer(i);
+                c.text(
+                    x,
+                    793.,
+                    &format!("Town upgrade    /    LV {} for {} scrap", offer.level, offer.price),
+                    19.,
+                    TEAL,
+                );
             }
         }
         c.right(
@@ -596,7 +623,7 @@ impl Ui {
         c.right(
             1508.,
             866.,
-            "First 15 levels gained grant a skill point    /    Gear improves every level",
+            "Earn skill points for 15 levels    /    Find or buy higher-level guns",
             18.,
             SILVER,
         );
@@ -909,7 +936,7 @@ impl Ui {
                     ),
                     (
                         "Guns and armour",
-                        "Use {use} at the gold shop marker in Last Hearth or a free town. Buy guns and armour with scrap. Open the arsenal to change gear or fit kits.",
+                        "Use {use} on gold weapon drops or visit a town shop. Higher-level guns keep your ranks and kits. Weaker finds give ammo and scrap.",
                     ),
                     (
                         "Snowmobiles",
@@ -975,7 +1002,7 @@ impl Ui {
                     ),
                     (
                         "Earn experience",
-                        "Every 260 XP improves all your guns and armour. The first 15 levels gained also grant skill points. Class perks unlock at levels 5, 12, 25 and 40.",
+                        "Every 260 XP improves training, armour and shop stock. Guns keep their own level. Earn 15 skill points and class perks at levels 5, 12, 25 and 40.",
                     ),
                 ]
             } else if self.guide_tab == 6 {

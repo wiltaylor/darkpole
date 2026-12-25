@@ -36,10 +36,22 @@ impl Ui {
             let act = Action::PreviewClass(i);
             let lit = self.hovered == Some(act);
             let col = if lit { GOLD } else { IVORY };
-            let (role, skill) = match class {
-                Class::Soldier => ("Front line   /   All weapons", "Rally to reload and resist damage."),
-                Class::Marksman => ("Long range   /   Sniper", "Mark enemies and pierce shields."),
-                Class::Engineer => ("Area control   /   Explosives", "Deploy a sentry to cover your flank."),
+            let (role, skill, sidearm) = match class {
+                Class::Soldier => (
+                    "Front line   /   All weapons",
+                    "Rally to reload and resist damage.",
+                    "Mercy pistol   /   Rapid fire",
+                ),
+                Class::Marksman => (
+                    "Long range   /   Sniper",
+                    "Mark enemies and pierce shields.",
+                    "Vesper pistol   /   2.4x optic",
+                ),
+                Class::Engineer => (
+                    "Area control   /   Explosives",
+                    "Deploy a sentry to cover your flank.",
+                    "Rivet pistol   /   Quick reload",
+                ),
             };
             if i != 0 {
                 c.rect(x - 244., 180., 1., 560., alpha(FAINT, 0.7));
@@ -52,7 +64,8 @@ impl Ui {
             c.icon(insignia(class), v(x, 556.), 16., GOLD);
             c.title(x, 619., class.name(), 37., col);
             c.center(x, 669., role, 23., GOLD);
-            c.center(x, 710., skill, 22., SILVER);
+            c.center(x, 707., skill, 22., SILVER);
+            c.center(x, 741., sidearm, 19., TEAL);
             c.key(x - 13., 162., &(i + 1).to_string(), col);
             self.button(v(x - 235., 138.), v(470., 635.), act);
         }
@@ -77,7 +90,7 @@ impl Ui {
         for (i, (label, value)) in [
             ("Level", run.level().to_string()),
             ("Max health", format!("{:.0}", run.max_hp())),
-            ("Weapon", run.gun().name.to_owned()),
+            ("Weapon", format!("{}   LV {}", run.gun().name, run.gun_levels[run.weapon()])),
             ("Damage", format!("{:.1}", run.gun().damage)),
             ("Armour", run.suit().name.to_owned()),
             ("Protection", format!("{:.1}%", run.suit().reduction)),
@@ -157,40 +170,67 @@ impl Ui {
                 c.edge(76., y + 108., 401., alpha(FAINT, 0.63));
             }
         }
-        c.label(83., 591., "GEAR AT YOUR LEVEL", 16., GOLD);
-        let growth = run.growth();
-        let next = Growth::at(level + 1);
-        for (j, (name, now, then)) in [
-            (
-                "Weapon damage",
-                format!("+{:.1}%", (growth.damage - 1.) * 100.),
-                format!("+{:.1}%", (next.damage - 1.) * 100.),
-            ),
-            ("Armour health", extra_hp(growth.health), extra_hp(next.health)),
-            (
-                "Extra protection",
-                format!("{:.1}%", growth.protection * 100.),
-                format!("{:.1}%", next.protection * 100.),
-            ),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let y = 646. + j as f32 * 43.;
-            c.text(83., y, name, 21., SILVER);
-            c.right(344., y, &now, 21., IVORY);
-            c.center(369., y, ">", 20., GREY);
-            c.right(475., y, &then, 21., TEAL);
+        if self.page == Classes {
+            let sidearm = run.gun();
+            c.label(83., 591., "STARTING PISTOL    /    LV 1", 16., GOLD);
+            super::menus::silhouette(c, v(131., 650.), 0.72, sidearm.style, IVORY);
+            c.heading(199., 644., sidearm.name, 33., IVORY);
+            c.text(
+                83.,
+                704.,
+                &format!(
+                    "{:.0} damage   /   {:.0} rpm   /   {:.2}s reload",
+                    sidearm.damage,
+                    60. / sidearm.delay,
+                    sidearm.load
+                ),
+                21.,
+                SILVER,
+            );
+            c.wrapped(
+                83.,
+                753.,
+                "Unlimited spares. Loot the dead or buy new guns in free towns.",
+                21.,
+                393.,
+                TEAL,
+            );
+        } else {
+            c.label(83., 591., "TRAINING    /    NEXT LEVEL", 16., GOLD);
+            let growth = run.growth();
+            let next = Growth::at(level + 1);
+            for (j, (name, now, then)) in [
+                (
+                    "Gunnery",
+                    format!("+{:.1}%", (growth.gunnery - 1.) * 100.),
+                    format!("+{:.1}%", (next.gunnery - 1.) * 100.),
+                ),
+                ("Armour health", extra_hp(growth.health), extra_hp(next.health)),
+                (
+                    "Extra protection",
+                    format!("{:.1}%", growth.protection * 100.),
+                    format!("{:.1}%", next.protection * 100.),
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let y = 646. + j as f32 * 43.;
+                c.text(83., y, name, 21., SILVER);
+                c.right(344., y, &now, 21., IVORY);
+                c.center(369., y, ">", 20., GREY);
+                c.right(475., y, &then, 21., TEAL);
+            }
+            c.text(
+                83.,
+                782.,
+                &format!("{} XP to level {}", XP_PER_LEVEL - run.xp % XP_PER_LEVEL, level + 1),
+                20.,
+                GOLD,
+            );
+            c.rect(83., 803., 391., 4., FAINT);
+            c.rect(83., 803., 391. * run.progress(), 4., GOLD);
         }
-        c.text(
-            83.,
-            782.,
-            &format!("{} XP to level {}", XP_PER_LEVEL - run.xp % XP_PER_LEVEL, level + 1),
-            20.,
-            GOLD,
-        );
-        c.rect(83., 803., 391., 4., FAINT);
-        c.rect(83., 803., 391. * run.progress(), 4., GOLD);
         let x = 1101.;
         c.label(x, 168., "SPECIALTY", 17., GOLD);
         c.wrapped(x, 216., class.specialty(), 24., 414., IVORY);

@@ -40,7 +40,7 @@ Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first buil
 
 ## First night
 
-**The Last Convoy** begins on the back of a truck headed for Last Hearth. Look around as the fortress comes into view. When the truck is hit, you jump clear. Fight off four undead elves with Halvor, then walk up the road with him and Birke. Bring both survivors through the south gate.
+**The Last Convoy** begins on the back of a truck headed for Last Hearth. Look around as the fortress comes into view. When the truck is hit, you jump clear. Fight off four undead elves with your class pistol. One of the musketeers drops a **Vigil**. Look for the gold gun marker, approach it and press **E** or tap **Use**. Switch to slot **2** or tap the opposing arrows. Walk with Halvor and Birke through the south gate.
 
 ![Birke and Halvor in the truck on the road to Last Hearth](docs/shots/truck.jpg)
 
@@ -55,7 +55,7 @@ Press **E** or tap **Use** to help the living elves get through the night. **J �
 
 The convoy and each of the three short jobs pay **25 XP and 10 scrap**. The chest holds another 60 scrap. Stop by Ivar’s shop to buy Courier mail or an Icicle machine pistol, then ride or walk northwest to Briar’s End. [See the full route](docs/FIELD_GUIDE.md#the-last-convoy).
 
-**Returning players** can start a new campaign in an empty slot to play the intro. Earlier saves keep their position and progress. New Game + starts inside Last Hearth.
+**Returning players** can start a new campaign in an empty slot to play the intro. Earlier saves keep their position, loadout, ranks and kits. Owned guns start at the saved hunter’s level, up to 150. New Game + starts inside Last Hearth.
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
 
@@ -65,13 +65,13 @@ Pick **1**, **2** or **3** to inspect a class, then press **Enter** to begin. **
 
 ![The three classes on the campaign selection screen](docs/shots/class_picker.jpg)
 
-| Class | Specialty | Power |
-|---|---|---|
-| [Soldier](docs/shots/soldier.jpg) | Move faster while aiming any gun | **Rally** reloads from reserves, restores stamina, speeds up fire and cuts incoming damage. |
-| [Marksman](docs/shots/marksman.jpg) | A scoped Vigil DMR and stronger headshots | **Dead calm** tags visible enemies. Aimed shots punch through shields and deal extra damage. |
-| [Engineer](docs/shots/engineer.jpg) | More powerful grenades and rockets | **Sentry** plants a clockwork gun that covers a 48 m radius, even underground. |
+| Class | Starting pistol | Specialty | Power |
+|---|---|---|---|
+| [Soldier](docs/shots/soldier.jpg) | Mercy · rapid fire | Move faster while aiming any gun | **Rally** reloads from reserves, restores stamina, speeds up fire and cuts incoming damage. |
+| [Marksman](docs/shots/marksman.jpg) | Vesper · 2.4× optic | Stronger headshots and a scoped DMR conversion for the Vigil | **Dead calm** tags visible enemies. Aimed shots punch through shields and deal extra damage. |
+| [Engineer](docs/shots/engineer.jpg) | Rivet · quick reload | More powerful grenades and rockets | **Sentry** plants a clockwork gun that covers a 48 m radius, even underground. |
 
-Every **260 XP** raises your level. All your weapons hit harder and every suit gains health and protection. Class perks unlock at **5, 12, 25 and 40**. Look at your wrist guard to see how many you've earned. The insignia lights up while your power is active. Existing characters keep their saved class. Saves that predate classes use Soldier.
+Every **260 XP** raises your level. Training gives a small damage bonus and every suit gains health and protection. **Guns keep their own level.** Loot or buy higher-level copies for bigger improvements. Class perks unlock at **5, 12, 25 and 40**. Look at your wrist guard to see how many you've earned. The insignia lights up while your power is active. Existing characters keep their saved class. Saves that predate classes use Soldier.
 
 ![The Engineer's sentry beside the bonfire at Last Hearth](docs/shots/sentry.jpg)
 
@@ -118,9 +118,21 @@ Press **J then Q** to track a story, or **M then V** to see all the locations. T
 
 ![Frozen galleries under the Pale Mere](docs/shots/ice_vault.jpg)
 
+### Guns and enemy loot
+
+Start with one suppressed pistol and three empty slots. Every class has unlimited spare pistol rounds. **Hold Fire** to keep shooting and **R** to reload. Look for gold weapons after a fight. A new model fills an empty slot or goes into the arsenal if all four are full. Press **I** to manage the loadout.
+
+![The first dropped Vigil on the road to Last Hearth](docs/shots/gun_drop.jpg)
+
+Each higher-level gun hits harder and handles better. A stronger copy replaces your existing one and keeps its workshop ranks and fittings. Pick up duplicates for ammo and scrap. The weapon level above your ammo turns red when your gun falls six levels behind. The late districts punish outdated gear. [Compare weapons and unlock levels](docs/FIELD_GUIDE.md#guns-and-skills).
+
 ### Town shops
 
 Look for the gold shop icon. **E** at the counter opens the shop. **Tab** switches between guns and armour. Use **W/S** or click a row to preview it, choose a gun slot with **1–4**, then press **E** to buy and equip. On touchscreens, tap **Use** at the counter, then tap the item and **Buy and equip**.
+
+The shop lists ten models. More unlock as you earn XP. **Upgrade** shows the cost of replacing an owned gun and the damage gain. Your current slot is preserved unless you choose another one.
+
+![Comparing a level 23 Black Glass to an older rifle at Ivar’s counter](docs/shots/rearm.jpg)
 
 Ivar trades in Last Hearth as soon as you reach the city. Each of the twelve towns reopens its shop when you cut the bell. You can [compare all five suits](docs/FIELD_GUIDE.md#armour) and change owned gear in the field. **I → F** marks the nearest open counter.
 

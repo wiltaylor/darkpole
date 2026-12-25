@@ -4,6 +4,8 @@ use super::*;
 use Biome::*;
 
 pub const DANGEROUS_GAP: u32 = 6;
+// The first veteran district picks up at the level of the normal Crown.
+pub const VETERAN_LEVELS: u32 = 54;
 pub const SPORE_DELAY: f32 = 1.24;
 pub const SPORE_INTERVAL: f32 = 0.88;
 
@@ -161,7 +163,7 @@ impl Biome {
         Foe { name, counter, hp, height, speed, reach, windup, recovery }
     }
     pub fn danger(self, veteran: bool) -> u32 {
-        self.level() + if veteran { 20 } else { 0 }
+        self.level() + if veteran { VETERAN_LEVELS } else { 0 }
     }
 }
 
@@ -237,14 +239,17 @@ impl Actor {
         if matches!(self.group, Group::Ambush(_)) {
             return 0.68;
         }
+        // Armour increasingly outpaces a field gun's linear +4.6% chassis.
+        // Cap the increasing slope to keep the second campaign playable.
+        let n = self.steps();
         let rate = if self.kind.boss() {
-            0.017
+            0.040 + 0.00060 * n.min(60.)
         } else if self.kind.wild() {
             0.011
         } else {
-            0.023
+            0.055 + 0.00088 * n.min(60.)
         };
-        (1. + self.steps() * rate) * self.rank.modifier()
+        (1. + n * rate) * self.rank.modifier()
     }
     fn steps(&self) -> f32 {
         self.level.saturating_sub(1) as f32
@@ -253,7 +258,9 @@ impl Actor {
         if matches!(self.group, Group::Ambush(_)) {
             return 0.52;
         }
-        (1. + self.steps() * if self.kind.wild() { 0.014 } else { 0.026 }) * self.rank.modifier().sqrt()
+        let n = self.steps();
+        let rate = if self.kind.wild() { 0.014 } else { 0.034 + 0.00048 * n.min(60.) };
+        (1. + n * rate) * self.rank.modifier().sqrt()
     }
     pub fn reward(&self) -> (u32, u32) {
         let (xp, scrap) = self.kind.reward();

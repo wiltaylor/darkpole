@@ -45,7 +45,7 @@ fn every_region_in_any_order_and_final_king() {
                 advance(&mut g, Controls { interact: true, ..Default::default() }, 1);
                 assert!(!g.run.free[i]);
                 for id in guards {
-                    g.hit_actor(w, id, 500., true, g.actors[id].head());
+                    g.hit_actor(w, id, g.actors[id].max_hp(), true, g.actors[id].head());
                 }
                 assert_eq!(g.remaining(i), 0);
                 assert!(!g.run.free[i]);
@@ -57,7 +57,7 @@ fn every_region_in_any_order_and_final_king() {
             g.travel(w, SITES[site].pos + Vec2::Y * 4., true);
             let id = g.nearest_boss.unwrap();
             assert_eq!(g.actors[id].kind.name(), WARDENS[r]);
-            g.hit_actor(w, id, 3000., true, g.actors[id].head());
+            g.hit_actor(w, id, g.actors[id].max_hp(), true, g.actors[id].head());
             assert!(g.run.free[site]);
             assert_eq!(g.run.ranks[FIRST_RELIC + r], 1);
             assert_eq!(g.run.seals(), k + 1);
@@ -174,8 +174,8 @@ fn approach(w: &World, start: Vec2, goal: Vec2, clearance: f32, seek: bool) -> V
 fn journey_from_the_convoy_to_the_throne() {
     let w = world();
     for class in CLASSES {
-        // Leave the Soldier's power unused in the first run. Use only
-        // the issued Vigil (or DMR), with no shop purchases or skills.
+        // No skills in the first run. The Soldier and Marksman replace
+        // the convoy rifle at counters. The Engineer scavenges in the field.
         let mut g = Game::new(w, Run::new(w, class));
         opening::first_orders(&mut g);
         journey(&mut g);
@@ -188,7 +188,9 @@ fn journey_from_the_convoy_to_the_throne() {
             Class::Engineer => (8, Armour::Gunner),
         };
         trade::visit(&mut g, HOME);
-        g.purchase(w, HOME, Stock::Gun(gun)).unwrap();
+        if g.run.offer(gun).price > 0 {
+            g.purchase(w, HOME, Stock::Gun(gun)).unwrap();
+        }
         g.purchase(w, HOME, Stock::Suit(armour)).unwrap();
         assert!(g.change_armour(armour) && g.run.equip(gun, 0));
         for i in 0..SKILL_COUNT {
@@ -258,8 +260,10 @@ fn journey(g: &mut Game) {
     assert!(g.run.cold_start.complete());
     let class = g.run.class();
     let power = class != Class::Soldier || g.run.veteran;
-    let weapon = g.run.weapon();
+    let scavenge = class == Class::Engineer && !g.run.veteran;
+    let mut recoveries = 0;
     let mode = if g.run.veteran { "NG+" } else { "War" };
+    let mut purchases = 0;
     let mut casts = 0;
     let mut steps = 0_u32;
     let mut shots = 0;
@@ -268,7 +272,50 @@ fn journey(g: &mut Game) {
     for s in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] {
         let site = SITES[s];
         assert!(g.run.open(s));
+        if scavenge && s > 1 {
+            let level = g.run.gun_levels[g.run.weapon()];
+            if SITES[s - 1].kind == SiteKind::Keep {
+                let id = FIRST_RELIC + SITES[s - 1].region;
+                if g.run.gun_levels[id] > level && g.run.issued(id).pellets == 1 {
+                    assert!(g.run.equip(id, 1));
+                    g.weapon_changed();
+                }
+            } else if let Some((index, d)) = g
+                .run
+                .drops
+                .iter()
+                .copied()
+                .enumerate()
+                .filter(|(_, d)| {
+                    d.level > level
+                        && matches!(d.id, 0 | 4 | 5 | 6 | 8)
+                        && d.pos.distance(g.run.pos) < 66.
+                        && w.clear(d.pos.flat(), 0.45)
+                })
+                .max_by_key(|(_, d)| d.level)
+            {
+                approach_and_use(g, d.pos.flat(), Interaction::Weapon(index));
+                assert_eq!(g.run.gun_levels[d.id], d.level);
+                assert!(g.run.equip(d.id, 1));
+                g.weapon_changed();
+                recoveries += 1;
+            }
+        }
+        let weapon = g.run.weapon();
         if let Some((id, bay)) = w.motor_pools.iter().enumerate().find(|(_, bay)| bay.site == s - 1) {
+            let shop = w.shop(s - 1).unwrap();
+            if !scavenge {
+                let offer = g.run.offer(weapon);
+                if offer.replacement && offer.level - g.run.gun_levels[weapon] >= 3 {
+                    approach_and_use(g, shop.counter().flat(), Interaction::Shop(s - 1));
+                    assert_eq!(g.signal, Signal::Shop(s - 1));
+                    g.signal = Signal::None;
+                    assert_eq!(g.purchase(w, s - 1, Stock::Gun(weapon)), Ok(offer.price));
+                    g.weapon_changed();
+                    assert_eq!(g.run.gun_levels[weapon], offer.level);
+                    purchases += 1;
+                }
+            }
             approach_and_use(g, bay.pos.flat(), Interaction::Drive(id));
             assert_eq!(g.signal, Signal::Hire(id));
             g.signal = Signal::None;
@@ -429,15 +476,24 @@ fn journey(g: &mut Game) {
             }
         }
         println!(
-            "{class:?} {mode}  {:22}  {:4.0}s   {:.1}km    {} shots   {} deaths   Lv {}  {} XP",
+            "{class:?} {mode}  {:22}  {:4.0}s   {:.1}km    {} shots   {} deaths   Lv {}  {} XP   {} LV {}   {} scrap",
             site.name,
             stage_steps as f32 / 50.,
             g.run.stats.metres / 1000.,
             shots,
             deaths,
             g.run.level(),
-            g.run.xp
+            g.run.xp,
+            g.run.gun().name,
+            g.run.gun_levels[weapon],
+            g.run.scrap
         );
+    }
+    if scavenge {
+        assert_eq!(purchases, 0);
+        assert!(recoveries >= 7, "{recoveries} salvaged upgrades");
+    } else {
+        assert!(purchases >= 8, "{purchases} counter upgrades");
     }
     assert!(steps > 1000 && shots > 150);
     if !g.run.veteran {
@@ -457,7 +513,7 @@ fn the_last_bell_survives_a_reload_and_can_resurrect_santa() {
     let king = g.nearest_boss.unwrap();
     let heart = heart_pos(w);
     let before = g.run.stats.slain;
-    g.hit_actor(w, king, 9999., false, g.actors[king].head());
+    g.hit_actor(w, king, g.actors[king].max_hp(), false, g.actors[king].head());
     g.strike_heart(w, 51.);
     g.heartbeat(w, 8.);
     let save = serde_json::to_string(&g.run).unwrap();
@@ -472,7 +528,7 @@ fn the_last_bell_survives_a_reload_and_can_resurrect_santa() {
     g.heartbeat(w, HEART_TIME);
     assert!(g.alive(king) && g.run.heart.is_none());
     assert_eq!(g.run.stats.slain, before);
-    g.hit_actor(w, king, 9999., false, g.actors[king].head());
+    g.hit_actor(w, king, g.actors[king].max_hp(), false, g.actors[king].head());
     assert!(g.run.heart.is_some());
     aim(&mut g, heart);
     let seal = point_id(PointKind::Seal(CITADEL));

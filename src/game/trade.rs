@@ -8,6 +8,37 @@ pub enum Stock {
     Suit(Armour),
 }
 
+/// A quote covers the actual gun in the display case, including any
+/// modifications the owner will transfer to the new receiver.
+#[derive(Clone, Copy)]
+pub struct GunOffer {
+    pub gun: Weapon,
+    pub level: u8,
+    pub price: u32,
+    pub locked: bool,
+    pub replacement: bool,
+}
+
+impl Run {
+    pub fn offer(&self, id: usize) -> GunOffer {
+        let own = self.gun_levels[id];
+        let level =
+            if own == 0 { self.stock_level().max(STOCK_LEVEL[id]) } else { self.stock_level().max(own) };
+        let replacement = own > 0 && own < level;
+        let locked = own == 0 && self.stock_level() < STOCK_LEVEL[id];
+        let base = WEAPONS[id].price;
+        let premium = (level as u32 - 1) / 5 * 10;
+        let price = if own == level {
+            0
+        } else if replacement {
+            (base / 3 + 3 * (level - own) as u32).min(base * 4 / 5) + premium
+        } else {
+            base + premium
+        };
+        GunOffer { gun: self.at_level(id, level), level, price, locked, replacement }
+    }
+}
+
 impl Game {
     pub fn nearest_shop<'a>(&self, w: &'a World) -> &'a Shop {
         let distance = |s: &Shop| s.counter().distance_squared(self.run.pos);
@@ -28,8 +59,16 @@ impl Game {
         }
         let bill = match item {
             Stock::Gun(i) if !SHOP_GUNS.contains(&i) => return Err("This weapon is not for sale"),
-            Stock::Gun(i) if self.run.ranks[i] > 0 => return Err("You already own this weapon"),
-            Stock::Gun(i) => WEAPONS[i].price,
+            Stock::Gun(i) => {
+                let offer = self.run.offer(i);
+                if offer.locked {
+                    return Err("Raise your hunter level to unlock this model");
+                }
+                if offer.price == 0 {
+                    return Err("You already own this weapon or better");
+                }
+                offer.price
+            }
             Stock::Suit(suit) if self.run.armour.has(suit) => return Err("You already own this armour"),
             Stock::Suit(suit) => suit.stats().price,
         };
@@ -38,7 +77,9 @@ impl Game {
         }
         self.run.scrap -= bill;
         match item {
-            Stock::Gun(i) => self.run.ranks[i] = 1,
+            Stock::Gun(i) => {
+                self.run.acquire(i, self.run.offer(i).level);
+            }
             Stock::Suit(suit) => self.run.armour.add(suit),
         }
         self.save_due = true;

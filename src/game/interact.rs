@@ -14,6 +14,7 @@ pub enum Interaction {
     Crew(usize),
     WatchFire(usize),
     Loot(usize),
+    Weapon(usize),
     Sign(usize),
     Point(usize),
     Refill(usize),
@@ -70,6 +71,7 @@ impl Interaction {
                 format!("Trade with {}    /    guns and armour", w.shop(site).unwrap().merchant())
             }
             Self::Sign(r) => format!("Inspect {}", g.run.hunts[r].action(r).to_lowercase()),
+            Self::Weapon(id) => g.run.drops[id].prompt(&g.run),
             Self::Loot(id) if g.actors[id].quarry().is_some() => {
                 format!("Dress {}    /    take trophy", g.actors[id].name())
             }
@@ -156,7 +158,12 @@ impl Game {
             if dot < -0.16 && d.length() > 1.88 {
                 return;
             }
-            let score = d.length() * (1.12 - dot * 0.56) * priority;
+            let mut score = d.length() * (1.12 - dot * 0.56) * priority;
+            // A dropped gun at our feet shouldn't hide a quest interaction
+            // we are looking straight at. Looking down still favours loot.
+            if matches!(kind, Interaction::Weapon(_)) && dir.y > -0.38 {
+                score = score.max(1.55);
+            }
             // The two frame posts are themselves part of the bell. Test
             // sight to the near side, including when approaching end-on.
             let mut sight = q + Vec3::Y * 1.04 - self.eye();
@@ -173,6 +180,9 @@ impl Game {
             && ally.visible()
         {
             consider(Interaction::Revive, ally.pos, 3.4, 0.24);
+        }
+        for (i, d) in self.run.drops.iter().enumerate() {
+            consider(Interaction::Weapon(i), d.pos, 3.75, if d.better(&self.run) { 0.52 } else { 0.97 });
         }
         for (i, b) in self.baits.iter().enumerate() {
             if !b.taken {
@@ -283,7 +293,13 @@ impl Game {
         }
         hit.filter(|action| {
             !opening.convoy()
-                || matches!(action, Interaction::Loot(_) | Interaction::Takedown(_) | Interaction::Meat(_))
+                || matches!(
+                    action,
+                    Interaction::Weapon(_)
+                        | Interaction::Loot(_)
+                        | Interaction::Takedown(_)
+                        | Interaction::Meat(_)
+                )
         })
     }
     pub fn update_interactions(&mut self, w: &World, pressed: bool) {
@@ -361,6 +377,7 @@ impl Game {
                 }
                 self.cue(Sound::Page);
             }
+            Interaction::Weapon(i) => self.collect_weapon(i),
             Interaction::Loot(i) => {
                 let kind = self.actors[i].kind;
                 self.actors[i].looted = true;
@@ -382,21 +399,14 @@ impl Game {
                     self.xp(24);
                     self.message(format!("+{} meat    +{} hides", meat * mult, hides * mult));
                 } else {
-                    self.run.ammo(0.11);
-                    self.run.scrap += 7;
-                    if self.rng.unit() < 0.22 && self.run.kits < self.run.max_kits() {
-                        self.run.kits += 1;
-                        self.message("Ammunition    +7 scrap    +1 medkit");
-                    } else {
-                        self.message("Ammunition    +7 scrap");
-                    }
+                    self.salvage(7);
                 }
                 self.save_due = true;
             }
             Interaction::Takedown(id) => {
                 self.hands.melee = 0.5;
                 self.cue(Sound::Knife);
-                self.hit_actor(w, id, 999., false, self.actors[id].center());
+                self.hit_actor(w, id, self.actors[id].max_hp(), false, self.actors[id].center());
             }
             Interaction::Refill(_) => self.refill(),
             Interaction::Point(id) => {
@@ -644,12 +654,17 @@ impl Game {
             }
             SiteKind::Keep => {
                 let id = FIRST_RELIC + s.region;
-                self.run.ranks[id] = self.run.ranks[id].max(1);
+                let level = self.run.relic_level(s.region);
+                self.run.acquire(id, level);
+                self.run.stow(id);
                 self.announce(
                     REGIONS[s.region],
                     format!("REGION FREED     /     {} OF 4 SEALS BROKEN", self.run.seals()),
                 );
-                self.message(format!("{} unlocked    /    [I] arsenal", WEAPONS[id].name));
+                self.message(format!(
+                    "{}    /    LV {}    /    [I] arsenal",
+                    WEAPONS[id].name, self.run.gun_levels[id]
+                ));
                 if self.run.seals() == 4 {
                     self.run.waypoint.get_or_insert(Waypoint::Site(CITADEL));
                     self.say("Yrsa  /  Final order","The four bells have fallen silent. Santa can bleed again. Ride to the Crown of Midnight.");

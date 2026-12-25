@@ -27,7 +27,7 @@ impl Harness {
     // Exercise town menus on the existing, pre-convoy checkpoint format.
     fn at_hearth(&mut self) {
         self.start();
-        self.game = Game::new(test_world(), Run::fresh(test_world()));
+        self.game = Game::new(test_world(), Run::outfitted(test_world(), Class::Soldier));
     }
     fn press(&mut self, key: Key) {
         let keys = [key].into_iter().collect();
@@ -247,8 +247,9 @@ fn new_game_plus_is_optional_preserves_the_arsenal_and_restores_the_war() {
     let w = test_world();
     h.game.run = Run::stationed(w, Class::Marksman);
     h.game.run.free.fill(true);
+    h.game.run.acquire(11, 28);
     h.game.run.ranks[11] = 3;
-    h.game.run.slots[0] = 11;
+    h.game.run.slots[0] = Some(11);
     h.game.run.xp = 780;
     h.game.run.skills[0] = true;
     h.game = Game::new(w, h.game.run.clone());
@@ -395,7 +396,7 @@ fn inspecting_and_rotating_costs_nothing_and_crafting_preserves_slot() {
         h.press(Key::KeyR);
     }
     assert_eq!(h.game.run.scrap, 30);
-    assert_eq!(h.game.run.slots, [0, 1, 2, 3]);
+    assert_eq!(h.game.run.slots, [0, 1, 2, 3].map(Some));
     h.point(v(550., 400.), true, true, false);
     h.point(v(760., 540.), false, true, false);
     h.point(v(906., 612.), false, false, false);
@@ -543,7 +544,7 @@ fn trade_requires_confirmation_and_the_armour_menu_only_changes_owned_suits() {
         assert!(scene.moving.v.len() > 1400);
         assert!(scene.moving.v.iter().all(|v| v.pos.is_finite()));
     };
-    for i in 4..FIRST_RELIC {
+    for i in SHOP_GUNS {
         assert_eq!(h.ui.stock(), Stock::Gun(i));
         preview(&h);
         h.press(Key::KeyS);
@@ -637,7 +638,7 @@ fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
     h.visit_ivar();
     let keys = [Key::KeyS, Key::KeyE].into_iter().collect();
     h.input(Commands { keys, ..Default::default() });
-    assert_eq!(h.ui.stock(), Stock::Gun(5));
+    assert_eq!(h.ui.stock(), Stock::Gun(SHOP_GUNS[1]));
     assert_eq!(h.game.run.scrap, 950);
     h.press(Key::Tab);
     h.ui.button(v(1125., 727.), v(387., 45.), Action::Checkout);

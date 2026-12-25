@@ -243,10 +243,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         let kind = a.kind;
         let d = a.pos - eye;
         let dist = d.length();
-        if d.dot(facing) < -4. || !a.enabled || a.looted || dist > sight && a.tagged <= 0. {
-            continue;
-        }
-        if a.hp <= 0. && a.death_age > 190. {
+        if d.dot(facing) < -4. || !a.present() || dist > sight && a.tagged <= 0. {
             continue;
         }
         if let Some(site) = a.group.site()

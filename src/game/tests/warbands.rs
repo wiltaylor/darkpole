@@ -26,7 +26,7 @@ fn fixed_danger_ranks_and_local_guard_in_every_district() {
         assert_eq!(a.rank, Rank::Elite);
         assert_eq!(a.rank.name(), "Elite");
         assert!(a.level > b.level() && a.hp == a.max_hp() && a.hp > b.foe().hp);
-        assert_eq!(veteran.level, a.level + 20);
+        assert_eq!(veteran.level, a.level + VETERAN_LEVELS);
         assert!(veteran.max_hp() > a.max_hp() && veteran.force() > a.force());
         assert!(veteran.reward().0 > a.reward().0 && veteran.reward().1 > a.reward().1);
         assert_eq!(a.name(), b.foe().name);
@@ -96,7 +96,7 @@ fn first_kill_xp_is_earned_once_per_district_in_a_campaign() {
         let base = arena.actors[0].reward().0;
         let before = arena.run.xp;
         let pos = arena.actors[0].center();
-        arena.hit_actor(w, 0, 1000., false, pos);
+        arena.hit_actor(w, 0, arena.actors[0].max_hp(), false, pos);
         assert_eq!(arena.run.stats.revenants[b as usize], 1);
         assert_eq!(arena.run.xp, before + base + FIRST_KILL_XP);
         assert!(arena.save_due && arena.run.valid(w));
@@ -104,7 +104,7 @@ fn first_kill_xp_is_earned_once_per_district_in_a_campaign() {
         let restored: Run = serde_json::from_slice(&saved).unwrap();
         let mut repeat = duel(b);
         repeat.run = restored;
-        repeat.ally_shot(w, 0, 1000., pos);
+        repeat.ally_shot(w, 0, repeat.actors[0].max_hp(), pos);
         assert_eq!(repeat.run.stats.revenants[b as usize], 2);
         assert_eq!(repeat.run.xp, before + 2 * base + FIRST_KILL_XP);
         g = repeat;

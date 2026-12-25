@@ -3,13 +3,15 @@ use super::*;
 #[test]
 fn kits_are_paid_for_once_and_carried_into_new_game_plus() {
     let w = world();
-    let mut run = Run::fresh(w);
+    let mut run = Run::outfitted(w, Class::Soldier);
     run.scrap = 10_000;
     run.hides = 100;
     assert!(run.fit(6, Kit::Hush).is_err());
     assert!(run.fit(0, Kit::Kindling).is_err());
     assert_eq!((run.scrap, run.hides), (10_000, 100));
-    run.ranks.fill(1);
+    for i in 0..WEAPON_COUNT {
+        run.acquire(i, 1);
+    }
     for (id, weapon) in WEAPONS.iter().enumerate() {
         for kit in Kit::options(weapon.style) {
             let (cost, hides) = kit.cost();
@@ -83,7 +85,7 @@ fn real_shots_use_the_selected_kit() {
     aim(&mut g, p);
     fire(&mut g);
     assert!(g.actors[0].burn > 1.99 && g.actors[0].hp > 0.);
-    g.run.ranks[9] = 1;
+    g.run.acquire(9, 1);
     assert!(g.run.equip(9, 1));
     g.run.fit(9, Kit::Shrapnel).unwrap();
     fire(&mut g);

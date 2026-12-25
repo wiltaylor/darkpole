@@ -25,7 +25,7 @@ slot to try a different class. K then Tab shows your perks and gear.
 
   1  Soldier    Aim on the move. Rally reloads your weapon, restores stamina
                 and gives you ten seconds of faster fire and extra protection.
-  2  Marksman   Use the scoped Vigil DMR for headshots. Dead calm tags enemies
+  2  Marksman   Aim for heads with the Vesper pistol. Dead calm tags enemies
                 in sight. Aim to pierce shields and deal extra damage.
   3  Engineer   Pack stronger explosives. Plant your Sentry on clear ground.
                 It covers a 48 m radius, even inside the vaults.
@@ -34,18 +34,24 @@ Press Y on foot to use your power. On a touchscreen, tap the Power row at
 the top left or choose Power in the Pack.
 The timer below the laser beacon shows when you can use it again.
 
-Every 260 XP improves your weapons, maximum health and armour. Take a
+Every 260 XP improves your training, maximum health and armour. Take a
 skill point for each of the first 15 levels gained. Your class gains perks
 at levels 5, 12, 25 and 40. Existing hunters keep their class. Campaigns
 from before classes were introduced use Soldier at your saved level.
 
 THE LAST CONVOY
 
+You have one pistol, 12 rounds and unlimited spares. Soldiers carry the
+rapid-fire Mercy. Marksmen get the scoped Vesper. Engineers start with the
+fast-loading Rivet. Hold Fire to keep shooting.
+
 Look around with the mouse or swipe as the truck heads to Last Hearth.
 You jump clear when the cab is hit. Hold the right mouse button to aim,
 fire with the left and reload with R. Halvor covers you. Kill all four
-raiders, then walk with Birke and Halvor up the road through the south
-gate. Use W A S D to move and Shift to sprint. The elves wait for you.
+raiders. Look for the gold gun marker. Approach the fallen Vigil and press
+E or tap Use to pick it up. Press 2 or tap the opposite arrows to draw it.
+Walk with Birke and Halvor up the road through the south gate. Use W A S D
+to move and Shift to sprint. The elves wait for you.
 If you die, you rejoin them. Raiders you killed stay dead.
 
 FIRST ORDERS
@@ -87,12 +93,25 @@ stop at its original bay and press R. Every new machine costs scrap.
 On a phone, tap Use to ride. Drive with the stick and tap Brake to stop.
 Tap Pool at the original bay to trade up. Park gets you off the machine.
 
+BETTER GUNS
+
+Weapons keep their level as you earn XP. Look for the level above your
+ammo. When it goes red, your gun is six or more levels behind shop stock.
+Better guns hit harder, reload faster and are easier to control.
+
+Press E or tap Use at a gold gun marker. A new gun fills an empty slot or
+goes to your arsenal. Higher-level copies keep your ranks, slot and kits.
+Weaker or matching copies give you ammo and scrap. Your wheel skips empty
+slots. Press I to equip gear or U inside the arsenal to improve its rank.
+
 BEYOND LAST HEARTH
 
 Buy guns and armour at Last Hearth or any town you free. Look for the gold
 shop marker, dismount and press E at the counter. Tab switches between guns
 and armour. W and S browse. Choose a gun slot with 1 to 4. E confirms the
-price and equips the purchase. Change owned gear for free in the arsenal.
+price and equips the purchase. Shops sell guns at your level up to 150.
+Choose Upgrade at the counter for a discounted higher-level replacement.
+Change owned gear for free in the arsenal.
 
 Hold B to tag sentries. Cut or shoot the red alarm box before reinforcements
 arrive. Take out the garrison. Press E at the soul bell in the centre of town.

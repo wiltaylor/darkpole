@@ -58,6 +58,7 @@ fn thirteen_physical_counters_open_with_their_towns() {
 fn a_purchase_requires_cash_life_and_a_nearby_visible_open_stall_on_foot() {
     let w = world();
     let mut g = fresh();
+    g.run.xp = 3 * XP_PER_LEVEL;
     let gun = Stock::Gun(5);
     let coat = Stock::Suit(Armour::Veil);
     g.run.scrap = 1000;
@@ -85,7 +86,7 @@ fn a_purchase_requires_cash_life_and_a_nearby_visible_open_stall_on_foot() {
     g.run.hp = 0.;
     expect_denied(&mut g);
     g.run.hp = g.run.max_hp();
-    for stock in [Stock::Gun(0), Stock::Gun(FIRST_RELIC), Stock::Gun(usize::MAX), Stock::Suit(Armour::Watch)] {
+    for stock in [Stock::Gun(9), Stock::Gun(FIRST_RELIC), Stock::Gun(usize::MAX), Stock::Suit(Armour::Watch)] {
         assert!(g.purchase(w, HOME, stock).is_err());
     }
     assert!(g.purchase(w, usize::MAX, coat).is_err());
@@ -139,8 +140,10 @@ fn older_saves_default_to_watch_and_owned_suits_persist_across_reprise() {
         assert_eq!(g.purchase(w, HOME, Stock::Suit(s)), Ok(s.stats().price));
         assert!(g.run.wear(s));
     }
-    for (id, weapon) in WEAPONS.iter().enumerate().take(FIRST_RELIC).skip(4) {
-        assert_eq!(g.purchase(w, HOME, Stock::Gun(id)), Ok(weapon.price));
+    g.run.xp = 28 * XP_PER_LEVEL;
+    for id in 4..FIRST_RELIC {
+        let price = g.run.offer(id).price;
+        assert_eq!(g.purchase(w, HOME, Stock::Gun(id)), Ok(price));
     }
     g.run.waypoint = Some(Waypoint::Shop(HOME, w.shop(HOME).unwrap().counter().flat()));
     g.run.hp = g.run.max_hp();
@@ -151,7 +154,8 @@ fn older_saves_default_to_watch_and_owned_suits_persist_across_reprise() {
         assert_eq!(r.armour, g.run.armour);
         assert_eq!(r.armour.worn, Armour::Bastion);
         assert_eq!(r.ranks, g.run.ranks);
-        assert_eq!(r.hp, 125.);
+        assert_eq!(r.gun_levels, g.run.gun_levels);
+        assert_eq!(r.hp, 181.);
     }
     data["armour"]["owned"][5] = serde_json::json!(false);
     assert!(!serde_json::from_value::<Run>(data).unwrap().valid(w));

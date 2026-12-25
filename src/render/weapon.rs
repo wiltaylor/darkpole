@@ -140,9 +140,17 @@ fn badge(m: &mut Mesh, r: &Run) {
         m.orb(q, Vec3::splat(0.0052), 6, if r.level() >= level { WINDOW } else { IRON });
     }
 }
-fn pistol(m: &mut Mesh, style: Style, kick: f32, load: f32, held: Option<&Run>) {
-    let wheel = style == Revolver;
-    let plate = if wheel { STEEL } else { IRON };
+fn pistol(m: &mut Mesh, gun: Weapon, kick: f32, load: f32, held: Option<&Run>) {
+    let wheel = gun.style == Revolver;
+    let rivet = gun.sidearm == Some(Class::Engineer);
+    let vesper = gun.sidearm == Some(Class::Marksman);
+    let plate = if wheel || vesper {
+        STEEL
+    } else if rivet {
+        BRASS
+    } else {
+        IRON
+    };
     m.at(Z * 0.069, Quat::from_rotation_x(-0.3), |m| {
         m.rect(-Y * 0.093, 0.058, 0.176, 0.081, WALNUT);
         m.rect(-Y * 0.171, 0.061, 0.039, 0.091, SLATE);
@@ -162,7 +170,25 @@ fn pistol(m: &mut Mesh, style: Style, kick: f32, load: f32, held: Option<&Run>) 
     } else {
         along(m, v(0., 0.034, -0.247), 0.226, 0.036, BLACK);
         for j in 0..4 {
-            along(m, v(0., 0.034, -0.183 - j as f32 * 0.053), 0.012, 0.039, IRON);
+            along(m, v(0., 0.034, -0.183 - j as f32 * 0.053), 0.012, 0.039, if rivet { BRASS } else { IRON });
+        }
+    }
+    if vesper && gun.kit != Kit::Lens {
+        m.rect(v(0., 0.092, -0.02), 0.046, 0.036, 0.138, BLUE);
+        m.at(v(0., 0.045, -0.009), Quat::IDENTITY, |m| {
+            m.with(Mat4::from_scale(Vec3::splat(0.61)), |m| optic(m, true, STEEL, 0.));
+        });
+    }
+    if rivet {
+        // Clamped brass heat shield, with a spring and a pair of sight lamps.
+        m.rect(v(0., -0.034, -0.113), 0.071, 0.071, 0.145, SLATE);
+        for side in [-1., 1.] {
+            let rail = v(0.046 * side, -0.009, -0.087);
+            along(m, rail, 0.221, 0.018, BLACK);
+            for n in 0..7 {
+                along(m, rail + Z * (n as f32 * 0.02 - 0.052), 0.009, 0.022, BRASS);
+            }
+            along(m, rail + Z * 0.109, 0.006, 0.013, SOUL);
         }
     }
     m.at(v(0., 0.036, kick * 0.052), Quat::IDENTITY, |m| {
@@ -718,7 +744,7 @@ pub(super) fn assembly(m: &mut Mesh, gun: Weapon, rank: u8, pose: Option<Held<'_
     let bow = style == Bow;
     let launcher = style == Launcher;
     if handgun {
-        pistol(m, style, kick, load, held);
+        pistol(m, gun, kick, load, held);
     } else if bow {
         self::bow(m, aim, load, held);
     } else {

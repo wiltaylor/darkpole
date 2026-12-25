@@ -103,7 +103,21 @@ impl Run {
     }
     /// Both the gunsmith preview and the simulation use these stats.
     pub fn fitted(&self, id: usize, kit: Kit) -> Weapon {
+        self.fitted_at(id, kit, self.preview_level(id))
+    }
+    pub fn at_level(&self, id: usize, level: u8) -> Weapon {
+        self.fitted_at(id, self.fittings[id].installed, level)
+    }
+    fn fitted_at(&self, id: usize, kit: Kit, level: u8) -> Weapon {
         let mut gun = self.issued(id);
+        // The receiver does most of the work. Training is a small bonus
+        // across the entire arsenal, even on a gun the player has outgrown.
+        let n = level.saturating_sub(1) as f32;
+        let handling = n / (n + 40.);
+        gun.damage *= 1. + 0.046 * n;
+        gun.load *= 1. - 0.21 * handling;
+        gun.kick *= 1. - 0.32 * handling;
+        gun.spread *= 1. - 0.20 * handling;
         gun.load *= self.suit().reload;
         gun.kick *= self.suit().recoil;
         gun.kit = kit;
@@ -125,7 +139,7 @@ impl Run {
             gun.load *= 0.85;
         }
         let rank = self.ranks[id].saturating_sub(1);
-        gun.damage *= self.growth().damage
+        gun.damage *= self.growth().gunnery
             * (1. + rank as f32 * 0.18)
             * if self.has(super::Skill::Rifleman) { 1.2 } else { 1. }
             * if self.stew > 0. { 1.3 } else { 1. };

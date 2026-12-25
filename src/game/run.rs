@@ -104,9 +104,13 @@ pub struct Run {
     pub fittings: [super::Fittings; WEAPON_COUNT],
     #[serde(default)]
     pub armour: super::Wardrobe,
-    pub slots: [usize; 4],
+    pub slots: [Option<usize>; 4],
     pub selected: usize,
     pub ranks: [u8; WEAPON_COUNT],
+    #[serde(default)]
+    pub gun_levels: [u8; WEAPON_COUNT],
+    #[serde(default)]
+    pub drops: Vec<super::GunDrop>,
     pub mag: [u16; WEAPON_COUNT],
     pub spare: [u16; WEAPON_COUNT],
     pub scrap: u32,
@@ -155,6 +159,16 @@ impl Run {
     pub fn fresh(world: &World) -> Self {
         Self::stationed(world, super::Class::Soldier)
     }
+    /// Range fixture with a rifle, pistol, shotgun and bow ready for use.
+    #[cfg(test)]
+    pub fn outfitted(world: &World, class: super::Class) -> Self {
+        let mut run = Self::stationed(world, class);
+        for id in 0..4 {
+            run.acquire(id, 1);
+        }
+        run.slots = [0, 1, 2, 3].map(Some);
+        run
+    }
     pub fn new(world: &World, class: super::Class) -> Self {
         let mut run = Self::stationed(world, class);
         run.opening = super::Opening::Truck;
@@ -166,7 +180,7 @@ impl Run {
     /// Starting loadout for the class preview, veteran campaigns and scene captures.
     pub fn stationed(world: &World, class: super::Class) -> Self {
         let mut run = Self {
-            version: 1,
+            version: 2,
             quests: Default::default(),
             cold_start: Default::default(),
             opening: Default::default(),
@@ -195,11 +209,13 @@ impl Run {
             class,
             power: Default::default(),
             skills: [false; SKILL_COUNT],
-            slots: [0, 1, 2, 3],
+            slots: [Some(PISTOL), None, None, None],
             selected: 0,
             ranks: [0; WEAPON_COUNT],
-            mag: WEAPONS.map(|w| w.mag),
-            spare: WEAPONS.map(|w| w.reserve),
+            gun_levels: [0; WEAPON_COUNT],
+            drops: Vec::new(),
+            mag: [0; WEAPON_COUNT],
+            spare: [0; WEAPON_COUNT],
             scrap: 30,
             hides: 0,
             meat: 1,
@@ -220,7 +236,7 @@ impl Run {
         };
         run.free[HOME] = true;
         run.visited[HOME] = true;
-        run.ranks[..SHOP_GUNS.start].fill(1);
+        run.acquire(PISTOL, 1);
         run
     }
     pub fn reprise(&self, w: &World) -> Self {
@@ -230,6 +246,8 @@ impl Run {
             run.cold_start = self.cold_start;
         }
         run.ranks = self.ranks;
+        run.gun_levels = self.gun_levels;
+        run.fill_magazines();
         run.fittings = self.fittings;
         run.armour = self.armour;
         run.skills = self.skills;
@@ -244,7 +262,7 @@ impl Run {
     pub fn valid(&self, world: &World) -> bool {
         let resources = [self.scrap, self.meat, self.herbs, self.hides, self.kits, self.grenades];
         let timers = [self.tea, self.broth, self.stew, self.seconds, self.stats.metres];
-        self.version == 1
+        self.version == 2
             && self.armour.valid()
             && self.valid_quests(world)
             && self.valid_opening()
@@ -266,17 +284,24 @@ impl Run {
             && self.hunts.iter().enumerate().all(|(r, h)| h.valid(world, r))
             && self.tithes.iter().zip(&world.tithe_roads).all(|(s, road)| s.valid(road))
             && self.selected < 4
+            && self.slots[self.selected].is_some()
+            && self.ranks[PISTOL] > 0
             && self.free[HOME]
-            && self
-                .slots
-                .iter()
-                .enumerate()
-                .all(|(k, &id)| id < WEAPON_COUNT && self.ranks[id] > 0 && !self.slots[..k].contains(&id))
+            && self.slots.iter().enumerate().all(|(k, slot)| {
+                slot.is_none_or(|id| id < WEAPON_COUNT && self.ranks[id] > 0 && !self.slots[..k].contains(slot))
+            })
+            && self.drops.len() <= super::DROP_LIMIT
+            && self.drops.iter().all(|d| d.valid() && (d.id < FIRST_RELIC || self.ranks[d.id] > 0))
             && self.ranks.iter().all(|&r| r <= 3)
-            && WEAPONS
-                .iter()
-                .enumerate()
-                .all(|(i, w)| self.mag[i] <= w.mag && self.spare[i] <= self.capacity(i))
+            && (0..WEAPON_COUNT).all(|i| {
+                if self.ranks[i] > 0 {
+                    (1..=super::MAX_GUN_LEVEL).contains(&self.gun_levels[i])
+                        && self.mag[i] <= self.issued(i).mag
+                        && self.spare[i] <= self.capacity(i)
+                } else {
+                    self.gun_levels[i] == 0 && self.mag[i] == 0 && self.spare[i] == 0
+                }
+            })
             && self.heart.is_none_or(|h| {
                 self.open(CITADEL)
                     && !self.free[CITADEL]
@@ -441,7 +466,19 @@ impl Run {
         self.points() > 0 && !self.skills[i] && (i.is_multiple_of(5) || self.skills[i - 1])
     }
     pub fn weapon(&self) -> usize {
-        self.slots[self.selected]
+        self.slots[self.selected].expect("selected weapon slot must be occupied")
+    }
+    pub fn slot_name(&self, slot: usize) -> &'static str {
+        self.slots[slot].map_or("Empty", |i| self.issued(i).name)
+    }
+    pub fn cycle_weapon(&self, scroll: i32) -> Option<usize> {
+        if scroll == 0 {
+            return None;
+        }
+        let n = self.slots.len() as i32;
+        (1..n)
+            .map(|step| (self.selected as i32 + step * scroll.signum()).rem_euclid(n) as usize)
+            .find(|&i| self.slots[i].is_some())
     }
     pub fn gun(&self) -> Weapon {
         self.configured(self.weapon())
@@ -473,7 +510,15 @@ impl Run {
     }
     pub fn ammo(&mut self, fraction: f32) {
         for (i, w) in WEAPONS.iter().enumerate() {
+            if self.ranks[i] == 0 {
+                continue;
+            }
             self.spare[i] = (self.spare[i] + (w.reserve as f32 * fraction).ceil() as u16).min(self.capacity(i));
+        }
+    }
+    pub(super) fn fill_magazines(&mut self) {
+        for i in 0..WEAPON_COUNT {
+            self.mag[i] = if self.ranks[i] > 0 { self.issued(i).mag } else { 0 };
         }
     }
     pub fn provision(&mut self) {
@@ -490,10 +535,10 @@ impl Run {
         if slot >= self.slots.len() || id >= WEAPON_COUNT || self.ranks[id] == 0 {
             return false;
         }
-        if let Some(old) = self.slots.iter().position(|&k| k == id) {
+        if let Some(old) = self.slots.iter().position(|&k| k == Some(id)) {
             self.slots.swap(old, slot);
         } else {
-            self.slots[slot] = id;
+            self.slots[slot] = Some(id);
         }
         self.selected = slot;
         true

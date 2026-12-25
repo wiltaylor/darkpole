@@ -60,6 +60,7 @@ impl Truck {
 fn raider(w: &World, i: usize, rng: &mut Rng) -> Actor {
     let (kind, at) = RAIDERS[i];
     let mut a = Actor::new(kind, Group::Ambush(i), w.ground(SITES[HOME].pos + at), rng);
+    a.hp = a.max_hp();
     a.yaw = bearing(DROP - at);
     a.cooldown = 2.6 + i as f32 * 0.55;
     a.tagged = 5.;
@@ -224,7 +225,11 @@ impl Game {
     fn escort_dialogue(&mut self) {
         self.say(
             "Birke  /  Medic",
-            "That's all of them. Stay with us. Straight up the road, through the south gate.",
+            if self.run.drops.iter().any(|d| d.id == 0) {
+                "Take that rifle. Look for the gold marker. Then stay with us to the south gate."
+            } else {
+                "That's all of them. Stay with us. Straight up the road, through the south gate."
+            },
         );
     }
 

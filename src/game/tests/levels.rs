@@ -24,6 +24,8 @@ fn every_gun_and_coat_tracks_the_wearer_between_workshop_ranks() {
             next.xp += XP_PER_LEVEL;
             for (id, w) in WEAPONS.iter().enumerate() {
                 for rank in 1..=3 {
+                    g.run.acquire(id, 1);
+                    next.acquire(id, 1);
                     g.run.ranks[id] = rank;
                     next.ranks[id] = rank;
                     for kit in Kit::options(w.style) {
@@ -57,7 +59,7 @@ fn every_gun_and_coat_tracks_the_wearer_between_workshop_ranks() {
 }
 
 fn range(class: Class, kind: Kind) -> Game {
-    let mut g = Game::new(world(), Run::stationed(world(), class));
+    let mut g = Game::new(world(), Run::outfitted(world(), class));
     g.motion.shield = 0.;
     let mut actor = Actor::new(kind, Group::Patrol, g.run.pos - Vec3::Z * 12., &mut g.rng);
     actor.yaw = PI;
@@ -129,7 +131,7 @@ fn engineer_scales_ordnance_and_places_one_sentry_with_real_cover_and_xp() {
     let w = world();
     let mut g = range(Engineer, Kind::Thrall);
     close(g.grenade(w).damage, 223. * 1.3);
-    close(g.run.damage(9), WEAPONS[9].damage * 1.3);
+    close(g.run.issued(9).damage, WEAPONS[9].damage * 1.3);
     let r = g.grenade(w).radius;
     assert_eq!(g.run.ranks[9], 0);
     g.xp(4 * XP_PER_LEVEL);
@@ -168,7 +170,7 @@ fn a_discipline_is_preserved_on_restore_travel_and_new_game_plus() {
     let mut g = Game::new(w, Run::stationed(w, Engineer));
     let ranks = g.run.ranks;
     g.run.hp = 47.;
-    g.run.mag[0] = 19;
+    g.run.mag[PISTOL] = 8;
     g.class_turn(w, true, 0.02);
     assert!(g.run.valid(w));
     let restored: Run = serde_json::from_slice(&serde_json::to_vec(&g.run).unwrap()).unwrap();
@@ -186,7 +188,7 @@ fn a_discipline_is_preserved_on_restore_travel_and_new_game_plus() {
     assert!(g.run.power.gun.is_some() && g.run.powered(Engineer));
     let cooldown = g.run.power.cooldown;
     assert_eq!(g.run.class(), Engineer);
-    assert_eq!(g.run.mag[0], 19);
+    assert_eq!(g.run.mag[PISTOL], 8);
     assert_eq!(g.run.hp, 47.);
     assert_eq!(g.run.ranks, ranks);
     assert_eq!(g.run.reprise(w).class(), Engineer);

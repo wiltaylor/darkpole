@@ -22,6 +22,7 @@ pub struct Weapon {
     pub class: &'static str,
     pub text: &'static str,
     pub style: Style,
+    pub sidearm: Option<super::Class>,
     pub kit: super::Kit,
     pub damage: f32,
     pub pellets: usize,
@@ -36,9 +37,11 @@ pub struct Weapon {
 }
 use Style::*;
 pub const WEAPON_COUNT: usize = 14;
+pub const PISTOL: usize = 1;
 pub const FIRST_RELIC: usize = 10;
-/// The first four weapons are issued. The wardens guard everything after the shop stock.
-pub const SHOP_GUNS: std::ops::Range<usize> = 4..FIRST_RELIC;
+// Model IDs are save-file indices. Display order follows the armourer's stock.
+pub const SHOP_GUNS: [usize; FIRST_RELIC] = [4, 0, 3, PISTOL, 2, 5, 6, 7, 8, 9];
+pub const STOCK_LEVEL: [u8; FIRST_RELIC] = [1, 1, 2, 1, 1, 4, 7, 12, 20, 29];
 
 macro_rules! gun {
     ($name:literal,$class:literal,$text:literal,$style:ident,$damage:literal,$pellets:literal,$rate:literal,$mag:literal,$reserve:literal,$reload:literal,$spread:literal,$kick:literal,$zoom:literal,$price:literal) => {
@@ -48,6 +51,7 @@ macro_rules! gun {
             class: $class,
             text: $text,
             style: $style,
+            sidearm: None,
             damage: $damage,
             pellets: $pellets,
             delay: $rate,
@@ -76,23 +80,23 @@ pub const WEAPONS: [Weapon; WEAPON_COUNT] = [
         0.017,
         0.011,
         1.49,
-        0
+        95
     ),
     gun!(
         "Mercy",
-        "Silenced pistol",
-        "A quiet sidearm. No alert beyond a few paces. Unlimited spare rounds.",
+        "Soldier pistol",
+        "A quick, steady burst from a suppressed officer's pistol. Unlimited spare rounds.",
         Pistol,
-        42.,
+        29.,
         1,
-        0.216,
+        0.17,
         12,
         96,
         1.24,
         0.014,
-        0.013,
+        0.009,
         1.35,
-        0
+        55
     ),
     gun!(
         "Undertaker",
@@ -108,7 +112,7 @@ pub const WEAPONS: [Weapon; WEAPON_COUNT] = [
         0.091,
         0.067,
         1.2,
-        0
+        105
     ),
     gun!(
         "Yew",
@@ -124,7 +128,7 @@ pub const WEAPONS: [Weapon; WEAPON_COUNT] = [
         0.003,
         0.009,
         2.1,
-        0
+        75
     ),
     gun!(
         "Icicle",
@@ -145,7 +149,7 @@ pub const WEAPONS: [Weapon; WEAPON_COUNT] = [
     gun!(
         "Hangman",
         "Heavy revolver",
-        "Hand-cast silver slugs. Twice the stopping power of the Mercy.",
+        "Six hand-cast silver slugs. A hard kick, but exceptionally powerful at mid range.",
         Revolver,
         92.,
         1,
@@ -292,14 +296,18 @@ impl Weapon {
         self.kit == super::Kit::Hush || matches!(self.style, Pistol | Bow | Crossbow)
     }
     pub fn automatic(&self) -> bool {
-        matches!(self.style, Rifle | Smg | Auto | Heavy | Frost | Arc)
+        matches!(self.style, Rifle | Pistol | Smg | Auto | Heavy | Frost | Arc)
     }
     pub fn scoped(&self) -> bool {
-        self.kit == super::Kit::Lens || matches!(self.style, Long | Crossbow)
+        self.kit == super::Kit::Lens
+            || self.sidearm == Some(super::Class::Marksman)
+            || matches!(self.style, Long | Crossbow)
     }
     pub fn range(&self) -> f32 {
         match self.style {
             Scatter | Fire | Auto => 67.,
+            Pistol if self.sidearm == Some(super::Class::Marksman) => 160.,
+            Pistol | Smg => 115.,
             Bow => 155.,
             Long => super::SIGHT_RANGE,
             _ => 312.,

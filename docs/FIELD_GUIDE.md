@@ -26,6 +26,10 @@ Choose your class in a new campaign. Look around with the mouse or swipe anywher
 
 **Survive the ambush.** When the cab takes a hit, you jump clear. Use the wreck for cover. Drop the two thralls rushing you, then pick off the musketeers farther up the road. Hold the right mouse button to aim, fire with the left and reload with **R**. Halvor provides covering fire. The red marks show the raiders still standing.
 
+**Recover the rifle.** One of the musketeers leaves a Vigil on the road. Approach the gold gun, then press **E** or tap **Use**. Select slot **2** or tap the opposing arrows to draw it. Your pistol stays in slot **1**.
+
+![Vigil on the road to the south gate](shots/gun_drop.jpg)
+
 **Walk the survivors home.** Stay with Birke and Halvor on the road. Move with **W A S D** and hold **Shift** to sprint. They’ll keep up. If you stray from the road, look for their blue markers and return to them. Bring both through the south gate into the courtyard. Fast travel opens once everyone is inside.
 
 ![Birke and Halvor passing through Last Hearth’s south gate](shots/gate.jpg)
@@ -67,7 +71,7 @@ All classes can equip any owned gun and suit. Press **Y** on foot with free hand
 | Class | Specialty | Power at level 1 | Level 5 | Level 12 |
 |---|---|---|---|---|
 | Soldier | Move 20% faster while aiming | **Rally** reloads from reserves and restores stamina. Fire 25% faster and take 40% less damage for 10 seconds. Ready every 36 seconds. | 20% less recoil | Heal 6 HP on an undead kill |
-| Marksman | Scoped Vigil DMR and 30% stronger headshots | **Dead calm** tags enemies in sight. Aim to pierce Rimeguard shields and deal 60% extra damage for 9 seconds. Ready every 32 seconds. | Cycle sniper rifles 25% faster | A lethal headshot puts a round back in the magazine |
+| Marksman | 30% stronger headshots and a DMR conversion for the Vigil | **Dead calm** tags enemies in sight. Aim to pierce Rimeguard shields and deal 60% extra damage for 9 seconds. Ready every 32 seconds. | Cycle sniper rifles 25% faster | A lethal headshot puts a round back in the magazine |
 | Engineer | Grenades and launcher shells hit 30% harder | **Sentry** places a clockwork gun on clear ground in front of you for 16 seconds. Ready every 48 seconds. | 20% wider blasts | Sentry fires twice as fast |
 
 At **level 25** each power lasts three seconds longer. At **level 40** the cooldown falls by 25%. Try planting a sentry just inside a dungeon before rounding a corner. It fires at visible hostiles within 48 m while you're within 96 m of the gun. Your Frostguard beacon has its own cooldown.
@@ -76,9 +80,9 @@ At **level 25** each power lasts three seconds longer. At **level 40** the coold
 
 Win fights, survey lookouts, hunt, rescue elves and turn in quests to earn XP. The top right shows your level and progress. Each **260 XP** raises your level. The first 15 increases grant a skill point each. Class perks unlock automatically at the same level for every class.
 
-Each of the first 40 increases adds **3% of base weapon damage**, **2 maximum HP** and **0.5% protection against damage left after armour**. A level 11 hunter has 30% more gun damage, 20 extra HP and 5% extra protection. Courier mail at that level blocks 16.4% of incoming damage before other bonuses. You gain the new health immediately when you level up alive.
+Through level 41, each level gained adds **0.5% firearm damage from training**, **2 maximum HP** and **0.5% protection against damage left after armour**. Grenades, vehicle guns and allies receive a larger damage bonus from training. A level 11 hunter has 5% more gun damage, 20 extra HP and 5% extra protection. Courier mail at that level blocks 16.4% of incoming damage before other bonuses. You gain the new health immediately when you level up alive. Training gains taper after level 41. **K → Tab** compares your current bonuses to the next level.
 
-Gains taper after level 41. Check **K → Tab** for current and next level totals. Stored weapons, crafted kits and every suit, including the Watch coat, use your current level. Shop previews already include the bonus. Weapon ranks and kits stack with it. You never need to buy a favourite gun again.
+**Weapon level stays fixed until you find or buy a better copy.** Each level above 1 adds 4.6% of the model’s base damage. Higher levels also reduce recoil, spread and reload time. A level 11 Soldier using a level 1 Vigil deals 31.5 damage per body shot. A level 11 Vigil in the same hands deals about 46. Ranks, fittings, suits, perks and food apply on top. Shop and gunsmith previews include your bonuses.
 
 ## Keyboard and mouse
 
@@ -94,7 +98,7 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | E by a snowmobile | Hire, remount or park. W drives, S reverses, A/D and the mouse steer. |
 | R while stopped at the original bay | Open the motor pool to replace your current machine |
 | E | Talk, loot, dress game, gather herbs, use a fire, climb a tower or perform the nearby action |
-| Left mouse | Fire. Hold for automatic weapons and mounted guns. |
+| Left mouse | Fire. Hold for class pistols, automatic weapons and mounted guns. |
 | Right mouse | Aim or use the mounted optic |
 | 1–4 or mouse wheel | Switch weapon |
 | R / F / Q | Reload / knife attack / medkit |
@@ -199,7 +203,7 @@ Defeating a warden frees the region, puts living guards on its roads and grants 
 
 Move across the red rails before the Black Sleigh arrives. When Santa drops, turn toward the bell. Shoot the exposed heart or use **E** at the bell within **22 seconds**. If he rises, knock him down again. The heart can be reached from the courtyard.
 
-After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Class, weapons, armour, upgrades, crafted kits, loadout, XP, skills and a completed Cold Start unlock carry over. Area and enemy levels rise by 20. You take an additional 16% damage and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
+After the victory screen, return to explore in daylight. For **New Game +**, open Campaigns at the title screen. Select an empty slot to keep your freed world, then press **G**. Check the source and destination in the confirmation. Class, weapons, armour, upgrades, crafted kits, loadout, XP, skills and a completed Cold Start unlock carry over. Area and enemy levels rise by 54, so the opening district starts at the original Crown’s level. You take an additional 16% damage and extra sentries guard every bell. The hunts, hearth flames, rescues, letters and contracts begin again.
 
 </details>
 
@@ -293,7 +297,7 @@ Ivar keeps the first shop in Last Hearth, to your right as you face the north ga
 
 Open the arsenal with **I** and press **F** for directions to the nearest open counter. To choose a specific shop, open the atlas with **M**, select a free town or Last Hearth and press **G**. Look for a gold stall on your radar. Dismount and press **E** at the counter.
 
-Use **Tab** to switch between guns and armour. **W/S**, the wheel or a click selects a preview. Drag the model to turn it and right click to reset. Check the price and remaining scrap on the right. Select a gun slot with **1–4**. Press **E** or click **Buy and equip** to pay. **Esc** leaves the counter. Gear stays yours even if you change your loadout or die.
+Use **Tab** to switch between guns and armour. **W/S**, the wheel or a click selects a preview. Drag the model to turn it and right click to reset. Check the price and remaining scrap on the right. Select a gun slot with **1–4**. Press **E** or click **Buy and equip** or **Upgrade** to pay. **Esc** leaves the counter. Gear stays yours even if you change your loadout or die.
 
 ## Armour
 
@@ -312,16 +316,50 @@ Only the worn suit applies. Level bonuses, the Black plate skill and Iron hide t
 
 ## Guns and skills
 
-You carry four weapons at once. In **I**, select a slot with **1–4**, highlight an owned weapon and press **E** or **Enter** to equip it. You can also click an owned weapon. An equipped weapon moved to a different slot swaps places. **U** spends hides and scrap to raise base damage by 18% per rank, twice.
+### Your first pistol
 
-| Starting slot | Weapon | Use |
-|---|---|---|
-| 1 | Vigil | Automatic service rifle. Marksmen get a single-shot 3.9× DMR that shares its ammunition, ranks and fittings. |
-| 2 | Mercy | Silenced pistol with unlimited spare ammunition. Reload the magazine as usual. |
-| 3 | Undertaker | Pump shotgun for close quarters |
-| 4 | Yew | Silent hunting bow with a chance to recover ammunition |
+You start with one suppressed pistol and three open slots. Every pistol below carries 12 rounds, has unlimited spares and can keep firing while you hold the trigger. Reload with **R**. The numbers below are for a new level 1 hunter.
 
-Town shops sell the Icicle machine pistol (85 scrap), Hangman revolver (110), Black Glass sniper rifle (155), Knell auto shotgun (190), Furnace machine gun (245) and Saint's Ruin rocket launcher (290). Each of the four wardens drops a unique weapon.
+| Class | Pistol | Damage | Rounds per minute | Reload | Best use |
+|---|---|---:|---:|---:|---|
+| Soldier | Mercy | 29 | 353 | 1.24 s | Fast follow-up shots with little kick |
+| Marksman | Vesper | 46 | 182 | 1.42 s | Pick off distant heads through the 2.4× optic |
+| Engineer | Rivet | 37 | 245 | 0.89 s | Heavy close-range hits with a short reload |
+
+### Recovering guns
+
+A gold gun marker means **a new model or a higher-level copy**. Approach the weapon and press **E** or tap **Use**. The prompt compares a replacement with your own gun. Gold diamonds also appear on the radar. A silver coin marks a duplicate you can salvage for scrap and ammunition.
+
+- A new model fills the first empty slot. It won’t interrupt the shot you’re lining up. With four weapons equipped, additional models go straight to the arsenal.
+- A stronger copy replaces the old one, refills its ammunition and keeps its slot, workshop ranks and fittings. A weaker or identical copy never replaces your gun.
+- Musketeers outside the opening ambush, elite undead and quest captains carry weapons. Other soldiers sometimes do too. Tougher districts yield higher levels. An expedition beyond your level can turn up weapons before your shop unlocks them.
+- Dropped guns remain after a town is free and across saves. The world remembers up to 64, clearing spare salvage first and keeping the best unclaimed upgrade for each model.
+- Each warden grants a relic four levels above the higher of your level and the keep’s threat, up to level 150. Tougher quest captains can drop improvements for relics you already own.
+
+### Shop stock
+
+The counter offers guns at your hunter level, up to 150. A green pair of numbers compares your copy with the replacement. The shop discounts the replacement and transfers your upgrades. If your own gun matches or beats the one at the counter, you can equip it for free. The level above your ammo turns red when the shop is at least six levels ahead of that gun.
+
+![Upgrading Black Glass at Ivar’s counter](shots/rearm.jpg)
+
+| Model | First shop level | Scrap at unlock | Role |
+|---|---:|---:|---|
+| Class pistol | 1 | Issued | Quiet fallback. Upgrade it at the counter or in the field. |
+| Yew | 1 | 75 | Silent hunting bow with recoverable arrows |
+| Icicle | 1 | 85 | Machine pistol. Damage falls rapidly past 21 m. |
+| Vigil | 1 | 95 | Automatic rifle. Marksmen convert it to a 12-round, single-shot 3.9× DMR. |
+| Undertaker | 2 | 105 | Close-range pump shotgun |
+| Hangman | 4 | 110 | Six powerful revolver rounds |
+| Black Glass | 7 | 165 | High-damage sniper rifle with a 5.4× scope |
+| Knell | 12 | 210 | Automatic shotgun for clearing a street |
+| Furnace | 20 | 275 | Belt-fed machine gun with a hundred rounds |
+| Saint's Ruin | 29 | 340 | Rocket launcher for tightly packed groups |
+
+Every five levels above level 1, the shop adds 10 scrap to a new gun’s base price. Check the actual price and damage before spending. There is no cost to equip previously owned guns from the arsenal.
+
+**Loadout and ranks.** Open **I**, select a slot with **1–4**, highlight an owned weapon and press **E** or **Enter** to equip it. You can also click an owned weapon. Moving an equipped gun to another occupied slot swaps them. The wheel skips empty slots. **U** spends hides and scrap to raise base damage by 18% per rank, twice. A rank stays with the model even as you replace the weapon.
+
+![The arsenal shows each gun’s level and the cost of a better Vigil in town](shots/arsenal.jpg)
 
 **Gunsmith.** Highlight a weapon and press **Tab** in the arsenal. Drag or use A/D to rotate it. Right click resets the view. Q/R cycles weapons. W/S or a click previews a kit. Press E to craft and fit it. Each weapon takes one kit. Switching between kits you own for that weapon is free.
 
@@ -372,6 +410,8 @@ Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophi
 **Finish contracts.** The journal tracks six standing contracts. Rewards arrive automatically. Watch for blue relics at shrines and among the frozen ships.
 
 ## Saves and troubleshooting
+
+Saves from before the weapon update keep owned guns, ranks, fittings and slot assignments. Those guns start at the saved hunter’s level, up to level 150. Extra rounds in an older Marksman’s Vigil move into reserve up to its carry limit. Start a new campaign in a separate slot to try the pistol opening.
 
 **Campaign slots.** The first game starts in slot one. Choose **Continue** to resume the last slot. From **Campaigns**, click a row or select it with W or S, then press Enter to play it. An empty slot starts a fresh campaign. Use **N** on an occupied slot to replace it after confirmation. If several campaigns are complete, continue the one you want to carry over, then save and return to the title screen before starting New Game +.
 

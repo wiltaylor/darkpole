@@ -136,7 +136,12 @@ impl Ui {
         c.label(
             80.,
             165.,
-            &format!("{:02}   /   {WEAPON_COUNT}        {}", id + 1, w.class.to_uppercase()),
+            &format!(
+                "{:02}   /   {WEAPON_COUNT}        {}   /   LV {}",
+                id + 1,
+                w.class.to_uppercase(),
+                run.preview_level(id)
+            ),
             17.,
             GOLD,
         );

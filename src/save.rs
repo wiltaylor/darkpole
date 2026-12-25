@@ -74,11 +74,39 @@ impl Settings {
     }
 }
 
+fn campaign(data: &[u8], w: &World) -> Option<Run> {
+    let mut run: Run = serde_json::from_slice(data).ok()?;
+    if run.version == 1 {
+        // Saves before weapon levels always had all four issued weapons
+        // and pre-filled magazines even for guns the player did not own.
+        if run.ranks[..4].contains(&0) || run.slots.contains(&None) {
+            return None;
+        }
+        run.version = 2;
+        for i in 0..run.ranks.len() {
+            if run.ranks[i] > 0 {
+                run.gun_levels[i] = run.stock_level();
+                // The DMR used to share the automatic rifle's magazine.
+                if run.mag[i] > crate::game::WEAPONS[i].mag || run.spare[i] > run.capacity(i) {
+                    return None;
+                }
+                let extra = run.mag[i].saturating_sub(run.issued(i).mag);
+                run.mag[i] -= extra;
+                run.spare[i] = (run.spare[i] + extra).min(run.capacity(i));
+            } else {
+                run.mag[i] = 0;
+                run.spare[i] = 0;
+            }
+        }
+    }
+    run.valid(w).then_some(run)
+}
+
 /// Rotate only a validated campaign. Pausing and then closing the tab or
 /// window can write the same checkpoint twice. In that case keep an older
 /// good backup, but still repair a missing or unreadable one.
 fn should_back_up(path: &Path, previous: &[u8], next: &[u8], world: &World) -> bool {
-    let valid = |data: &[u8]| serde_json::from_slice::<Run>(data).is_ok_and(|run| run.valid(world));
+    let valid = |data: &[u8]| campaign(data, world).is_some();
     valid(previous) && (previous != next || !read(path.with_extension("bak")).is_ok_and(|bytes| valid(&bytes)))
 }
 #[cfg(not(target_arch = "wasm32"))]
@@ -210,9 +238,7 @@ pub fn read_slot(dir: &Path, w: &World) -> Slot {
         let path = dir.join(name);
         match read(&path) {
             Ok(data) => {
-                if let Ok(run) = serde_json::from_slice::<Run>(&data)
-                    && run.valid(w)
-                {
+                if let Some(run) = campaign(&data, w) {
                     slot.damaged |= name == "campaign.bak";
                     slot.run = Some(run);
                     break;
@@ -273,6 +299,44 @@ impl Campaigns {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pre_loot_campaigns_keep_gear_fittings_slots_and_spent_ammo() {
+        use crate::game::*;
+        let w = crate::world::test_world();
+        for class in CLASSES {
+            let mut old = Run::outfitted(w, class);
+            old.xp = 23 * XP_PER_LEVEL;
+            old.scrap = 750;
+            old.hides = 5;
+            old.acquire(8, 1);
+            assert!(old.equip(8, 2) && old.upgrade(8));
+            old.fit(8, Kit::Brace).unwrap();
+            old.mag[0] = 27;
+            old.spare[0] = 72;
+            old.mag[8] = 41;
+            old.spare[8] = 159;
+            old.mag[9] = 1;
+            old.spare[9] = 15;
+            old.version = 1;
+            let mut value = serde_json::to_value(&old).unwrap();
+            for key in ["gun_levels", "drops"] {
+                value.as_object_mut().unwrap().remove(key);
+            }
+            let loaded = campaign(&serde_json::to_vec(&value).unwrap(), w).unwrap();
+            assert_eq!(loaded.version, 2);
+            assert_eq!(loaded.ranks, old.ranks);
+            assert_eq!(loaded.slots, old.slots);
+            assert_eq!(loaded.weapon(), 8);
+            assert_eq!(loaded.gun().kit, Kit::Brace);
+            assert_eq!(loaded.gun_levels, old.ranks.map(|r| if r > 0 { 24 } else { 0 }));
+            assert_eq!((loaded.mag[8], loaded.spare[8]), (41, 159));
+            assert_eq!(loaded.mag[0] + loaded.spare[0], 99);
+            assert_eq!(loaded.mag[0], if class == Class::Marksman { 12 } else { 27 });
+            assert_eq!((loaded.mag[9], loaded.spare[9]), (0, 0));
+            assert!(loaded.valid(w));
+        }
+    }
 
     #[test]
     fn separate_slots_remember_the_last_played_and_recover_independently() {

@@ -34,7 +34,7 @@ fn repel(g: &mut Game) {
     }
     assert_eq!(g.run.stats.slain, 4);
     assert!(matches!(g.run.opening, Escort { .. }));
-    assert!(g.run.hp > 0. && g.run.mag[0] < g.run.gun().mag);
+    assert!(g.run.hp > 0. && g.run.mag[PISTOL] < g.run.gun().mag);
 }
 
 fn march(g: &mut Game) {
@@ -89,6 +89,15 @@ pub(super) fn first_orders(g: &mut Game) {
     assert_eq!(g.run.opening, Truck);
     advance(g, Controls::default(), 550);
     repel(g);
+    assert_eq!(g.run.drops.len(), 1);
+    let rifle = g.run.drops[0];
+    assert_eq!((rifle.id, rifle.level), (0, 1));
+    approach_and_use(g, rifle.pos.flat(), Interaction::Weapon(0));
+    assert_eq!(g.run.slots, [Some(PISTOL), Some(0), None, None]);
+    assert!(g.run.drops.is_empty());
+    assert_eq!(g.run.weapon(), PISTOL);
+    advance(g, Controls { select: Some(1), ..Default::default() }, 1);
+    assert_eq!(g.run.weapon(), 0);
     march(g);
     use_goal(g, speaker(g));
     assert_eq!(g.run.opening, Supplies);
@@ -163,7 +172,7 @@ fn truck_look_impact_and_skid_survive_a_checkpoint() {
     assert_eq!(g.run.opening, Truck);
     assert!(g.run.yaw > 0.7 && base.z - g.run.pos.z > 80.);
     assert!(g.hands.laser.is_none() && g.run.power.gun.is_none());
-    assert_eq!(g.run.mag[0], g.run.gun().mag);
+    assert_eq!(g.run.mag[PISTOL], g.run.gun().mag);
     assert!(!g.traces.is_empty());
     let mut explosions = 0;
     for frame in 0..262 {

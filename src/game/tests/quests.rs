@@ -122,7 +122,7 @@ fn objective(g: &mut Game, id: usize) {
     if job(id).kind == Errand::Slay {
         let officer = g.actors.iter().position(|a| a.group == Group::Detail(id, 0)).unwrap();
         assert_eq!(g.actors[officer].name(), job(id).target);
-        g.hit_actor(w, officer, 999., true, g.actors[officer].head());
+        g.hit_actor(w, officer, g.actors[officer].max_hp(), true, g.actors[officer].head());
     } else {
         for &point in &w.quest_points[id] {
             let pos = w.points[point].pos;
@@ -391,11 +391,15 @@ fn advance_to(g: &mut Game, id: usize, goal: Vec2) {
 }
 
 #[test]
-fn all_sites_can_be_fought_through_with_the_starter_rifle() {
+fn all_sites_can_be_fought_through_with_a_local_level_rifle() {
     let w = world();
-    for n in 0..TOWNS {
+    for (n, biome) in BIOMES.iter().take(TOWNS).enumerate() {
         let mut g = fresh();
         g.liberate(town_site(n));
+        let level = biome.level();
+        g.run.xp = (level - 1) * XP_PER_LEVEL;
+        g.run.acquire(0, level as u8);
+        g.run.provision();
         for k in 0..JOBS {
             let id = n * JOBS + k;
             let j = job(id);

@@ -15,7 +15,7 @@ pub fn workbench(aspect: f32, time: f32, gun: Weapon, rank: u8, angle: Vec2) -> 
 
 pub fn stock_preview(aspect: f32, time: f32, r: &Run, stock: Stock, turn: f32) -> Scene {
     studio(aspect, time, vec2(0., -6.), |m, center| match stock {
-        Stock::Gun(i) => display_gun(m, center, r.configured(i), r.ranks[i].max(1), vec2(turn, -0.06), 0.588),
+        Stock::Gun(i) => display_gun(m, center, r.offer(i).gun, r.ranks[i].max(1), vec2(turn, -0.06), 0.588),
         Stock::Suit(s) => m.at(center, Quat::from_rotation_x(0.115) * Quat::from_rotation_y(turn), |m| {
             super::outfitter::armour(m, s)
         }),
@@ -67,7 +67,7 @@ pub(super) fn studio(aspect: f32, time: f32, offset: Vec2, draw: impl FnOnce(&mu
     s
 }
 
-fn display_gun(m: &mut Mesh, center: Vec3, gun: Weapon, rank: u8, angle: Vec2, scale: f32) {
+pub(super) fn display_gun(m: &mut Mesh, center: Vec3, gun: Weapon, rank: u8, angle: Vec2, scale: f32) {
     let handgun = matches!(gun.style, Pistol | Revolver);
     let long = gun.style == Long;
     let bow = gun.style == Bow;

@@ -12,9 +12,10 @@ mod stealth;
 mod support;
 mod trade;
 mod warbands;
+mod weapons;
 use crate::world::test_world as world;
 fn fresh() -> Game {
-    Game::new(world(), Run::fresh(world()))
+    Game::new(world(), Run::outfitted(world(), Class::Soldier))
 }
 // Fixture for tests that start on the road. Rental and eligibility are
 // exercised separately via the physical bays and the campaign navigator.
@@ -188,7 +189,7 @@ fn garrison_alarm_and_sabotage_persist_across_loads() {
 #[test]
 fn buying_slot_swaps_skill_gates_upgrades_and_recipes() {
     let w = world();
-    let mut run = Run::fresh(w);
+    let mut run = Run::outfitted(w, Class::Soldier);
     assert!(!run.equip(7, 1));
     assert!(!run.equip(FIRST_RELIC, 3));
     assert!(!run.can_learn(0));
@@ -203,13 +204,15 @@ fn buying_slot_swaps_skill_gates_upgrades_and_recipes() {
     assert!(!run.equip(7, 1));
     let mut g = Game::new(w, run);
     trade::visit(&mut g, HOME);
-    assert_eq!(g.purchase(w, HOME, Stock::Gun(7)), Ok(WEAPONS[7].price));
+    assert!(g.purchase(w, HOME, Stock::Gun(7)).is_err());
+    g.run.xp = 11 * XP_PER_LEVEL;
+    let price = g.run.offer(7).price;
+    assert_eq!(g.purchase(w, HOME, Stock::Gun(7)), Ok(price));
     let mut run = g.run;
     assert!(run.equip(7, 1));
-    let price = WEAPONS[7].price;
     assert_eq!(run.scrap, 500 - price);
     assert!(run.equip(7, 0));
-    assert_eq!(run.slots, [7, 0, 2, 3]);
+    assert_eq!(run.slots, [7, 0, 2, 3].map(Some));
     assert_eq!(run.scrap, 500 - price);
     let amount = run.damage(7);
     assert!(!run.upgrade(7));
@@ -227,7 +230,7 @@ fn buying_slot_swaps_skill_gates_upgrades_and_recipes() {
         assert!(run.cook(i));
     }
     assert!(run.broth > 0. && run.stew > 0. && run.tea > 0.);
-    assert_eq!(run.hp, 144.); // Level three coat and a hot broth.
+    assert_eq!(run.hp, 162.); // Level twelve coat and a hot broth.
     assert_eq!(run.kits, 3);
     assert_eq!(run.meat, 0);
     assert!(!run.cook(3));
@@ -510,8 +513,8 @@ fn sniper_range_marks_expire_and_keepers_deflect_distant_rounds() {
     g.weapons(w, Controls { scope: true, ..Default::default() }, 0.02);
     assert!(g.actors[0].tagged > 45.);
     assert!(g.warded(0));
-    g.run.ranks[6] = 1;
-    g.run.slots[0] = 6;
+    g.run.acquire(6, 7);
+    g.run.slots[0] = Some(6);
     g.hands.ads = 1.;
     g.weapons(w, Controls { shot: true, aim: true, ..Default::default() }, 0.02);
     assert_eq!(g.run.mag[6], 4);
@@ -524,13 +527,14 @@ fn sniper_range_marks_expire_and_keepers_deflect_distant_rounds() {
     assert_eq!(g.actors[0].tagged, 0.);
     assert_eq!(g.actors[0].flash, 0.);
     g.actors[0].kind = Kind::Brute;
-    g.actors[0].hp = Kind::Brute.hp();
+    g.actors[0].level = 7;
+    g.actors[0].hp = g.actors[0].max_hp();
     let body = g.actors[0].center();
     g.hands.recoil = 0.;
     aim(&mut g, body);
     g.hands.cooldown = 0.;
     g.weapons(w, Controls { shot: true, aim: true, ..Default::default() }, 0.02);
-    assert!(g.actors[0].hp < Kind::Brute.hp());
+    assert!(g.actors[0].alive() && g.actors[0].hp < g.actors[0].max_hp());
     assert!(g.actors[0].aware());
     for _ in 0..16 {
         g.think(w, 0.02);

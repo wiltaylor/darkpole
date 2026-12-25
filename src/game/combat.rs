@@ -81,7 +81,7 @@ impl Game {
         }
         a.tagged = a.tagged.max(2.8);
         a.flash = 0.109;
-        if !kind.boss() && a.quarry().is_none() && (amount > 48. || head) {
+        if !kind.boss() && a.quarry().is_none() && (amount > 48. * a.toughness() || head) {
             a.stagger = 0.23;
             if a.burst_left > 0 {
                 a.burst_left = 0;
@@ -137,6 +137,7 @@ impl Game {
             self.sound(Sound::Click, keg);
             self.burst(keg, vec3(3.1, 0.71, 0.042), 21, 0.136, 3.11);
         }
+        self.drop_weapon(id);
         self.cue(Sound::Kill);
         if !kind.wild() {
             self.run.stats.slain += 1;
@@ -215,7 +216,7 @@ impl Game {
     }
     fn reload(&mut self) {
         let id = self.run.weapon();
-        let can = self.run.mag[id] < WEAPONS[id].mag && (self.run.spare[id] > 0 || id == 1);
+        let can = self.run.mag[id] < self.run.issued(id).mag && (self.run.spare[id] > 0 || id == PISTOL);
         if self.hands.reload <= 0. && can {
             self.hands.reload = self.run.load_time();
             self.cue(Sound::Reload);
@@ -354,9 +355,8 @@ impl Game {
         if self.beacon(w, input) {
             return;
         }
-        if let Some(n) = input.select.or_else(|| {
-            (input.scroll != 0).then_some((self.run.selected as i32 + input.scroll).rem_euclid(4) as usize)
-        }) && n < 4
+        if let Some(n) = input.select.or_else(|| self.run.cycle_weapon(input.scroll))
+            && self.run.slots.get(n).is_some_and(Option::is_some)
             && self.run.selected != n
         {
             self.run.selected = n;
@@ -474,7 +474,7 @@ impl Game {
                 self.casings.pop_front();
             }
         }
-        let damage = self.run.damage(id) * if self.dead_calm() { 1.6 } else { 1. };
+        let damage = gun.damage * if self.dead_calm() { 1.6 } else { 1. };
         let color = match gun.style {
             Style::Frost => vec3(0.23, 1.84, 3.4),
             Style::Arc => vec3(0.93, 0.42, 4.),
@@ -576,7 +576,15 @@ impl Game {
         let p = o + dir * stop;
         match target {
             Some(Hit::Actor(i, head)) => {
-                let falloff = if gun.pellets > 1 { 1. - 0.72 * smooth(12., 62., stop) } else { 1. };
+                let falloff = match gun.style {
+                    _ if gun.pellets > 1 => 1. - 0.72 * smooth(12., 62., stop),
+                    Style::Smg => 1. - 0.64 * smooth(21., 90., stop),
+                    Style::Pistol if gun.sidearm == Some(Class::Marksman) => {
+                        1. - 0.42 * smooth(55., 146., stop)
+                    }
+                    Style::Pistol => 1. - 0.54 * smooth(29., 98., stop),
+                    _ => 1.,
+                };
                 let a = &self.actors[i];
                 let shield = a.kind == Kind::Rimeguard
                     && !self.dead_calm()

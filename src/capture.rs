@@ -77,6 +77,11 @@ pub fn capture(
         ("bail", Page::Play),
         ("landing", Page::Play),
         ("raiders", Page::Play),
+        ("gun_drop", Page::Play),
+        ("salvage", Page::Play),
+        ("vesper", Page::Play),
+        ("rivet", Page::Play),
+        ("rearm", Page::Trade(HOME)),
         ("truck_wreck", Page::Play),
         ("escort", Page::Play),
         ("gate", Page::Play),
@@ -276,8 +281,8 @@ pub fn capture(
             continue;
         }
         let class = match name {
-            "engineer" | "sentry" => Class::Engineer,
-            "marksman" | "scoped_vigil" | "dead_calm" | "progression" => Class::Marksman,
+            "engineer" | "sentry" | "rivet" => Class::Engineer,
+            "marksman" | "scoped_vigil" | "dead_calm" | "progression" | "vesper" => Class::Marksman,
             _ => Class::Soldier,
         };
         let mut g = Game::new(&world, Run::stationed(&world, class));
@@ -288,10 +293,21 @@ pub fn capture(
         g.place_tithes(&world, false, 0.);
         g.banner = None;
         if let Some(id) = weapon_names.iter().position(|n| *n == name) {
-            g.run.ranks[id] = 1;
+            g.run.acquire(id, g.run.stock_level());
             g.run.equip(id, 0);
         }
         match name {
+            "gun_drop" | "salvage" => {
+                let near = name == "salvage";
+                let drop = SITES[HOME].pos + vec2(-2.7, 174.);
+                g.run.pos = world.ground(drop + vec2(0.68, if near { 2.5 } else { 6.6 }));
+                g.run.yaw = -0.064;
+                g.run.pitch = if near { -0.33 } else { -0.111 };
+                g.run.opening = Opening::Escort { column: 172. };
+                g.run.drops.push(GunDrop { pos: world.ground(drop), id: 0, level: 1 });
+                g.run.seconds = 21.;
+                g.update_interactions(&world, false);
+            }
             "truck" | "volley" | "crash" | "skid" | "bail" | "landing" | "raiders" => {
                 g = Game::new(&world, Run::new(&world, class));
                 let duration = match name {
@@ -347,6 +363,8 @@ pub fn capture(
                 g.update_interactions(&world, false);
             }
             "sentry" | "scoped_vigil" | "rally" => {
+                g.run.acquire(0, 9);
+                g.run.equip(0, 1);
                 g.run.xp = 11 * XP_PER_LEVEL - 12;
                 g.run.hp = g.run.max_hp();
                 g.xp(41);
@@ -545,7 +563,7 @@ pub fn capture(
                     }
                 }
             }
-            "stall" | "trader" | "shut" | "counter" | "shop" | "courier" | "veil" | "gunner"
+            "stall" | "trader" | "shut" | "counter" | "shop" | "rearm" | "courier" | "veil" | "gunner"
             | "warden_mail" | "armour" | "outfit" | "courier_field" | "veil_field" | "medic_field"
             | "bastion_field" => {
                 let site = usize::from(matches!(name, "trader" | "shut"));
@@ -562,6 +580,17 @@ pub fn capture(
                 g.run.yaw = bearing(shop.pos.flat() - p) + if near { 0. } else { 0.12 };
                 g.run.pitch = if near { -0.18 } else { -0.03 };
                 g.run.scrap = 395;
+                if name == "shop" || name == "rearm" {
+                    g.run.xp = (if name == "shop" { 7 } else { 22 }) * XP_PER_LEVEL;
+                    g.run.acquire(0, 5);
+                    g.run.equip(0, 1);
+                    if name == "rearm" {
+                        g.run.acquire(6, 11);
+                        g.run.equip(6, 2);
+                        g.run.acquire(5, 12);
+                        g.run.equip(5, 3);
+                    }
+                }
                 let suit = match name {
                     "outfit" | "counter" => Armour::Gunner,
                     "courier_field" => Armour::Courier,
@@ -773,7 +802,9 @@ pub fn capture(
                 }
                 if matches!(name, "shroud" | "glasswork") {
                     g.run.scrap = 100;
-                    g.run.fit(0, if name == "shroud" { Kit::Hush } else { Kit::Lens }).unwrap();
+                    g.run.acquire(0, 1);
+                    g.run.equip(0, 1);
+                    g.run.fit(0, if name == "shroud" { Kit::Hush } else { Kit::Lens })?;
                 }
                 let street = if name == "guard" { 15. } else { 31.5 };
                 let start = world.safe_pos(center - f * street + f.perp() * 0.4, 0.53);
@@ -823,7 +854,7 @@ pub fn capture(
             "hunt" | "scope" => {
                 hunting_lane(&world, &mut g)?;
                 if name == "scope" {
-                    g.run.ranks[6] = 1;
+                    g.run.acquire(6, 7);
                     g.run.equip(6, 0);
                     g.hands.ads = 1.;
                 }
@@ -848,7 +879,7 @@ pub fn capture(
                 g.run.pos = world.ground(SITES[8].pos - heading(seal.yaw) * 130.) + glam::Vec3::Y * 24.;
                 g.run.yaw = bearing(head.flat() - g.run.pos.flat());
                 g.run.pitch = (head - g.eye()).normalize().y.asin();
-                g.run.ranks[6] = 1;
+                g.run.acquire(6, 7);
                 g.run.equip(6, 0);
                 g.hands.ads = 1.;
                 g.actors[id].tagged = 4.;
@@ -1078,6 +1109,12 @@ pub fn capture(
             "skills" | "arsenal" | "cook" => {
                 g.run.xp = 1441;
                 g.run.scrap = 364;
+                if name == "arsenal" {
+                    for (slot, id) in [(2, 2), (3, 4), (1, 0)] {
+                        g.run.acquire(id, [4, 1, 6, 0, 3][id]);
+                        g.run.equip(id, slot);
+                    }
+                }
                 g.run.hides = 4;
                 g.run.herbs = 6;
                 g.run.meat = 4;
@@ -1139,8 +1176,8 @@ pub fn capture(
             }
         }
         if page == Page::Trade(HOME) {
-            if name == "shop" {
-                ui.selected = 2;
+            if matches!(name, "shop" | "rearm") {
+                ui.selected = SHOP_GUNS.iter().position(|&i| i == 6).unwrap();
             } else {
                 let mut cmd = Commands::default();
                 cmd.keys.insert(winit::keyboard::KeyCode::Tab);
@@ -1181,6 +1218,7 @@ pub fn capture(
                 "silencer" => 5,
                 _ => 0,
             };
+            g.run.acquire(id, 7);
             g.run.ranks[id] = 2;
             ui.inspect(&mut g, id);
             ui.selected = 1;
@@ -1266,7 +1304,8 @@ pub(crate) fn hunting_lane(world: &World, g: &mut Game) -> Result<usize, String>
                 g.run.pos = pos;
                 g.run.yaw = bearing(p - q);
                 g.run.pitch = (stag.center() - g.eye()).normalize().y.asin();
-                g.run.selected = 3;
+                g.run.acquire(3, g.run.stock_level());
+                g.run.equip(3, 3);
                 return Ok(id);
             }
         }
