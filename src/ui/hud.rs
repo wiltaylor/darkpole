@@ -9,6 +9,10 @@ const CENTER: Vec2 = Vec2::new(800., 450.);
 impl Ui {
     pub(super) fn hud(&mut self, c: &mut Canvas, w: &World, g: &Game, settings: &Settings, cam: Camera) {
         let run = &g.run;
+        if run.opening == Opening::Truck {
+            self.truck_ride(c, g, settings.hints);
+            return;
+        }
         let b = &settings.bindings;
         let scope = run.gun().scoped() && g.hands.ads > 0.82;
         let scan = g.hands.focus > 0.74;
@@ -212,6 +216,9 @@ impl Ui {
         }
         if !focus {
             self.markers(c, w, g, cam);
+            if run.opening.convoy() && settings.hints && g.hands.laser.is_none() {
+                self.convoy_hints(c, g, b);
+            }
             if seen > 0.02 && seen < 1. && g.combat <= 0. {
                 c.icon(Glyph::Eye, CENTER - v(0., 106.), 18., GOLD);
                 bar(c, CENTER - v(44., 81.), v(88., 3.), seen, GOLD);
@@ -653,11 +660,20 @@ impl Ui {
             }
         }
         let delta = g.field_target(w) - pos;
-        if delta.length() > 8. {
-            let a = wrap(bearing(delta) - yaw).clamp(-1.22, 1.22);
-            let x = 800. + a * 259.;
+        if delta.length() > if g.run.guiding_opening() { 1.6 } else { 8. } {
+            let a = wrap(bearing(delta) - yaw);
+            let x = 800. + a.clamp(-1.22, 1.22) * 259.;
             c.diamond(v(x, 59.), 11., INK);
             c.icon(Glyph::Pin, v(x, 59.), 9., GOLD);
+            if g.run.guiding_opening() && a.abs() > 1.22 {
+                // Several first orders send the player back the way they
+                // came. Show which way to turn at the edge of the compass.
+                let side = a.signum();
+                let tip = v(x + side * 28., 59.);
+                for y in [-6., 6.] {
+                    c.line(tip - v(side * 8., y), tip, 3., GOLD);
+                }
+            }
         }
     }
     fn objective(&self, c: &mut Canvas, b: &Bindings, g: &Game, w: &World) {
@@ -673,6 +689,21 @@ impl Ui {
                 "King's heart",
                 format!("{}    /    Crown of Midnight", distance(delta.length())),
                 GOLD,
+            )
+        } else if r.guiding_opening() && local_job.is_none() {
+            let detail = if let Some(warning) = r.convoy_warning() {
+                warning.to_owned()
+            } else if let Opening::Ambush { fallen } = r.opening {
+                format!("Repel the ambush    /    {} of {} down", fallen.count_ones(), ALL_RAIDERS.count_ones())
+            } else {
+                format!("{}    /    {}", distance(delta.length()), r.order_goal())
+            };
+            let stage = if r.opening.convoy() { "PROLOGUE" } else { "LAST HEARTH    /    FIRST ORDERS" };
+            (
+                stage,
+                r.opening.title(),
+                detail,
+                if matches!(r.opening, Opening::Ambush { .. }) { RED } else { GOLD },
             )
         } else if let Some(i) = here {
             if !r.open(i) {
@@ -694,7 +725,11 @@ impl Ui {
                     } else if n > 0 {
                         format!("{n} defenders remain")
                     } else {
-                        format!("Sever the soul bell   /   {}", b.name(Bind::Use))
+                        if r.on_orders() {
+                            "Finish First Orders in Last Hearth".into()
+                        } else {
+                            format!("Sever the soul bell   /   {}", b.name(Bind::Use))
+                        }
                     },
                     if n > 0 { RED } else { GOLD },
                 )
@@ -800,7 +835,9 @@ impl Ui {
             (tag, r.target_name(), info, tint)
         };
         c.fade(v(21., 24.), v(425., 121.), alpha(INK, 0.71), alpha(INK, 0.), true);
-        let icon = if here.is_some() {
+        let icon = if r.guiding_opening() && local_job.is_none() {
+            Glyph::Quill
+        } else if here.is_some() {
             site_icon(s.kind)
         } else if let Some(id) = local_job {
             quests::place_icon(job(id).location)
@@ -841,6 +878,9 @@ impl Ui {
                 c.disk(q, 13., alpha(INK, 0.65));
                 c.icon(Glyph::Horn, q, 10., ICE);
             }
+        }
+        if g.run.opening != Opening::Stationed {
+            self.opening_markers(c, w, g, cam);
         }
         let target = g.field_target(w);
         let tq = w.ground(target);
@@ -887,6 +927,7 @@ impl Ui {
             }
         }
         if d > 22.
+            && !(g.run.guiding_opening() && !g.run.opening.convoy() && !g.run.opening.rune_ready() && d < 56.)
             && g.dungeon.is_none()
             && !place_marked
             && !(d < 95. && matches!(g.run.waypoint, Some(Waypoint::Shop(..))))
@@ -912,11 +953,18 @@ impl Ui {
                 pin = Some((p, half));
             }
         }
-        let quill = g.site.and_then(town_number).and_then(|n| {
-            let index = w.speaker(n, g.run.quests[n].stage);
-            g.run.giver(w, index)?;
-            xy(w.ground(w.allies[index].pos) + Vec3::Y * 2.08)
-        });
+        if g.run.opening.convoy() {
+            return;
+        }
+        let quill = if g.run.guiding_opening() && !g.run.opening.rune_ready() {
+            xy(tq + Vec3::Y * 2.08)
+        } else {
+            g.site.and_then(town_number).and_then(|n| {
+                let index = w.speaker(n, g.run.quests[n].stage);
+                g.run.giver(w, index)?;
+                xy(w.ground(w.allies[index].pos) + Vec3::Y * 2.08)
+            })
+        };
         let clear_of_speaker = |pos: Vec2| {
             quill.is_none_or(|q| (pos.x - q.x).abs() > 134. || !(-65. ..36.).contains(&(pos.y - q.y)))
         };
@@ -933,6 +981,7 @@ impl Ui {
         for (id, pos, _) in g.run.motor_pool_markers(w) {
             let d = cam.eye.distance(pos);
             if g.dungeon.is_none()
+                && (!g.run.guiding_opening() || g.run.opening.rune_ready())
                 && (!g.motion.mounted || g.run.snowmobiles[id] == Snowmobile::Riding)
                 && (3.5..76.).contains(&d)
                 && let Some(q) = xy(pos + Vec3::Y * 2.51)
@@ -959,6 +1008,8 @@ impl Ui {
                 if d < 14. && g.combat <= 0. {
                     let label = if !open {
                         "Closed"
+                    } else if !g.run.opening.rune_ready() {
+                        "Locked"
                     } else if !unlocked {
                         "Cold Start"
                     } else if !matches!(g.run.snowmobiles[id], Snowmobile::Parked { .. }) {
@@ -996,6 +1047,11 @@ impl Ui {
                 continue;
             }
             let pt = w.points[id];
+            if matches!(g.run.opening, Opening::Broth | Opening::Supplies)
+                && g.run.opening_target() == pt.pos.flat()
+            {
+                continue;
+            }
             let d = pt.pos.distance(cam.eye);
             let (icon, color, h, range) = match pt.kind {
                 PointKind::Quest(j) => (
@@ -1085,13 +1141,20 @@ impl Ui {
         for (i, ally) in w.allies.iter().enumerate() {
             let speaker =
                 g.run.giver(w, i).map(|n| g.run.quest_state(w, n) == QuestState::Return).or_else(|| {
-                    (ally.site == HOME && !g.run.cold_start.complete() && i == w.machinist())
-                        .then_some(g.run.cold_start == ColdStart::Recovered)
+                    (g.run.opening.speaker(ally)
+                        || ally.site == HOME
+                            && g.run.opening.rune_ready()
+                            && !g.run.cold_start.complete()
+                            && i == w.machinist())
+                    .then_some(g.run.cold_start == ColdStart::Recovered)
                 });
             if !g.run.free[ally.site] || p.distance(ally.pos) > if speaker.is_some() { 73. } else { 18. } {
                 continue;
             }
             if let Some(q) = xy(w.ground(ally.pos) + Vec3::Y * 2.08) {
+                if speaker.is_none() && !clear_of_speaker(q) {
+                    continue;
+                }
                 if let Some(ready) = speaker {
                     let color = if ready { TEAL } else { GOLD };
                     c.disk(q, 16., alpha(INK, 0.86));
@@ -1101,7 +1164,7 @@ impl Ui {
                     c.diamond(q, 5.7, TEAL);
                 }
                 if speaker.is_some() || p.distance(ally.pos) < 6. || i == 0 && g.run.seconds < 60. {
-                    let name = if ally.site == HOME && speaker.is_some() {
+                    let name = if ally.site == HOME && speaker.is_some() && i == w.machinist() {
                         "Rune    /    Cold Start"
                     } else {
                         ally.given_name()

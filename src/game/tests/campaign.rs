@@ -171,12 +171,13 @@ fn approach(w: &World, start: Vec2, goal: Vec2, clearance: f32, seek: bool) -> V
     trail
 }
 #[test]
-fn journey_from_the_fortress_to_the_throne() {
+fn journey_from_the_convoy_to_the_throne() {
     let w = world();
     for class in CLASSES {
         // Leave the Soldier's power unused in the first run. Use only
         // the issued Vigil (or DMR), with no shop purchases or skills.
         let mut g = Game::new(w, Run::new(w, class));
+        opening::first_orders(&mut g);
         journey(&mut g);
 
         // Spend the actual campaign earnings at Ivar's counter before
@@ -205,7 +206,7 @@ fn journey_from_the_fortress_to_the_throne() {
         assert!(second.run.damage(gun) > g.run.damage(gun));
     }
 }
-fn approach_and_use(g: &mut Game, goal: Vec2, expected: Interaction) {
+pub(super) fn approach_and_use(g: &mut Game, goal: Vec2, expected: Interaction) {
     let w = world();
     let mut path = plot(w, g.run.pos.flat(), goal, 0.48);
     for _ in 0..1900 {

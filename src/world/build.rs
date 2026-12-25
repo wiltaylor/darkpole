@@ -41,10 +41,37 @@ impl World {
         // Append the new loot after all original point and scout identifiers.
         world.quest_sites();
         world.dress_wilds();
+        world.south_road();
         // Keep the wreck off the cart track and its loose starter accessible.
         let courier = world.ground(SITES[HOME].pos + COURIER_HULL);
         world.solid(courier, COURIER_YAW, vec2(0.55, 1.53), 0.86);
         world
+    }
+    // The supply road climbs the last ridge directly to the south gate.
+    // Dress it after the seeded passes so old saves keep their point IDs.
+    fn south_road(&mut self) {
+        let home = SITES[HOME].pos;
+        self.terrain.supply_road();
+        let mut remove = vec![];
+        for tile in &mut self.tiles {
+            tile.props.retain(|prop| {
+                let d = prop.pos.flat() - home;
+                if (63. ..365.).contains(&d.y) && d.x.abs() < 7. {
+                    remove.push(prop.pos);
+                    return false;
+                }
+                true
+            });
+        }
+        for tile in &mut self.tiles {
+            tile.solids.retain(|s| !remove.contains(&s.pos));
+        }
+        let hull = self.ground(home + LORRY_OFFSET);
+        self.solid(hull, LORRY_YAW, vec2(1.33, 3.82), 1.65);
+        self.solid(hull + (heading(LORRY_YAW) * 1.85).at(0.), LORRY_YAW, vec2(1.27, 1.01), 2.48);
+        for offset in WATCH_FIRES {
+            self.solid(self.ground(home + offset), 0., vec2(0.48, 0.48), 1.42);
+        }
     }
     // Remove stray boulders and trees on the run out from the town arches
     // after generating the wilderness. Skipping them in the random pass
@@ -244,18 +271,18 @@ impl World {
         }
         self.counter(HOME, c + vec2(6.8, 9.2), -0.3, 0.84);
         self.motor_pools.push(MotorPool { site: HOME, pos: self.ground(c + vec2(3.28, 1.8)), yaw: -0.067 });
-        self.point(PointKind::Fire, c + vec2(-4.2, 5.), 0.);
-        self.point(PointKind::Cache, c + vec2(4.6, 7.), -0.45);
+        self.point(PointKind::Fire, c + POT_OFFSET, 0.);
+        self.point(PointKind::Cache, c + SUPPLIES_OFFSET, -0.45);
         for (x, z, name, line) in [
             (
-                -2.8,
-                9.5,
+                CAPTAIN_OFFSET.x,
+                CAPTAIN_OFFSET.y,
                 "Yrsa  /  Captain",
                 "My brother stands watch at Briar's End. I buried him last spring. Kill the garrison, then cut the rope on the soul bell.",
             ),
             (
-                -5.9,
-                3.9,
+                COOK_OFFSET.x,
+                COOK_OFFSET.y,
                 "Edda  /  Cook",
                 "Dress a stag for meat. Those red berries growing wild are good in a stew. Bring both to my fire.",
             ),

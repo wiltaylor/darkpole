@@ -65,6 +65,11 @@ impl BrowserGame {
         self.state.ui.page == Page::Play
     }
 
+    #[wasm_bindgen(getter)]
+    pub fn passenger(&self) -> bool {
+        self.state.game.run.opening == crate::game::Opening::Truck
+    }
+
     // Undefined on foot. Both unarmed and armed machines have driving controls.
     #[wasm_bindgen(getter)]
     pub fn mounted_guns(&self) -> Option<bool> {

@@ -529,7 +529,7 @@ fn building(m: &mut Mesh, kind: Model, far: bool) {
         m.rect(p + Y * (r * 1.27 + 0.31), 1.69, 0.21, 1.7, SNOW);
     }
 }
-fn crate_box(m: &mut Mesh, p: Vec3, size: Vec3, far: bool) {
+pub(super) fn crate_box(m: &mut Mesh, p: Vec3, size: Vec3, far: bool) {
     m.block(p, size, PLANK);
     if !far {
         for s in [-1., 1.] {

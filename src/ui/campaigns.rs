@@ -203,8 +203,7 @@ fn slot_row(c: &mut Canvas, p: Vec2, slot: &Slot, id: usize, selected: bool, hov
     let mode = if run.veteran { "NEW GAME +" } else { "CAMPAIGN" };
     let mode = if active { format!("{mode}     /     ACTIVE") } else { mode.to_owned() };
     c.label(x + 421., y + 36., &mode, 15., if active { GOLD } else { SILVER });
-    let place = SITES[closest(run.pos.flat(), |_| true)].name;
-    c.heading(x + 420., y + 75., place, 29., IVORY);
+    c.heading(x + 420., y + 75., run.location_name(), 29., IVORY);
     let minutes = run.seconds as u32 / 60;
     c.text(
         x + 421.,

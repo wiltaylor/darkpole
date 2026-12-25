@@ -40,7 +40,22 @@ Run `just web` and open [127.0.0.1:8000](http://127.0.0.1:8000/). The first buil
 
 ## First night
 
-After choosing your class, walk over to Yrsa by the fire and press **E**. Open the supply chest across the street for 60 scrap. That brings you to 90, enough for **Courier mail** or an **Icicle machine pistol** at Ivar's stall. Head northwest on foot for Briar's End, or [help Rune](#ride-a-snowmobile) to get a ride first.
+**The Last Convoy** begins on the back of a truck headed for Last Hearth. Look around as the fortress comes into view. When the truck is hit, you jump clear. Fight off four undead elves with Halvor, then walk up the road with him and Birke. Bring both survivors through the south gate.
+
+![Birke and Halvor in the truck on the road to Last Hearth](docs/shots/truck.jpg)
+
+Press **E** or tap **Use** to help the living elves get through the night. **J → B** puts your current order back on the compass.
+
+1. **Field Dressings** — Report to Captain Yrsa. Open the green chest beside Ivar’s stall and bring the dressings to Birke.
+2. **Hot Rations** — Speak to Edda and cook Hunters’ broth at her fire. She supplies the ingredients.
+3. **First Watch** — Find Halvor in the courtyard. Light the two watch fires on the road to the north gate.
+4. **[Cold Start](#ride-a-snowmobile)** — Recover a brass starter for Rune. This last job unlocks the motor pools and puts **Briar’s End** on your compass.
+
+![The last watch fire on Last Hearth’s north street](docs/shots/watch_lit.jpg)
+
+The convoy and each of the three short jobs pay **25 XP and 10 scrap**. The chest holds another 60 scrap. Stop by Ivar’s shop to buy Courier mail or an Icicle machine pistol, then ride or walk northwest to Briar’s End. [See the full route](docs/FIELD_GUIDE.md#the-last-convoy).
+
+**Returning players** can start a new campaign in an empty slot to play the intro. Earlier saves keep their position and progress. New Game + starts inside Last Hearth.
 
 Hold **B** to tag the guards. Shoot the red horn box before its reinforcements arrive. Clear the garrison, then press **E** at the soul bell. If a sentry is missing, use the bell to reveal the last defenders.
 
@@ -74,7 +89,7 @@ Press **M → N** to see the [biomes and their enemies](docs/FIELD_GUIDE.md#biom
 
 ### Ride a snowmobile
 
-Press **J → B** to track **Cold Start**. Talk to Rune near the forge in Last Hearth. Go through the north gate, salvage the brass starter by the wreck on the left, then bring it back. Rune pays **25 scrap and 65 XP** and opens the motor pools in Last Hearth and every town you liberate.
+After **First Watch**, talk to Rune near the forge in Last Hearth to accept **Cold Start**. Go through the north gate, salvage the brass starter by the wreck on the left, then bring it back. Rune pays **25 scrap and 65 XP** and opens the motor pools in Last Hearth and every town you liberate.
 
 Press **E** beside a town machine. Preview the models with **1–4** and confirm the price with **Enter**. Every new machine costs scrap. You can park and remount the same one for free.
 
@@ -107,7 +122,7 @@ Press **J then Q** to track a story, or **M then V** to see all the locations. T
 
 Look for the gold shop icon. **E** at the counter opens the shop. **Tab** switches between guns and armour. Use **W/S** or click a row to preview it, choose a gun slot with **1–4**, then press **E** to buy and equip. On touchscreens, tap **Use** at the counter, then tap the item and **Buy and equip**.
 
-Ivar trades in Last Hearth from the start. Each of the twelve towns reopens its shop when you cut the bell. You can [compare all five suits](docs/FIELD_GUIDE.md#armour) and change owned gear in the field. **I → F** marks the nearest open counter.
+Ivar trades in Last Hearth as soon as you reach the city. Each of the twelve towns reopens its shop when you cut the bell. You can [compare all five suits](docs/FIELD_GUIDE.md#armour) and change owned gear in the field. **I → F** marks the nearest open counter.
 
 ![Black Bastion plate on display at Ivar's shop](docs/shots/armour.jpg)
 
@@ -130,7 +145,7 @@ Three elves ride in from Last Hearth, dismount and defend the marked position fo
 | Biomes, local enemy guide and area levels | M then N |
 | Aim or cancel beacon, call Frostguard | L, then left click |
 | Interact, takedown, heal | E, E near an unaware enemy, Q |
-| Track Cold Start, hire or park, replace at home bay | J then B, E, R while stopped |
+| Track first orders or motor pool, hire or park, replace at home bay | J then B, E, R while stopped |
 | Drive, steer, boost, brake, fire mounted guns | W/S, mouse or A/D, Shift, C, left click |
 | Jump, glide | Space, Space again during a high fall |
 | Climb a lookout, launch, dive | E at the ladder, E on the deck, Shift in flight |

@@ -329,7 +329,7 @@ fn only_armed_tiers_fire_and_overheat_without_using_the_hunters_ammo() {
 #[test]
 fn unlicensed_legacy_rides_return_without_moving_or_charging_the_hunter() {
     let w = world();
-    let mut old = Run::new(w, Class::Engineer);
+    let mut old = Run::stationed(w, Class::Engineer);
     old.xp = 3300;
     old.scrap = 71;
     old.snowmobiles[0] = Snowmobile::Riding;

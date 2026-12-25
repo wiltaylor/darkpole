@@ -30,6 +30,7 @@ pub struct Pose {
     /// Horizontal head turn for the merchant at a stall.
     pub merchant_glance: Option<f32>,
     pub guard: bool,
+    pub medic: bool,
     pub riding: f32,
     pub duck: f32,
     pub elevation: f32,
@@ -57,6 +58,7 @@ impl Pose {
             resident: None,
             merchant_glance: None,
             guard: false,
+            medic: false,
             riding: 0.,
             duck: 0.,
             elevation: 0.,
@@ -253,6 +255,8 @@ fn hood(m: &mut Mesh, p: &Pose, cloth: Paint) {
         warbands::mask(m, b, p);
     } else if let Some(person) = p.resident {
         person.hat(m, p.far);
+    } else if p.medic {
+        super::convoy::medic_hood(m, cloth, p.far);
     } else if p.guard {
         // Black half-mask and lit brass brow mark the three riders even
         // in silhouette. Keep the ears clear of the helmet's flanges.
@@ -331,6 +335,8 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
     let ranged = kind.ranged() || p.ally;
     let cloth = if let Some(person) = p.resident {
         person.cloth()
+    } else if p.medic {
+        0x06924726
     } else if merchant {
         [0x0655161d, 0x0618544e, 0x06343e54, 0x06432842][p.seed % 4]
     } else if p.guard {
@@ -437,6 +443,9 @@ fn humanoid(m: &mut Mesh, p: &Pose) {
                 }
             }
             rune(m, v(0., 0.382, -width * 1.084), 0.11, trim);
+        }
+        if p.medic {
+            super::convoy::satchel(m);
         }
         if boss {
             super::regalia::mantle(m, p);

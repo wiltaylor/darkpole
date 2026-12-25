@@ -1,6 +1,7 @@
 mod barrows;
 mod bench;
 mod classes;
+mod convoy;
 pub use classes::class_preview;
 mod biomes;
 mod heart;

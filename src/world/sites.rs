@@ -1,6 +1,13 @@
 use glam::{Vec2, vec2};
 
 pub const HOME: usize = 0;
+pub const CAPTAIN_OFFSET: Vec2 = vec2(-2.8, 9.5);
+pub const COOK_OFFSET: Vec2 = vec2(-5.9, 3.9);
+pub const POT_OFFSET: Vec2 = vec2(-4.2, 5.);
+pub const SUPPLIES_OFFSET: Vec2 = vec2(4.6, 7.);
+pub const WATCH_FIRES: [Vec2; 2] = [vec2(-3.95, -16.6), vec2(4.05, -17.8)];
+pub const LORRY_OFFSET: Vec2 = vec2(-6.54, 206.);
+pub const LORRY_YAW: f32 = -0.66;
 pub const RUNE_OFFSET: Vec2 = vec2(-1.9, -2.);
 pub const WRECK_OFFSET: Vec2 = vec2(-2.5, -82.);
 pub const COURIER_HULL: Vec2 = vec2(WRECK_OFFSET.x - 2., WRECK_OFFSET.y);

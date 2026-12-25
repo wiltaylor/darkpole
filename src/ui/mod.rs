@@ -10,6 +10,7 @@ mod keymap;
 mod letters;
 mod menus;
 mod motor_pool;
+mod opening;
 mod quests;
 mod symbols;
 mod trade;
@@ -223,6 +224,7 @@ impl Ui {
                 Some(Waypoint::Hunt(r, _)) => r,
                 _ => (0..4).find(|&r| !g.run.trophy(r)).unwrap_or(0),
             },
+            Cook if g.run.crew_meal(BROTH) => BROTH,
             Arsenal => g.run.weapon(),
             Outfit => g.run.armour.worn as usize,
             Trade(_) => trade::initial_row(&g.run, false),
@@ -920,10 +922,13 @@ impl Ui {
                         }
                     }
                     Cook => {
-                        if g.run.cook(i) {
-                            self.hint(format!("Prepared {}", RECIPES[i].name));
-                            g.cue(Sound::Heal);
-                            g.save_due = true;
+                        let shared = g.run.crew_meal(i);
+                        if g.prepare_meal(i) {
+                            if shared {
+                                self.open(Play, g);
+                            } else {
+                                self.hint(format!("Prepared {}", RECIPES[i].name));
+                            }
                         } else {
                             self.hint("Check ingredients, health and medkit space");
                         }

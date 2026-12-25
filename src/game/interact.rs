@@ -11,6 +11,8 @@ pub enum Interaction {
     Shop(usize),
     Drive(usize),
     Starter,
+    Crew(usize),
+    WatchFire(usize),
     Loot(usize),
     Sign(usize),
     Point(usize),
@@ -20,10 +22,14 @@ pub enum Interaction {
 impl Interaction {
     pub fn text(self, g: &Game, w: &World) -> String {
         match self {
+            Self::Crew(0) if g.run.opening == Opening::Medic => "Give Birke the dressings".into(),
+            Self::Crew(id) => format!("Talk to {}", CREW[id]),
+            Self::WatchFire(_) => "Light the watch fire".into(),
             Self::Starter => "Salvage the starter    /    Cold Start".into(),
             Self::Drive(id) if !g.run.free[w.motor_pools[id].site] => {
                 "Motor pool closed    /    liberate the town".into()
             }
+            Self::Drive(_) if !g.run.opening.rune_ready() => "Locked    /    Track Last Hearth orders".into(),
             Self::Drive(_) if !g.run.cold_start.complete() => {
                 "Snowmobile locked    /    track Cold Start".into()
             }
@@ -42,7 +48,10 @@ impl Interaction {
             Self::Tithe(r) => format!("Reclaim {}    /    +5 max health", FLAMES[r]),
             Self::Talk(id) => {
                 let name = w.allies[id].given_name();
-                if !g.run.cold_start.complete() && id == w.machinist() {
+                if g.run.opening.speaker(&w.allies[id]) {
+                    return format!("{name}    /    {}", g.run.opening.title());
+                }
+                if !g.run.cold_start.complete() && id == w.machinist() && g.run.opening.rune_ready() {
                     return "Rune    /    Cold Start".into();
                 }
                 if let Some(n) = g.run.giver(w, id) {
@@ -78,7 +87,14 @@ impl Interaction {
                 PointKind::Quest(id) => format!("{} {}", job(id).kind.verb(), job(id).target),
                 PointKind::Prisoner(n) => format!("Free {}    /    elven scout", SCOUTS[n]),
                 PointKind::Ladder => "Climb lookout".into(),
+                PointKind::Fire if g.run.crew_meal(BROTH) => "Cook Hunters' broth    /    Hot Rations".into(),
                 PointKind::Fire => "Cook at fire".into(),
+                PointKind::Cache
+                    if g.run.opening == Opening::Supplies
+                        && w.points[i].pos.flat() == g.run.opening_target() =>
+                {
+                    "Take supplies and field dressings".into()
+                }
                 PointKind::Cache if w.letters.contains(&i) => "Take letter and supplies".into(),
                 PointKind::Cache => "Open supply chest".into(),
                 PointKind::Relic => "Take the lost relic".into(),
@@ -99,6 +115,7 @@ impl Interaction {
                     if g.remaining(i) == 1 { "last defender" } else { "defenders" }
                 ),
                 PointKind::Seal(i) if g.remaining(i) > 0 => "Bell bound    /    slay its keeper".into(),
+                PointKind::Seal(_) if g.run.on_orders() => "Complete Last Hearth orders first".into(),
                 PointKind::Seal(_) => "Sever the soul bell".into(),
             },
         }
@@ -123,7 +140,7 @@ impl Interaction {
 }
 impl Game {
     pub fn interaction(&self, w: &World) -> Option<Interaction> {
-        if self.motion.mounted || self.motion.gliding {
+        if self.motion.mounted || self.motion.gliding || self.run.opening == Opening::Truck {
             return None;
         }
         let p = self.run.pos;
@@ -175,6 +192,34 @@ impl Game {
                 consider(Interaction::Tithe(r), haul.pos, 4.1, if haul.remaining() == 0 { 0.51 } else { 1.4 });
             }
         }
+        let opening = self.run.opening;
+        if !self.motion.air
+            && !opening.convoy()
+            && opening != Opening::Stationed
+            && p.flat().distance_squared(SITES[HOME].pos) < 32. * 32.
+        {
+            for id in 0..CREW.len() {
+                let at = SITES[HOME].pos + opening.crew_offset(id);
+                if !opening.crew_task(id) && dir.flat().dot((at - p.flat()).normalize_or_zero()) < 0.78 {
+                    continue;
+                }
+                consider(
+                    Interaction::Crew(id),
+                    w.ground(at),
+                    3.55,
+                    if opening.crew_task(id) { 0.24 } else { 1.3 },
+                );
+            }
+            if matches!(opening, Opening::Watch { .. }) {
+                for (id, offset) in WATCH_FIRES.into_iter().enumerate() {
+                    if !opening.fire_lit(id) {
+                        let at = SITES[HOME].pos + offset;
+                        let near = (p.flat() - at).normalize_or_zero() * 0.72;
+                        consider(Interaction::WatchFire(id), w.ground(at + near), 3., 0.32);
+                    }
+                }
+            }
+        }
         for (i, pt) in w.near_points(p.flat(), 6.2) {
             if self.run.used.contains(&i) || matches!(pt.kind,PointKind::Alarm(s) if self.run.free[s]) {
                 continue;
@@ -186,8 +231,15 @@ impl Game {
                 }
             }
             let r = if matches!(pt.kind, PointKind::Seal(_)) { 5.1 } else { 3.62 };
-            let priority =
-                if matches!(pt.kind, PointKind::Prisoner(_) | PointKind::Quest(_)) { 0.43 } else { 1. };
+            let priority = if (opening == Opening::Supplies || opening == Opening::Broth)
+                && pt.pos.flat() == self.run.opening_target()
+            {
+                0.24
+            } else if matches!(pt.kind, PointKind::Prisoner(_) | PointKind::Quest(_)) {
+                0.43
+            } else {
+                1.
+            };
             consider(Interaction::Point(i), pt.pos, r, priority);
         }
         for shop in &w.shops {
@@ -206,7 +258,9 @@ impl Game {
         }
         for (i, a) in w.allies.iter().enumerate() {
             if self.run.free[a.site] && a.pos.distance_squared(p.flat()) < 19. {
-                consider(Interaction::Talk(i), w.ground(a.pos), 4.25, 1.03);
+                let quest = opening.speaker(a)
+                    || opening.rune_ready() && !self.run.cold_start.complete() && i == w.machinist();
+                consider(Interaction::Talk(i), w.ground(a.pos), 4.25, if quest { 0.37 } else { 1.03 });
             }
         }
         for (n, &q) in w.shelters.iter().enumerate() {
@@ -227,7 +281,10 @@ impl Game {
                 consider(Interaction::Takedown(i), a.pos, 2.72, 0.24);
             }
         }
-        hit
+        hit.filter(|action| {
+            !opening.convoy()
+                || matches!(action, Interaction::Loot(_) | Interaction::Takedown(_) | Interaction::Meat(_))
+        })
     }
     pub fn update_interactions(&mut self, w: &World, pressed: bool) {
         self.prompt = self.interaction(w);
@@ -247,6 +304,18 @@ impl Game {
         match action {
             Interaction::Drive(i) => self.request_machine(w, i),
             Interaction::Starter => self.recover_starter(),
+            Interaction::Crew(id) => self.speak_crew(id),
+            Interaction::WatchFire(id) => self.light_watch(w, id),
+            Interaction::Talk(i) if self.run.opening.speaker(&w.allies[i]) && !self.motion.air => {
+                self.start_order(w)
+            }
+            Interaction::Talk(i) if !self.run.opening.rune_ready() && i == w.machinist() => {
+                self.say(
+                    "Rune  /  Machinist",
+                    "Get the crew settled and light both watch fires. Then we'll talk machines.",
+                );
+                self.track_cold_start();
+            }
             Interaction::Talk(i)
                 if !self.run.cold_start.complete() && i == w.machinist() && !self.motion.air =>
             {
@@ -390,6 +459,7 @@ impl Game {
                                 self.run.kits = (self.run.kits + 1).min(self.run.max_kits());
                                 self.run.grenades = (self.run.grenades + 1).min(self.run.max_grenades());
                                 self.run.stats.caches += 1;
+                                self.take_dressings(pt.pos.flat());
                                 self.xp(25);
                                 self.message(format!("+{scrap} scrap    /    ammunition and supplies"));
                                 if let Some(letter) = w.letters.iter().position(|&k| k == id) {
@@ -514,6 +584,10 @@ impl Game {
     }
     pub fn liberate(&mut self, i: usize) {
         if self.run.free[i] || !self.run.open(i) || i == CITADEL && self.run.heart.is_some() {
+            return;
+        }
+        if self.run.on_orders() {
+            self.track_cold_start();
             return;
         }
         let s = SITES[i];

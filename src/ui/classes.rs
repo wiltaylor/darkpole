@@ -115,7 +115,7 @@ impl Ui {
                 self.class_list(c);
                 return;
             };
-            preview = Run::new(w, class);
+            preview = Run::stationed(w, class);
             &preview
         } else {
             &g.run

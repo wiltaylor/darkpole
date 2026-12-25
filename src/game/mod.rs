@@ -24,6 +24,8 @@ mod heart;
 pub use heart::*;
 mod interact;
 mod movement;
+mod opening;
+pub use opening::*;
 mod snowmobile;
 pub use snowmobile::*;
 mod quests;
@@ -247,6 +249,7 @@ pub struct Motion {
     pub slowing: f32,
     pub collision: f32,
     pub shield: f32,
+    pub escort_pace: f32,
 }
 #[derive(Default)]
 pub struct Hands {
@@ -332,7 +335,7 @@ impl Game {
             run.snowmobiles = Default::default();
             run.fleet = Default::default();
             if matches!(run.waypoint, Some(Waypoint::Snowmobile(..))) {
-                run.waypoint = Some(Waypoint::ColdStart);
+                run.waypoint = run.opening.rune_ready().then_some(Waypoint::ColdStart);
             }
         }
         let actors = populate(w, &run);
@@ -404,17 +407,19 @@ impl Game {
         // Restoring a checkpoint is not a new arrival. Retain spent rounds,
         // charges and active food effects inside liberated settlements.
         let saved_site = closest(game.run.pos.flat(), |_| true);
-        if game.run.free[saved_site]
+        if !game.run.opening.convoy()
+            && game.run.free[saved_site]
             && game.run.pos.flat().distance(SITES[saved_site].pos) < SITES[saved_site].radius() + 24.
         {
             game.site = Some(saved_site);
         }
+        game.resume_convoy(w);
         if game.run.hp <= 0. {
             game.respawn(w);
         }
         game.dungeon = w.dungeon_at(game.run.pos);
         game.scan(w);
-        if start {
+        if start && !game.run.opening.convoy() {
             game.announce("Last Hearth", "NORTHERN FRONT     /     THE LAST FREE CITY");
         }
         game
@@ -497,6 +502,7 @@ impl Game {
         if self.signal != Signal::None {
             return;
         }
+        let previous = self.run.seconds;
         self.run.seconds += dt;
         self.timesince_hit += dt;
         for t in [
@@ -530,6 +536,10 @@ impl Game {
         }
         self.step = self.step.wrapping_add(1);
         self.place_tithes(w, false, dt);
+        if self.run.opening == Opening::Truck {
+            self.ride(w, input, previous, dt);
+            return;
+        }
         self.movement(w, input, dt);
         if self.search <= 0. || w.dungeon_at(self.run.pos) != self.dungeon {
             self.scan(w);
@@ -549,6 +559,9 @@ impl Game {
         self.physics(w, dt);
         self.race_sleighs(w, dt);
         self.heartbeat(w, dt);
+        if self.run.opening.convoy() && self.run.hp > 0. {
+            self.convoy_turn(w, dt);
+        }
         self.update_interactions(w, input.interact);
         if input.reload
             && !input.interact
@@ -594,7 +607,8 @@ impl Game {
         self.active.clear();
         for (id, a) in self.actors.iter().enumerate() {
             let d = a.pos.flat().distance_squared(p);
-            if d > (SIGHT_RANGE + 15.).powi(2)
+            if self.run.opening.convoy() && !matches!(a.group, Group::Ambush(_))
+                || d > (SIGHT_RANGE + 15.).powi(2)
                 || (!a.enabled)
                 || (a.hp <= 0. && (a.looted || a.death_age > 190.))
             {
@@ -621,7 +635,7 @@ impl Game {
         let id = closest(p, |_| true);
         let site = SITES[id];
         let above = self.run.pos.y - w.height(p);
-        let inside = above < 9. && site.pos.distance(p) < site.radius() + 24.;
+        let inside = !self.run.opening.convoy() && above < 9. && site.pos.distance(p) < site.radius() + 24.;
         if inside && self.site != Some(id) {
             self.run.return_machine(w, id);
             if !self.run.visited[id] {
@@ -653,21 +667,23 @@ impl Game {
         if area != self.biome {
             self.enter_biome(area);
         }
-        if self.run.waypoint.is_some_and(|wp| {
-            !matches!(
-                wp,
-                Waypoint::ColdStart
-                    | Waypoint::Tithe(_)
-                    | Waypoint::Hunt(..)
-                    | Waypoint::Quest(..)
-                    | Waypoint::Location(_)
-            )
-        }) && self.run.target().distance(p)
-            < if matches!(self.run.waypoint, Some(Waypoint::Shop(..) | Waypoint::Snowmobile(..))) {
-                3.
-            } else {
-                15.
-            }
+        if !self.run.opening.convoy()
+            && self.run.waypoint.is_some_and(|wp| {
+                !matches!(
+                    wp,
+                    Waypoint::ColdStart
+                        | Waypoint::Tithe(_)
+                        | Waypoint::Hunt(..)
+                        | Waypoint::Quest(..)
+                        | Waypoint::Location(_)
+                )
+            })
+            && self.run.target().distance(p)
+                < if matches!(self.run.waypoint, Some(Waypoint::Shop(..) | Waypoint::Snowmobile(..))) {
+                    3.
+                } else {
+                    15.
+                }
             && above < 15.
         {
             self.run.waypoint = None;
@@ -700,6 +716,10 @@ impl Game {
         self.save_due = true;
     }
     pub fn respawn(&mut self, w: &World) {
+        if self.run.opening.convoy() {
+            self.convoy_respawn(w);
+            return;
+        }
         let i = closest(self.run.pos.flat(), |i| self.run.free[i]);
         self.travel(w, SITES[i].pos + vec2(0., if i == HOME { 17. } else { 6. }), true);
     }

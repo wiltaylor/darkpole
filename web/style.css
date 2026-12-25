@@ -185,6 +185,8 @@ button:hover, button:focus-visible { background: #911d1d; color: #fff; outline-c
 #pad, #field, #rotate, #pad > button { display: none; }
 body[data-state="ready"] #pad,
 #pad[data-screen="Play"] #field { display: block; }
+/* A passenger can pause or look in any direction on the whole screen. */
+#field.passenger > :not([data-pad="pause"]) { display: none; }
 #pad button {
   display: flex;
   position: absolute;

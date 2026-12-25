@@ -93,6 +93,7 @@ impl Atlas {
             Some(Waypoint::Rescue(i, _)) => Target::Prison(i),
             Some(Waypoint::Site(i) | Waypoint::Shop(i, _) | Waypoint::Snowmobile(i, _)) => Target::Site(i),
             Some(Waypoint::Pin(p)) => Target::Pin(p),
+            None if g.run.on_orders() => Target::Site(HOME),
             None => Target::Site(g.run.objective()),
         };
         self.hover = None;
@@ -307,6 +308,10 @@ impl Ui {
         self.hint("Waypoint set");
     }
     pub(super) fn fast_travel(&mut self, w: &World, g: &mut Game) {
+        if g.run.opening.convoy() {
+            self.hint("Travel opens when the convoy reaches Last Hearth");
+            return;
+        }
         if g.danger() {
             self.hint("Lose your pursuers before travelling");
             return;
@@ -710,7 +715,9 @@ impl Ui {
                 v(x + 190., 536.),
                 196.,
                 "B",
-                if locked {
+                if !g.run.opening.rune_ready() {
+                    "First orders"
+                } else if locked {
                     "Cold Start"
                 } else if !g.run.free[i] {
                     "Pool closed"
@@ -728,7 +735,15 @@ impl Ui {
         if matches!(self.map.selected, Target::Location(_)) && matches!(target, Target::Location(_)) {
             self.command(c, v(x, 598.), 386., "Enter", "Mark quest site", Action::Mark, true);
         } else {
-            self.command(c, v(x, 598.), 386., "F", "Fast travel", Action::Travel, allowed && !g.danger());
+            self.command(
+                c,
+                v(x, 598.),
+                386.,
+                "F",
+                "Fast travel",
+                Action::Travel,
+                allowed && !g.danger() && !g.run.opening.convoy(),
+            );
         }
         self.command(c, v(x, 652.), 386., "DEL", "Clear waypoint", Action::Clear, g.run.waypoint.is_some());
         if self.touch {

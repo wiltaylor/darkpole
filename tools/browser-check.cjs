@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Optional end-to-end test in an isolated Playwright browser profile.
-// Drive public controls and inspect checkpoints. The optional quest and
-// level runs stage checkpoints in this browser profile's localStorage.
+// Drive public controls and inspect checkpoints. --intro plays a new
+// campaign. Focused tests can import a save into this browser profile.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const playwright = require(require.resolve("playwright", {
@@ -17,6 +17,7 @@ const classes = args.includes("--classes");
 const levels = args.includes("--levels");
 const vehicles = args.includes("--vehicles");
 const network = args.includes("--network");
+const intro = args.includes("--intro");
 const beacon = args.includes("--beacon");
 const firefox = args.includes("--firefox");
 const timeout = 45000;
@@ -43,20 +44,43 @@ async function inWorld(page) {
   await wait(page, () => document.pointerLockElement);
 }
 
+// Preserve coverage of pre-convoy campaigns and the controls at the old
+// spawn. Import only into this isolated page. The intro test starts from
+// a clean slot and never edits localStorage.
+async function oldHearth(page) {
+  const saved = await read(page);
+  assert.equal(saved.opening, "Truck");
+  delete saved.opening;
+  Object.assign(saved, {pos: [0, 70, 2177], seconds: 0, yaw: 0, pitch: 0.055});
+  saved.visited[0] = true;
+  await page.addInitScript(([key, run]) => {
+    if (sessionStorage.getItem("hearth")) return;
+    sessionStorage.setItem("hearth", "1");
+    localStorage.setItem(key, JSON.stringify(run));
+    localStorage.removeItem("darkpole/campaign.bak");
+  }, [key, saved]);
+  await page.reload();
+  await ready(page);
+  return resume(page);
+}
+
 async function resume(page) {
   await page.bringToFront();
   await onScreen(page, "Title");
   let start = [250, 459];
+  let fresh = false;
   await menuClick(page, ...start);
   await page.waitForSelector('canvas:is([data-screen="Classes"],[data-screen="Play"])', {timeout});
   if ((await page.locator("canvas").getAttribute("data-screen")) === "Classes") {
-    await menuClick(page, 312, 386);
+    fresh = true;
+    await menuClick(page, intro ? 1270 : 312, 386);
     await page.waitForTimeout(300);
     assert.equal(await read(page), null);
     start = [800, 755];
     await menuClick(page, ...start);
   }
   await inWorld(page);
+  if (fresh && !intro && !network && !quests && !levels) return oldHearth(page);
   return start.map(n => n * 0.8);
 }
 
@@ -567,7 +591,8 @@ async function main() {
     await ready(page);
     const renderer = await page.locator("canvas").getAttribute("data-renderer");
     assert.ok(["webgpu", "webgl"].includes(renderer));
-    const test = vehicles ? vehicleTest
+    const test = intro ? introTest
+      : vehicles ? vehicleTest
       : levels ? levelTest
       : classes ? classTest
       : quests ? questTest
@@ -633,6 +658,7 @@ async function questTest(page) {
   await play();
   await pause();
   const legacy = await read(page);
+  delete legacy.opening;
   delete legacy.class;
   delete legacy.power;
   delete legacy.stats.revenants;
@@ -865,6 +891,7 @@ async function classTest(page) {
   const initial = await read(page);
   assert.equal(initial.class, "Engineer");
   assert.equal(initial.power.gun, null);
+  await oldHearth(page);
   if (touch) await pack("ability");
   else await page.keyboard.press("y");
   await wait(page, () => !!JSON.parse(localStorage.getItem("darkpole/campaign.json")).power.gun);
@@ -950,6 +977,7 @@ async function classTest(page) {
   await playing();
   const second = await page.evaluate(() => JSON.parse(localStorage.getItem("darkpole/slot-2/campaign.json")));
   assert.equal(second.class, "Marksman");
+  assert.equal(second.opening, "Truck");
   assert.deepEqual(await read(page), preserved);
   console.log("Separate campaigns", preserved.class, second.class);
 }
@@ -963,6 +991,7 @@ async function levelTest(page) {
   await page.keyboard.press("Escape");
   await wait(page, () => !document.pointerLockElement);
   const fresh = await read(page);
+  delete fresh.opening;
   const near = {
     ...fresh, class: "Engineer", pos: [-252, 62.316334, 1848.1], seconds: 120,
     hp: 106, xp: 1039, yaw: 1.75, pitch: -.05, dead: [0, 1, 2, 3, 4],
@@ -1012,3 +1041,169 @@ main().catch(error => {
   console.error(error);
   process.exitCode = 1;
 });
+
+// A fresh Engineer plays the convoy and all four Last Hearth assignments.
+// No staged positions, experience, kills or quest flags. Recheck the
+// position after every leg to account for slower WebGL implementations.
+async function introTest(page) {
+  const pad = name => page.locator('[data-pad="' + name + '"]');
+  const use = () => touch ? pad("use").tap() : page.keyboard.press("e");
+  const session = touch ? await page.context().newCDPSession(page) : null;
+  const finger = (type, x, y) => session.send("Input.dispatchTouchEvent", {
+    type, touchPoints: x === undefined ? [] : [{x, y, id: 1}],
+  });
+  async function move(button, sprint, until) {
+    if (touch) {
+      // Start outside the idle stick to centre it at an exact pixel.
+      const radius = await page.locator("#stick").evaluate(el => el.clientWidth / 2);
+      assert.ok(radius > 0);
+      const d = radius * (sprint ? 1.2 : .75);
+      const [x, y] = {w: [0, -d], s: [0, d], a: [-d, 0], d: [d, 0]}[button];
+      await finger("touchStart", 173, 202);
+      await finger("touchMove", 173 + x, 202 + y);
+    } else {
+      if (sprint) await page.keyboard.down("Shift");
+      await page.keyboard.down(button);
+    }
+    try {
+      return await until();
+    } finally {
+      if (touch) await finger("touchEnd");
+      else {
+        await page.keyboard.up(button);
+        if (sprint) await page.keyboard.up("Shift");
+      }
+    }
+  }
+  const stage = async expected => {
+    await page.waitForFunction(step => {
+      const run = JSON.parse(localStorage.getItem("darkpole/campaign.json"));
+      return run.opening === step || run.opening?.[step] !== undefined;
+    }, expected, {timeout: expected === "Captain" ? 78000 : 43000});
+    const run = await read(page);
+    console.log(expected, run.pos.map(Math.round), run.stats.slain, "slain", run.xp, "XP");
+    return run;
+  };
+  const save = async () => {
+    const old = await read(page);
+    assert.equal(await page.locator("canvas").getAttribute("data-screen"), "Play");
+    await page.keyboard.press("F5");
+    await page.waitForFunction(time => JSON.parse(localStorage.getItem("darkpole/campaign.json")).seconds > time,
+      old.seconds, {timeout: 6500});
+    return read(page);
+  };
+  async function walk(axis, target, margin = .44) {
+    let run = await save();
+    for (let i = 0; i < 10; ++i) {
+      const d = target - run.pos[axis];
+      if (Math.abs(d) < margin) return;
+      const button = axis === 0 ? (d < 0 ? "a" : "d") : d < 0 ? "w" : "s";
+      const speed = 5.62 * (touch ? .75 : 1);
+      await move(button, false, () => page.waitForTimeout(Math.max(60, Math.abs(d) * 1000 / speed)));
+      await page.waitForTimeout(240);
+      run = await save();
+    }
+    assert.fail("Could not approach " + target + " from " + run.pos);
+  }
+  async function visit(x, z, next) {
+    await walk(0, x);
+    await walk(2, z);
+    await use();
+    if (next) await stage(next);
+  }
+  await resume(page);
+  const board = await stage("Truck");
+  assert.equal(board.class, "Engineer");
+  assert.ok(board.pos[2] > 2450 && !board.visited[0]);
+  if (touch) {
+    assert.ok(await pad("pause").isVisible());
+    assert.ok(await pad("fire").isHidden());
+    await finger("touchStart", 108, 160);
+    await finger("touchMove", 152, 160);
+    await finger("touchEnd");
+  } else {
+    await page.mouse.move(690, 578);
+  }
+  await page.waitForTimeout(1150);
+  const mid = await save();
+  assert.ok(mid.pos[2] < board.pos[2]);
+  assert.notEqual(mid.yaw, board.yaw);
+  await page.reload();
+  await ready(page);
+  await resume(page);
+  const resumed = await read(page);
+  assert.equal(resumed.opening, "Truck");
+  assert.ok(resumed.seconds >= mid.seconds);
+  const hit = await stage("Ambush");
+  assert.equal(hit.opening.Ambush.fallen, 0);
+  assert.ok(hit.pos[2] > 2355 && hit.pos[2] < 2375);
+  await page.waitForTimeout(460);
+  if (touch) {
+    await pad("fire").tap();
+    await pad("power").tap();
+  } else {
+    await page.mouse.down();
+    await page.waitForTimeout(615);
+    await page.mouse.up();
+    await page.keyboard.press("y");
+  }
+  const clear = await stage("Escort");
+  assert.equal(clear.stats.slain, 4);
+  assert.ok(clear.mag[0] < board.mag[0] && !clear.visited[0]);
+  assert.ok(clear.power.gun);
+  await move("w", true, () => page.waitForTimeout(4100));
+  const marching = await save();
+  assert.ok(marching.opening.Escort.column < clear.opening.Escort.column - 5);
+  assert.ok(Math.abs(marching.opening.Escort.column + 2160 - marching.pos[2]) < 10);
+  await page.reload();
+  await ready(page);
+  await resume(page);
+  assert.equal((await read(page)).stats.slain, 4);
+  const arrived = await move("w", true, () => stage("Captain"));
+  assert.ok(arrived.visited[0] && arrived.cold_start === "Available");
+  assert.ok(arrived.snowmobiles.every(s => s === "InTown"));
+  await visit(0, 2171.3, "Supplies");
+  await visit(4.5, 2169, "Medic");
+  await walk(2, 2179.1);
+  await visit(-2.6, 2179.1, "Cook");
+  await visit(-5.72, 2166.2, "Broth");
+  await use();
+  await onScreen(page, "Cook");
+  if (touch) await menuClick(page, 628, 482);
+  else await page.keyboard.press("Enter");
+  await inWorld(page);
+  const stew = await stage("Guard");
+  assert.ok(stew.broth > 0 && stew.stats.meals === 1);
+  await walk(0, 0);
+  await walk(2, 2179);
+  await visit(2.48, 2179, "Watch");
+  await walk(0, 0);
+  await walk(2, 2144.2);
+  await visit(-2.12, 2144.2);
+  await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).opening.Watch?.lit === 1);
+  await visit(2.24, 2144.2, "Rune");
+  const orders = await read(page);
+  assert.equal(orders.waypoint, "ColdStart");
+  assert.equal(orders.cold_start, "Available");
+  await walk(0, -.38);
+  await walk(2, 2160.25);
+  for (const state of ["Searching", "Complete"]) {
+    await use();
+    await onScreen(page, "Machinist");
+    if (touch) await menuClick(page, 973, 789);
+    else await page.keyboard.press("Enter");
+    await inWorld(page);
+    assert.equal((await read(page)).cold_start, state);
+    if (state === "Searching") {
+      await walk(2, 2079.4, .63);
+      await use();
+      await wait(page, () => JSON.parse(localStorage.getItem("darkpole/campaign.json")).cold_start === "Recovered");
+      await walk(2, 2160.2);
+    }
+  }
+  const region = await save();
+  assert.equal(region.waypoint, null);
+  assert.ok(region.xp >= 260 && region.scrap >= 25 && !region.free[1]);
+  assert.ok(region.snowmobiles.every(s => s === "InTown"));
+  console.log("Cold Start complete at", region.pos, "after", Math.round(region.seconds), "seconds");
+}

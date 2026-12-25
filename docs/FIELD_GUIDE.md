@@ -4,7 +4,7 @@
 >
 > — Yrsa, captain of Last Hearth
 
-Santa has become a lich. The twelve soul bells call the dead back to their posts. Four wardens hold the seals on his heart. You start behind the walls of Last Hearth, the only city still held by living elves.
+Santa has become a lich. The twelve soul bells call the dead back to their posts. Four wardens hold the seals on his heart. Your truck is headed for Last Hearth, the only city still held by living elves.
 
 ## Touch controls
 
@@ -18,15 +18,39 @@ Play the web version in landscape on a device with a modern 3D graphics driver. 
 - **Shopping** — Tap **Use** at a counter. Tap **Guns** or **Armour**, then tap a row to inspect the item. Drag the model to turn it. For a gun, tap the slot you want. Tap **Buy and equip** to confirm. **Pack → Arsenal → Armour** lets you change suits later.
 - **Navigation** — Tap the folded map. Drag to pan, pinch to zoom and tap to mark a destination. **You** centres the map on the player. **All** restores the world view. The pause button also saves.
 
+## The Last Convoy
+
+Choose your class in a new campaign. Look around with the mouse or swipe anywhere on the screen as you ride in the open truck. Birke is the medic in the red hood. Halvor carries the rifle. You’ll see the south gate ahead of you, at the top of the hill.
+
+![The last convoy on the south road](shots/truck.jpg)
+
+**Survive the ambush.** When the cab takes a hit, you jump clear. Use the wreck for cover. Drop the two thralls rushing you, then pick off the musketeers farther up the road. Hold the right mouse button to aim, fire with the left and reload with **R**. Halvor provides covering fire. The red marks show the raiders still standing.
+
+**Walk the survivors home.** Stay with Birke and Halvor on the road. Move with **W A S D** and hold **Shift** to sprint. They’ll keep up. If you stray from the road, look for their blue markers and return to them. Bring both through the south gate into the courtyard. Fast travel opens once everyone is inside.
+
+![Birke and Halvor passing through Last Hearth’s south gate](shots/gate.jpg)
+
+You can save during the ride, the battle or the walk. If you die on the road, you rejoin the survivors. Enemies you killed stay dead.
+
+## First orders in Last Hearth
+
+Press **J** to see the list of orders and **B** there to put the current step back on your compass. Use **E** or tap **Use** when you reach a gold marker. The convoy and each of the first three jobs below award **25 XP and 10 scrap**.
+
+1. **Field Dressings** — Report to Captain Yrsa beside the bonfire. Open the green supply chest by Ivar’s stall and bring the dressings to Birke by the south gate. The chest also holds 60 scrap. If you opened it early, go straight to Birke after speaking with Yrsa.
+2. **Hot Rations** — Find Edda by the fire. Talk to her, use her cookfire and confirm **Hunters’ broth**. Edda contributes the ingredients. The meal heals you and adds 40 maximum health for eight minutes.
+3. **First Watch** — Speak to Halvor across the street from Birke. Head north and light the two iron braziers in either order. A lit fire stays lit if you save and come back later.
+4. **[Cold Start](#driving-a-snowmobile)** — Talk to Rune at the forge. Find the starter, then return for your pay and access to the motor pools. The compass points you to Briar’s End after the handoff.
+
+![The first watch fire burning beside the road to the north gate](shots/watch_lit.jpg)
+
 ## First sortie
 
-1. Walk to **Yrsa** beside the bonfire. Look toward her and press **E**. Cross the street and use **E** on the supply chest beside Ivar's stall. You now have 90 scrap.
-2. Press **E** at the counter. Buy the Icicle for 85 scrap or switch to **Armour** with **Tab** and buy Courier mail for 80. For a quiet approach, you could spend 50 scrap on a Night shroud for the Vigil instead. Open the arsenal with **I**, highlight the Vigil and press **Tab** to visit the gunsmith.
-3. **M** opens the atlas. The gold diamond points to the next objective. The closest town, Briar's End, is about 440 m away as the crow flies. You can start in any region.
-4. To ride there, [finish Cold Start](#driving-a-snowmobile) and spend Rune's reward on a Rook. Drive through the north gate with **W** and turn northwest with the mouse. Keep the gold route on your radar. Dismount with **E** well short of the enemy. You can also walk there.
-5. Hold **B** and look at the sentries to mark them. Find the red box on the horn post. Shoot the box or sneak close enough to cut the wire with **E**.
-6. Clear the garrison. If someone is hiding, walk to the soul bell and press **E** to reveal the remaining defenders for 24 seconds. Press **E** at the bell once no defenders remain. Its light turns blue, the town resupplies you and fast travel opens.
-7. Find the gold quill near the bell. Speak to Siv, accept **The last shift** and head to Sawtooth Vault. The ledger waits in a gold case. See [Town quests](#town-quests) for the route back.
+1. Press **E** at Ivar’s counter. Buy the Icicle for 85 scrap or switch to **Armour** with **Tab** and buy Courier mail for 80. For a quiet approach, spend 50 scrap on a Night shroud for the Vigil. Open the arsenal with **I**, highlight the Vigil and press **Tab** to visit the gunsmith.
+2. **M** opens the atlas. The gold diamond points to your objective. The closest town, Briar’s End, is about 440 m away. After Cold Start you can liberate towns in any region.
+3. To ride there, spend Rune’s reward on a Rook. Drive through the north gate with **W** and turn northwest with the mouse. Keep the gold route on your radar. Dismount with **E** well short of the enemy. You can also walk there.
+4. Hold **B** and look at the sentries to mark them. Find the red box on the horn post. Shoot the box or sneak close enough to cut the wire with **E**.
+5. Clear the garrison. If someone is hiding, walk to the soul bell and press **E** to reveal the remaining defenders for 24 seconds. Press **E** at the bell once no defenders remain. Its light turns blue, the town resupplies you and fast travel opens.
+6. Find the gold quill near the bell. Speak to Siv, accept **The last shift** and head to Sawtooth Vault. The ledger waits in a gold case. See [Town quests](#town-quests) for the route back.
 
 **F1** opens a seven-page guide during play. Use the arrow keys to change pages. Open **Settings → Controls** with Tab to change bindings or use toggle aim, sprint and crouch.
 
@@ -66,7 +90,7 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 | Shift + W | Sprint on foot or boost a snowmobile. Shift alone dives during a glide. |
 | Ctrl or C | Crouch, slide from a sprint or brake |
 | Space | Jump. In a high fall, tap again to open the glider. Tap once more to close it. |
-| J then B | Track Cold Start, then locate the Last Hearth snowmobile after the quest |
+| J then B | Track the current Last Hearth order, then locate its snowmobile after Cold Start |
 | E by a snowmobile | Hire, remount or park. W drives, S reverses, A/D and the mouse steer. |
 | R while stopped at the original bay | Open the motor pool to replace your current machine |
 | E | Talk, loot, dress game, gather herbs, use a fire, climb a tower or perform the nearby action |
@@ -96,11 +120,11 @@ These are the default physical QWERTY keys. In menus, use the mouse or the arrow
 
 ### Driving a snowmobile
 
-**Cold Start** opens the motor pools. Press **J → B** or select the quest in your journal to track it. The quest is available as soon as you arrive in Last Hearth.
+**Cold Start** is the final order at Last Hearth. Both watch fires must be lit before Rune will offer the job in a new campaign. Press **J → B** or select the quest in your journal to track it.
 
 1. Find **Rune**, the machinist with the gold quill near the forge. Speak with **E** and accept the quest.
 2. Follow the road on foot through the north gate. Look to the left for a courier's overturned machine. Press **E** at the brass starter to salvage it.
-3. Bring the starter back to Rune. You'll earn **25 scrap and 65 XP**. The first motor pool is marked on your compass.
+3. Bring the starter back to Rune. You'll earn **25 scrap and 65 XP**. Press **J → B** to mark the motor pool across the road.
 
 ![Rune offers Cold Start in Last Hearth](shots/cold_start.jpg)
 
@@ -365,6 +389,8 @@ Use **E** at the kill to claim your trophy, 120 scrap and a bonus 185 XP. Trophi
 Slot one lives in the data folder. Slots two and three live in its `slot-2` and `slot-3` subfolders. Each slot uses `campaign.json` and keeps the previous valid save as `campaign.bak`. If loading fails, the game tries the backup. The root folder also stores shared preferences in `options.json` and the last slot number in `last-slot.json`. Copy the whole folder with the game closed to keep a separate backup. Set `DARKPOLE_SAVE_DIR` to choose a different data folder.
 
 A checkpoint preserves your progress, equipment, class, XP, class power and cooldown, deployed sentry, town defenders killed, alarms, discoveries, active food effects, companion selection and Frostguard deployment or cooldown. Loading puts you on a safe surface. Temporary effects, loose loot, ordinary wildlife, wilderness patrols and individual enemies' lost health are rebuilt. After death, return to the nearest safe settlement with your campaign progress intact.
+
+Campaigns saved before The Last Convoy keep their position and Cold Start progress. New Game + begins inside Last Hearth. To play the convoy without overwriting a save, open **Campaigns** and start a new hunter in an empty slot.
 
 Existing hunters keep their saved class. Campaigns that predate classes use Soldier. Your existing XP counts towards levels, class perks and equipment bonuses immediately. In saves from before Cold Start, the old free machines go back to their bays. Speak to Rune to unlock paid transport.
 

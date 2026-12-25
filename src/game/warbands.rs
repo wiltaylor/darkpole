@@ -234,6 +234,9 @@ impl Actor {
     }
 
     pub(super) fn toughness(&self) -> f32 {
+        if matches!(self.group, Group::Ambush(_)) {
+            return 0.68;
+        }
         let rate = if self.kind.boss() {
             0.017
         } else if self.kind.wild() {
@@ -247,6 +250,9 @@ impl Actor {
         self.level.saturating_sub(1) as f32
     }
     pub fn force(&self) -> f32 {
+        if matches!(self.group, Group::Ambush(_)) {
+            return 0.52;
+        }
         (1. + self.steps() * if self.kind.wild() { 0.014 } else { 0.026 }) * self.rank.modifier().sqrt()
     }
     pub fn reward(&self) -> (u32, u32) {

@@ -414,6 +414,9 @@ impl Game {
                     let anchor = self.run.tithes[r].pos.flat();
                     dest = anchor + (dest - anchor).clamp_length_max(44.);
                 }
+                if matches!(a.group, Group::Ambush(_)) {
+                    dest = a.home + (dest - a.home).clamp_length_max(50.);
+                }
                 if let Group::Detail(id, member) = a.group {
                     let leash = if member == 0 {
                         13.

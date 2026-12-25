@@ -18,7 +18,7 @@ fn every_gun_and_coat_tracks_the_wearer_between_workshop_ranks() {
     assert!(g.save_due && g.gain.levels == 1 && g.gain.amount == 260);
     for class in CLASSES {
         for level in [1, 2, 4, 11, 25, 39, 40, 59, 96] {
-            g.run = Run::new(world(), class);
+            g.run = Run::stationed(world(), class);
             g.run.xp = (level - 1) * XP_PER_LEVEL;
             let mut next = g.run.clone();
             next.xp += XP_PER_LEVEL;
@@ -57,7 +57,7 @@ fn every_gun_and_coat_tracks_the_wearer_between_workshop_ranks() {
 }
 
 fn range(class: Class, kind: Kind) -> Game {
-    let mut g = Game::new(world(), Run::new(world(), class));
+    let mut g = Game::new(world(), Run::stationed(world(), class));
     g.motion.shield = 0.;
     let mut actor = Actor::new(kind, Group::Patrol, g.run.pos - Vec3::Z * 12., &mut g.rng);
     actor.yaw = PI;
@@ -165,7 +165,7 @@ fn engineer_scales_ordnance_and_places_one_sentry_with_real_cover_and_xp() {
 #[test]
 fn a_discipline_is_preserved_on_restore_travel_and_new_game_plus() {
     let w = world();
-    let mut g = Game::new(w, Run::new(w, Engineer));
+    let mut g = Game::new(w, Run::stationed(w, Engineer));
     let ranks = g.run.ranks;
     g.run.hp = 47.;
     g.run.mag[0] = 19;

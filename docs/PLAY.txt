@@ -39,19 +39,39 @@ skill point for each of the first 15 levels gained. Your class gains perks
 at levels 5, 12, 25 and 40. Existing hunters keep their class. Campaigns
 from before classes were introduced use Soldier at your saved level.
 
-YOUR FIRST SORTIE
+THE LAST CONVOY
 
-Move with W A S D and look with the mouse. The captain
-beside the fire is Yrsa. Press E to talk to her. The chest beside Ivar's
-shop on your right brings you to 90 scrap. Try Courier mail for 80 scrap
-or an Icicle machine pistol for 85. Head north through the gate.
-Briar's End lies to the northwest in Lanternwood. Watch the Lamp hunter's
-lantern. When it lights up, move sideways to dodge the fan of bolts.
+Look around with the mouse or swipe as the truck heads to Last Hearth.
+You jump clear when the cab is hit. Hold the right mouse button to aim,
+fire with the left and reload with R. Halvor covers you. Kill all four
+raiders, then walk with Birke and Halvor up the road through the south
+gate. Use W A S D to move and Shift to sprint. The elves wait for you.
+If you die, you rejoin them. Raiders you killed stay dead.
 
-Press J then B to track Cold Start. Speak to Rune near the forge. Salvage
-the brass starter from the wreck just left of the road past the north gate.
-Bring it back for 25 scrap, 65 XP and access to the motor pools in Last
-Hearth and liberated towns. Old free machines return to their bays.
+FIRST ORDERS
+
+Press E or tap Use at a gold marker. J then B tracks the current step.
+
+1. Field Dressings. Talk to Captain Yrsa beside the fire. Open the green
+   chest by Ivar's stall. Bring the dressings to Birke in the courtyard.
+2. Hot Rations. Talk to Edda. Use her cookfire and confirm Hunters' broth.
+   Edda supplies the ingredients for this meal.
+3. First Watch. Talk to Halvor. Light the two fires on the road to the
+   north gate in either order.
+4. Cold Start. Accept Rune's quest at the forge. Salvage the brass starter
+   by the wreck left of the road beyond the north gate. Return it to Rune
+   for 25 scrap, 65 XP and access to all friendly motor pools.
+
+The convoy and first three orders each pay 10 scrap and 25 XP. The chest
+holds another 60 scrap. Try Courier mail for 80 scrap or an Icicle machine
+pistol for 85 at Ivar's shop before setting out for Briar's End. Go
+northwest into Lanternwood. When a Lamp hunter lights its lantern, move
+sideways to dodge the fan of bolts.
+
+Saves from before the convoy keep their progress. New Game + starts inside
+Last Hearth. Use an empty campaign slot to play the intro again.
+
+SNOWMOBILES
 
 Use E at the blue snowmobile marker. Preview with 1 to 4 and pay with Enter.
 
@@ -66,6 +86,8 @@ overheating. E parks the machine or remounts it for free. To replace it,
 stop at its original bay and press R. Every new machine costs scrap.
 On a phone, tap Use to ride. Drive with the stick and tap Brake to stop.
 Tap Pool at the original bay to trade up. Park gets you off the machine.
+
+BEYOND LAST HEARTH
 
 Buy guns and armour at Last Hearth or any town you free. Look for the gold
 shop marker, dismount and press E at the counter. Tab switches between guns
@@ -113,7 +135,7 @@ QUICK KEYS
   R / F / Q       Reload / knife / medkit
   G / X / Z       Grenade / meat bait / stone. Hold to aim, release to throw.
   E               Talk, loot, harvest, cook, climb or take down a sentry
-  J then B        Track Cold Start or the Last Hearth snowmobile
+  J then B        Track first orders or the Last Hearth snowmobile
   E / R           Hire or park a snowmobile / replace it at its home bay
   T               Find your first captive, then call or dismiss your ranger
   L               Aim or put away the laser beacon. Left click to call backup.

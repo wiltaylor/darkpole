@@ -146,8 +146,10 @@ impl State {
         let mut canvas = Canvas::new(&gpu, &world);
         canvas.begin(gpu.w, gpu.h);
         let campaigns = save::Campaigns::read(&dir, &world);
-        let game =
-            Game::new(&world, campaigns.current().cloned().unwrap_or_else(|| Run::new(&world, Class::Soldier)));
+        let game = Game::new(
+            &world,
+            campaigns.current().cloned().unwrap_or_else(|| Run::stationed(&world, Class::Soldier)),
+        );
         let ui = Ui::new(campaigns);
         Self {
             gpu,

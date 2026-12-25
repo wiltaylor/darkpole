@@ -20,6 +20,11 @@ pub fn camera(g: &Game, aspect: f32, fov: f32, shake: f32) -> Camera {
         } else {
             g.motion.slide * 0.067
         };
+    if g.run.opening == Opening::Truck {
+        let skid = smooth(IMPACT, IMPACT + 1.69, t) * smooth(DISEMBARK, IMPACT + 1.72, t);
+        cam.roll += skid * -0.112;
+        cam.pitch -= skid * 0.074;
+    }
     let boost = if g.motion.mounted { g.speed() * 0.19 } else { g.motion.sway * 2.5 };
     cam.fov = 2. * (((fov + boost).to_radians() * 0.5).tan() / g.zoom()).atan();
     cam.hurt = g.hurt * 1.53;
@@ -93,6 +98,7 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
     escort(w, g, &mut s);
     super::tithe::draw(&mut s, w, g);
     super::support::draw(&mut s, w, g);
+    super::convoy::draw(&mut s, w, g);
     let eye = cam.eye;
     let t = cam.time;
     let sight = if g.zoom() > 1.8 { SIGHT_RANGE + 2. } else { 318. };
@@ -449,7 +455,10 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         s.moving.tube(p, p + axis * 0.001, r * 0.79, r * 0.81, 6, BLACK);
     }
     for v in &g.traces {
-        if v.color.y > 1. && v.color.z > 1. {
+        if g.run.opening == Opening::Truck {
+            s.moving.tube(v.a, v.b, 0.037, 0.029, 5, EVIL);
+            s.glow(v.b, 1.2, v.color * 0.7);
+        } else if v.color.y > 1. && v.color.z > 1. {
             // Frost rounds and friendly tracers share the beacon's teal.
             s.moving.tube(v.a, v.b, 0.008, 0.016, 4, SOUL);
         } else {
@@ -472,7 +481,9 @@ pub fn play(w: &World, g: &Game, cam: Camera) -> Scene {
         super::classes::sentry(&mut s, gun);
     }
     s.snowfall();
-    weapon::draw(&mut s.gun, g);
+    if g.run.opening != Opening::Truck {
+        weapon::draw(&mut s.gun, g);
+    }
     s
 }
 fn friendly(s: &mut Scene, pos: Vec3, i: usize, resident: Option<super::townsfolk::Resident>) {

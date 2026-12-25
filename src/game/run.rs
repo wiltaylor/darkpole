@@ -68,6 +68,8 @@ pub struct Run {
     #[serde(default)]
     pub cold_start: super::ColdStart,
     #[serde(default)]
+    pub opening: super::Opening,
+    #[serde(default)]
     pub snowmobiles: [super::Snowmobile; TOWNS + 1],
     #[serde(default)]
     pub fleet: [super::Machine; TOWNS + 1],
@@ -151,13 +153,23 @@ impl Run {
     }
     #[cfg(test)]
     pub fn fresh(world: &World) -> Self {
-        Self::new(world, super::Class::Soldier)
+        Self::stationed(world, super::Class::Soldier)
     }
     pub fn new(world: &World, class: super::Class) -> Self {
+        let mut run = Self::stationed(world, class);
+        run.opening = super::Opening::Truck;
+        run.pos = super::Truck::at(world, 0.).passenger(world);
+        run.pitch = -0.11;
+        run.visited[HOME] = false;
+        run
+    }
+    /// Starting loadout for the class preview, veteran campaigns and scene captures.
+    pub fn stationed(world: &World, class: super::Class) -> Self {
         let mut run = Self {
             version: 1,
             quests: Default::default(),
             cold_start: Default::default(),
+            opening: Default::default(),
             snowmobiles: Default::default(),
             fleet: Default::default(),
             hunts: Default::default(),
@@ -212,7 +224,7 @@ impl Run {
         run
     }
     pub fn reprise(&self, w: &World) -> Self {
-        let mut run = Self::new(w, self.class);
+        let mut run = Self::stationed(w, self.class);
         run.veteran = true;
         if self.cold_start.complete() {
             run.cold_start = self.cold_start;
@@ -235,6 +247,7 @@ impl Run {
         self.version == 1
             && self.armour.valid()
             && self.valid_quests(world)
+            && self.valid_opening()
             && self.pos.is_finite()
             && self.pos.flat().abs().max_element() <= LIMIT + 1.
             && self.pos.y.abs() < 4_000.
@@ -293,7 +306,7 @@ impl Run {
                         && p.abs().max_element() <= LIMIT
                 }
                 Some(Waypoint::Location(id)) => id < LOCATIONS,
-                Some(Waypoint::ColdStart) => !self.cold_start.complete(),
+                Some(Waypoint::ColdStart) => self.opening.rune_ready() && !self.cold_start.complete(),
                 Some(Waypoint::Site(i)) => i < SITE_COUNT,
                 Some(Waypoint::Shop(i, p)) => {
                     world.shop(i).is_some_and(|s| self.free[i] && p.distance_squared(s.counter().flat()) < 0.01)
@@ -365,6 +378,9 @@ impl Run {
         guide
     }
     pub fn target(&self) -> Vec2 {
+        if self.guiding_opening() {
+            return self.opening_target();
+        }
         match self.waypoint {
             Some(Waypoint::ColdStart) => self.cold_start.target(),
             Some(Waypoint::Location(id)) => job(id).location.entrance,
@@ -381,7 +397,14 @@ impl Run {
             None => SITES[self.objective()].pos,
         }
     }
+    pub fn location_name(&self) -> &'static str {
+        if self.opening.convoy() { "South road" } else { SITES[closest(self.pos.flat(), |_| true)].name }
+    }
+
     pub fn target_name(&self) -> &'static str {
+        if self.guiding_opening() {
+            return self.opening.title();
+        }
         match self.waypoint {
             Some(Waypoint::Location(id)) => job(id).place,
             Some(Waypoint::Quest(n, _)) => self.quest_title(n),
@@ -486,6 +509,9 @@ impl Run {
         true
     }
     pub fn can_cook(&self, id: usize) -> bool {
+        if self.crew_meal(id) {
+            return true;
+        }
         let recipe = RECIPES[id];
         self.meat >= recipe.meat
             && self.herbs >= recipe.herbs
@@ -495,13 +521,15 @@ impl Run {
                 _ => true,
             }
     }
-    pub fn cook(&mut self, id: usize) -> bool {
+    pub(super) fn cook(&mut self, id: usize) -> bool {
         if !self.can_cook(id) {
             return false;
         }
         let recipe = RECIPES[id];
-        self.meat -= recipe.meat;
-        self.herbs -= recipe.herbs;
+        if !self.crew_meal(id) {
+            self.meat -= recipe.meat;
+            self.herbs -= recipe.herbs;
+        }
         let duration = if self.trophy(1) { 1.5 } else { 1. };
         match id {
             0 => {

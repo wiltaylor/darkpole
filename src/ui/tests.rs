@@ -24,6 +24,11 @@ impl Harness {
         assert_eq!(self.ui.page, Play);
         assert_eq!(self.game.run.class(), Class::Soldier);
     }
+    // Exercise town menus on the existing, pre-convoy checkpoint format.
+    fn at_hearth(&mut self) {
+        self.start();
+        self.game = Game::new(test_world(), Run::fresh(test_world()));
+    }
     fn press(&mut self, key: Key) {
         let keys = [key].into_iter().collect();
         self.input(Commands { keys, ..Commands::default() });
@@ -74,7 +79,7 @@ fn title_help_controls_and_campaign_confirmation() {
     assert_eq!(h.ui.guide_tab, 1);
     h.press(Key::F1);
     assert_eq!(h.ui.page, Title);
-    h.start();
+    h.at_hearth();
     assert_eq!(h.ui.page, Play);
     assert!(h.ui.in_game && h.ui.save_requested);
     h.ui.campaigns.slots[0].run = Some(h.game.run.clone());
@@ -106,7 +111,7 @@ fn title_help_controls_and_campaign_confirmation() {
 #[test]
 fn settings_pause_and_hotkeys() {
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.press(Key::Escape);
     for _ in 0..4 {
         h.press(Key::KeyS);
@@ -156,7 +161,7 @@ fn settings_pause_and_hotkeys() {
 fn map_selection_drag_and_fast_travel_rules() {
     let mut h = Harness::new();
     let project = |p: Vec2| v(744., 483.) + p * (658. / (2. * LIMIT));
-    h.start();
+    h.at_hearth();
     h.press(Key::KeyM);
     h.point(project(SITES[5].pos), true, false, false);
     assert_eq!(h.game.run.waypoint, Some(Waypoint::Site(5)));
@@ -196,7 +201,7 @@ fn map_selection_drag_and_fast_travel_rules() {
 fn archive_tracks_each_town_and_marks_missing_letters() {
     let mut h = Harness::new();
     let w = test_world();
-    h.start();
+    h.at_hearth();
     h.press(Key::KeyJ);
     assert!(!h.ui.archive);
     h.press(Key::Tab);
@@ -240,7 +245,7 @@ fn archive_tracks_each_town_and_marks_missing_letters() {
 fn new_game_plus_is_optional_preserves_the_arsenal_and_restores_the_war() {
     let mut h = Harness::new();
     let w = test_world();
-    h.game.run = Run::new(w, Class::Marksman);
+    h.game.run = Run::stationed(w, Class::Marksman);
     h.game.run.free.fill(true);
     h.game.run.ranks[11] = 3;
     h.game.run.slots[0] = 11;
@@ -289,7 +294,7 @@ fn new_game_plus_is_optional_preserves_the_arsenal_and_restores_the_war() {
 #[test]
 fn atlas_tracks_moving_tithe_sleds_without_allowing_fast_travel() {
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.press(Key::KeyM);
     for r in 0..4 {
         let p = h.game.run.tithes[r].pos.flat();
@@ -373,7 +378,7 @@ fn beacon_can_be_rebound_and_both_columns_wrap_after_the_extra_row() {
 #[test]
 fn inspecting_and_rotating_costs_nothing_and_crafting_preserves_slot() {
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.press(Key::KeyI);
     h.press(Key::Digit4);
     h.press(Key::Tab);
@@ -465,7 +470,7 @@ fn campaign_picker_switches_only_on_commit_and_never_autoloads_a_broken_slot() {
 fn old_hunt_tracks_each_new_sign_and_can_be_abandoned_and_resumed() {
     let mut h = Harness::new();
     let w = test_world();
-    h.start();
+    h.at_hearth();
     for key in [Key::KeyJ, Key::KeyH, Key::KeyW] {
         h.press(key);
     }
@@ -500,7 +505,7 @@ fn lookout_atlas_travel_requires_a_climb_and_returns_to_the_launch_deck() {
     let w = test_world();
     let id = w.points.iter().position(|pt| pt.kind == PointKind::Ladder).unwrap();
     let ladder = w.points[id];
-    h.start();
+    h.at_hearth();
     h.press(Key::KeyM);
     h.press(Key::KeyC);
     let pixel = v(744., 483.) + (ladder.pos.flat() - h.game.run.pos.flat()) * (5. * 658. / (LIMIT * 2.));
@@ -529,7 +534,7 @@ fn lookout_atlas_travel_requires_a_climb_and_returns_to_the_launch_deck() {
 #[test]
 fn trade_requires_confirmation_and_the_armour_menu_only_changes_owned_suits() {
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.game.run.scrap = 950;
     h.visit_ivar();
     let w = test_world();
@@ -594,7 +599,7 @@ fn locating_a_shop_marks_a_free_counter_without_travelling_or_buying() {
     let mut h = Harness::new();
     let w = test_world();
     let marker = |site| Some(Waypoint::Shop(site, w.shop(site).unwrap().counter().flat()));
-    h.start();
+    h.at_hearth();
     let origin = h.game.run.pos;
     for key in [Key::KeyI, Key::KeyF] {
         h.press(key);
@@ -627,7 +632,7 @@ fn locating_a_shop_marks_a_free_counter_without_travelling_or_buying() {
 #[test]
 fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.game.run.scrap = 950;
     h.visit_ivar();
     let keys = [Key::KeyS, Key::KeyE].into_iter().collect();
@@ -649,7 +654,7 @@ fn browsing_stock_and_confirming_in_one_frame_cannot_spend_scrap() {
 fn towns_offer_jobs_in_person_and_journal_tracks_without_accepting() {
     let w = test_world();
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.press(Key::KeyJ);
     h.press(Key::KeyQ);
     assert_eq!(h.ui.page, Quests);
@@ -697,7 +702,7 @@ fn towns_offer_jobs_in_person_and_journal_tracks_without_accepting() {
 fn atlas_can_cycle_all_quest_sites_and_only_travel_to_havens() {
     let w = test_world();
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     let pos = h.game.run.pos;
     h.press(Key::KeyM);
     h.press(Key::KeyV);
@@ -727,7 +732,7 @@ fn atlas_can_cycle_all_quest_sites_and_only_travel_to_havens() {
 fn journal_and_atlas_track_rune_before_unlock_and_only_mark_free_motor_pools_after() {
     let w = test_world();
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     for hotkey in [Key::KeyJ, Key::KeyM] {
         h.game.run.waypoint = Some(Waypoint::Site(HOME));
         h.press(hotkey);
@@ -750,7 +755,7 @@ fn journal_and_atlas_track_rune_before_unlock_and_only_mark_free_motor_pools_aft
 fn motor_pool_requires_explicit_payment_and_permits_exchange_only_at_the_home_bay() {
     let w = test_world();
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     h.game.run.cold_start = ColdStart::Complete;
     h.game.run.scrap = 200;
     let bay = w.motor_pools[0];
@@ -814,7 +819,7 @@ fn motor_pool_requires_explicit_payment_and_permits_exchange_only_at_the_home_ba
 fn the_atlas_can_locate_each_snowmobile_even_after_parking_outside_a_vault() {
     let w = test_world();
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     let start = h.game.run.pos;
     h.game.run.cold_start = ColdStart::Complete;
     for m in &w.motor_pools {
@@ -875,6 +880,9 @@ fn a_fresh_campaign_requires_an_explicit_class_and_a_separate_commit() {
         assert!(h.ui.save_requested && h.ui.in_game);
         assert_eq!(h.ui.page, Play);
         assert_eq!(h.game.run.class(), CLASSES[i]);
+        assert_eq!(h.game.run.opening, Opening::Truck);
+        assert_eq!(h.game.site, None);
+        assert!(h.game.run.valid(test_world()));
         assert_eq!(h.game.run.gun().scoped(), CLASSES[i] == Class::Marksman);
     }
 }
@@ -917,7 +925,7 @@ fn progression_is_read_only_including_in_town_and_continue_preserves_class() {
 #[test]
 fn atlas_browses_the_selected_biome_and_marks_its_town_without_travel() {
     let mut h = Harness::new();
-    h.start();
+    h.at_hearth();
     let start = h.game.run.pos;
     h.game.run.waypoint = Some(Waypoint::Site(Biome::Glassfall.seat()));
     h.press(Key::KeyM);
@@ -949,7 +957,7 @@ fn atlas_browses_the_selected_biome_and_marks_its_town_without_travel() {
 fn a_second_hunter_can_start_in_another_class_without_touching_slot_one() {
     for replace in [false, true] {
         let mut h = Harness::new();
-        h.game.run = Run::new(test_world(), Class::Marksman);
+        h.game.run = Run::stationed(test_world(), Class::Marksman);
         h.game.run.xp = 4217;
         h.ui.campaigns.slots[0].run = Some(h.game.run.clone());
         h.press(Key::ArrowDown);
@@ -988,4 +996,69 @@ fn a_second_hunter_can_start_in_another_class_without_touching_slot_one() {
         assert_eq!(h.game.run.xp, 0);
         assert!(h.ui.save_requested);
     }
+}
+
+#[test]
+fn the_atlas_cannot_skip_the_convoy_and_b_tracks_the_current_order() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.start();
+    assert_eq!(h.game.run.opening, Opening::Truck);
+    for phase in [Opening::Truck, Opening::Ambush { fallen: 1 }, Opening::Escort { column: 143. }] {
+        h.game.run.opening = phase;
+        h.game.run.waypoint = Some(Waypoint::Site(HOME));
+        let before = h.game.run.pos;
+        h.press(Key::KeyM);
+        h.press(Key::KeyF);
+        assert_eq!(h.ui.page, Map);
+        assert_eq!(h.game.run.pos, before);
+        assert_eq!(h.game.run.opening, phase);
+        h.press(Key::KeyB);
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.game.run.waypoint, None);
+        assert!(h.game.run.guiding_opening());
+    }
+    h.game.run.opening = Opening::Captain;
+    h.game.run.waypoint = Some(Waypoint::Site(HOME));
+    h.press(Key::KeyM);
+    h.press(Key::KeyF);
+    assert_eq!(h.ui.page, Play);
+    assert_eq!(h.game.site, Some(HOME));
+    for phase in [Opening::Captain, Opening::Supplies, Opening::Broth, Opening::Watch { lit: 2 }, Opening::Rune]
+    {
+        h.game.run.opening = phase;
+        h.game.run.waypoint = Some(Waypoint::Site(1));
+        h.press(Key::KeyJ);
+        assert_eq!(h.ui.page, Journal);
+        h.press(Key::KeyB);
+        assert_eq!(h.ui.page, Play);
+        assert_eq!(h.game.run.target(), h.game.run.opening_target());
+        assert_eq!(h.game.run.waypoint, (phase == Opening::Rune).then_some(Waypoint::ColdStart));
+        assert!(h.game.run.valid(w));
+    }
+}
+
+#[test]
+fn hot_rations_preselects_the_free_recipe_and_waits_for_confirmation() {
+    let w = test_world();
+    let mut h = Harness::new();
+    h.at_hearth();
+    h.game.run.opening = Opening::Broth;
+    h.game.run.herbs = 0;
+    h.game.run.meat = 0;
+    let pot = SITES[HOME].pos + POT_OFFSET;
+    h.game.travel(w, pot + v(1.7, 0.), false);
+    h.game.run.yaw = bearing(pot - h.game.run.pos.flat());
+    for key in [Key::Escape, Key::Enter] {
+        h.game.update_interactions(w, true);
+        h.ui.signal(&mut h.game);
+        assert_eq!(h.ui.page, Cook);
+        assert_eq!(h.ui.selected, BROTH);
+        assert_eq!(h.game.run.opening, Opening::Broth);
+        h.press(key);
+        assert_eq!(h.ui.page, Play);
+    }
+    assert_eq!(h.game.run.opening, Opening::Guard);
+    assert_eq!(h.game.run.stats.meals, 1);
+    assert!(h.game.run.valid(w));
 }

@@ -68,7 +68,13 @@ impl Ambience {
             } else {
                 g.storm
             },
-            rev: if g.motion.mounted && playing { 0.22 + g.speed() * 0.016 } else { 0. },
+            rev: if playing && g.run.opening == crate::game::Opening::Truck {
+                0.52 * crate::math::smooth(crate::game::IMPACT + 0.5, crate::game::IMPACT, g.run.seconds)
+            } else if g.motion.mounted && playing {
+                0.22 + g.speed() * 0.016
+            } else {
+                0.
+            },
             danger: if g.danger() && playing { 1. } else { 0. },
             fire,
         }

@@ -186,6 +186,9 @@ impl Game {
         if matches!(group, Group::Guard(_) | Group::Reserve(_)) {
             self.run.dead.insert(id);
         }
+        if let Group::Ambush(index) = group {
+            self.raider_down(index);
+        }
         if let Group::Escort(r, j) = group {
             self.escort_fell(r, j);
         }

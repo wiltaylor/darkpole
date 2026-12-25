@@ -184,6 +184,15 @@ impl Terrain {
         }
         Self { samples, roads }
     }
+    pub(super) fn supply_road(&mut self) {
+        let home = SITES[HOME].pos;
+        samples_within(home + vec2(0., 213.), 162., |idx, p| {
+            let q = p - home;
+            let dist = q.distance(vec2(0., q.y.clamp(62., 345.)));
+            let s = &mut self.samples[idx];
+            s.road = s.road.max(1. - smooth(2.5, 7.5, dist));
+        });
+    }
     /// Cut level foundations before props, colliders or spawns are added.
     pub fn foundation(&mut self, center: Vec2, radius: f32) {
         let altitude = self.height(center);

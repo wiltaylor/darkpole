@@ -89,6 +89,14 @@ The 16 cues in `assets/signals/` were generated with Sound, edited for timing an
 
 `src/game/progression.rs` derives the hunter's level and perks from campaign XP. `Run::issued` applies the class to the base weapon, `Run::fitted` adds progression, weapon rank and kit, and `Run::armour_stats` computes health and protection. Use those methods for previews and combat. Class, power timers and a deployed sentry are checkpointed. Saves that predate classes default to Soldier. Old key layouts retain bindings when the vehicle shortcut is removed.
 
+### The Last Convoy and first orders
+
+`Run::new` starts on the south road after class selection. `Run::stationed` initializes the preview, New Game + and checkpoints from before the convoy. The saved `Opening` phase in `src/game/opening.rs` drives the journal, compass, map, dialogue, crew positions and interaction prompts. A missing phase defaults to `Stationed` so earlier campaigns keep their progress and access to Rune.
+
+`src/game/opening/convoy.rs` computes the moving chassis and passenger position from campaign time. The ride, scripted attack, combat and escort share the same world. Four ambushers spawn after the regular population. A bit per fallen raider preserves kills across checkpoints and deaths. During the walk, the saved column position keeps both crew members on the approach to the south gate. Normal encounters and fast travel resume inside the fortress. The renderer in `src/render/convoy.rs` shares the truck transform, crew offsets and watch fire state with the simulation.
+
+Field Dressings uses the original supply chest’s persistent ID. Hot Rations uses the regular cooking menu with a one-meal allowance at Edda’s fire. The two watch fires can be lit in either order. After both burn, the journal tracks Cold Start. Completing it restores the regional campaign objective and opens the motor pools.
+
 ### Town quests and vehicles
 
 Each entry in `src/world/quests.rs` has four orders and a rallying speech. A stable location ID combines the town number and the order's position. `src/game/quests.rs` records the current stage and the destination chosen for the fifth order. Defeated guards and used objects persist independently of acceptance. Append points after generating the original world so old saves still reference the right objects.
@@ -109,7 +117,8 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo clippy --locked --target wasm32-unknown-unknown --bin darkpole -- -D warnings
 cargo test --locked
 cargo test --release --locked
-cargo test --release --locked journey_from_the_fortress_to_the_throne -- --nocapture
+cargo test --release --locked game::tests::opening
+cargo test --release --locked journey_from_the_convoy_to_the_throne -- --nocapture
 cargo test --release --locked from_first_tracks_to_a_trophy -- --nocapture
 cargo test --release --locked lookout
 cargo test --release --locked trade
@@ -120,7 +129,7 @@ cargo test --release --locked world::biomes
 
 The ordinary test suite needs no GPU, audio device or window. The progression test checks all 24 region orders, including the conditions that keep the final boss sealed. The hunting test begins at each trailhead with the starting rifle and follows the tracks through the harvest.
 
-The journey test runs the campaign twice per class. It uses an automated navigator with knowledge of the world and the game's movement, combat and interaction controls. The navigator walks to Rune, retrieves the starter and pays for transport at free settlements. The first run uses only the issued rifle and leaves skill points unspent. The Soldier also leaves Rally unused. After victory, the test spends the earned scrap at Ivar's shop, learns the skill tree and starts New Game +. The navigator can die and respawn. These tests do not predict human completion times.
+The journey test runs the campaign twice per class. It uses an automated navigator with knowledge of the world and the game's movement, combat and interaction controls. In a fresh campaign the navigator fights off the raiders, accompanies the two survivors, delivers the dressings, prepares broth and lights both fires. It visits Rune, retrieves the starter and pays for transport at free settlements. The first run uses only the issued rifle and leaves skill points unspent. The Soldier also leaves Rally unused. After victory, the test spends the earned scrap at Ivar's shop, learns the skill tree and starts New Game +. The navigator can die and respawn. These tests do not predict human completion times.
 
 ### Browser verification
 
@@ -137,6 +146,9 @@ node tools/browser-check.cjs --headed --shop
 node tools/browser-check.cjs --headed --shop --touch
 node tools/browser-check.cjs --headed --quests
 node tools/browser-check.cjs --headed --quests --touch
+node tools/browser-check.cjs --headed --intro
+node tools/browser-check.cjs --headed --intro --touch
+node tools/browser-check.cjs --headed --intro --firefox
 node tools/browser-check.cjs --headed --classes
 node tools/browser-check.cjs --headed --classes --touch
 node tools/browser-check.cjs --headed --classes --firefox
@@ -151,6 +163,8 @@ node tools/browser-check.cjs --headed --levels --touch
 Pass a full URL as an additional argument to exercise a deployed build. Each run creates its own temporary browser profile. The desktop check moves, turns, shoots, opens the atlas, saves and reloads. It then damages its own primary checkpoint and verifies recovery of the previous one. The touch check uses Chromium's two-finger input emulation, opens the atlas and checks that rotating to portrait pauses play. Run without `--headed` on a machine that supports 3D rendering in a headless browser. Set `BROWSER_EXE` to select a compatible browser binary.
 
 The touch check also opens the pack, cancels the beacon and calls the Frostguard. The optional `--beacon` check runs a complete deployment in real time. It reloads the game during both the deployment and the cooldown, then calls a second team when the beacon recharges. Keep the browser focused for about three minutes.
+
+`--intro` begins in a clean slot, picks Engineer and uses public controls through Cold Start. It looks around on the truck, reloads the moving checkpoint, fights with the rifle and sentry, reloads on foot, and walks to every interaction. It checks both escorts’ progress, the paid transport unlock and the handoff to the town campaign. The touch variant uses a simulated swipe, touch actions and the on-screen stick for every walk and sprint. It uses F5 to sample the campaign between moves. The desktop, class, shop, beacon and vehicle checks import a pre-convoy save in their own temporary profiles to begin inside Last Hearth.
 
 `--shop` walks from spawn to the chest, collects the scrap and trades with Ivar. The desktop version previews a suit, buys Courier mail and changes armour in the field. With `--touch`, it walks with keyboard input, taps Use, buys the Icicle for slot three and attempts an unaffordable second purchase. Both check the checkpoint after a reload.
 
@@ -172,6 +186,7 @@ To exercise graphics and shaders on a machine with a GPU backend, run the follow
 
 ```sh
 cargo run --release --locked -- --capture captures/check --size 1920x1080 --scene title,fortress,legion,bench,atlas,kilnjaw,spoor,king
+cargo run --release --locked -- --capture captures/convoy --scene truck,volley,crash,skid,bail,landing,raiders,truck_wreck,escort,gate,report,dressings,medic,rations,first_watch,first_orders,watch_lit,convoy_handoff
 cargo run --release --locked -- --capture captures/flight --scene wind,wind_map,launch,dive,court,basilica,vespers,choir,crown
 cargo run --release --locked -- --capture captures/frostguard --scene beacon,blocked,snowmobile,dismount,frostguard,withdraw,cooldown
 cargo run --release --locked -- --capture captures/shops --scene stall,counter,shut,trader,shop,courier,veil,gunner,warden_mail,armour,outfit,trade_map

@@ -70,7 +70,7 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
   const toggled = new Set();
   const menu = () => Array.from(pointers.values()).filter(p => p.action === "menu");
   const radius = () => stick.clientWidth * .5;
-  let screen, pinch, powerRow, mountedGuns;
+  let screen, pinch, powerRow, mountedGuns, passenger;
   function setLatch(name, active) {
     if (active) toggled.add(name);
     else toggled.delete(name);
@@ -91,6 +91,11 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
     game.button(0, false);
   }
   function sync(page) {
+    if (passenger !== game.passenger) {
+      passenger = game.passenger;
+      field.classList.toggle("passenger", passenger);
+      reset();
+    }
     const guns = game.mounted_guns;
     const driving = guns !== undefined;
     if (mountedGuns !== guns) {
@@ -138,7 +143,7 @@ export function attachPad(game, canvas, {unlockAudio, fullscreen, setCursor}) {
     let action = button?.dataset.pad;
     if (!action) {
       if (!game.playing) action = "menu";
-      else if (x < innerWidth * .38 && !Array.from(pointers.values()).some(p => p.action === "walk")) action = "walk";
+      else if (!passenger && x < innerWidth * .38 && !Array.from(pointers.values()).some(p => p.action === "walk")) action = "walk";
       else action = "look";
     }
     (button || canvas).setPointerCapture(e.pointerId);

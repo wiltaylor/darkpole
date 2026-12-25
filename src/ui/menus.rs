@@ -109,7 +109,7 @@ impl Ui {
                     &format!(
                         "Slot {}     /     {}     /     {} min{}",
                         self.campaigns.active + 1,
-                        SITES[closest(g.run.pos.flat(), |_| true)].name,
+                        g.run.location_name(),
                         g.run.seconds as u32 / 60,
                         if self.campaigns.slots[self.campaigns.active].damaged {
                             "     /     Backup"
@@ -152,6 +152,12 @@ impl Ui {
                     "Dawn returns",
                     "For the first time in a century, the bells belong to the living.".into(),
                     &["Return to the Pole", "Title screen"],
+                ),
+                Dead if g.run.opening.convoy() => (
+                    "THE SOUTH ROAD",
+                    "You fell",
+                    format!("{}     /     Return to the survivors. Defeated attackers stay down.", g.note),
+                    &["Rejoin the convoy", "Title screen"],
                 ),
                 _ => (
                     "THE WINTER CLAIMS ANOTHER",
@@ -597,22 +603,54 @@ impl Ui {
     }
     pub(super) fn journal(&mut self, c: &mut Canvas, w: &World, g: &Game, b: &crate::controls::Bindings) {
         let stats = &g.run.stats;
-        c.label(91., 177., "THE LONGEST NIGHT", 17., GOLD);
-        c.heading(
-            91.,
-            237.,
-            if g.run.free[CITADEL] { "A new dawn" } else { "Break the four seals" },
-            34.,
-            IVORY,
-        );
-        if g.run.free[CITADEL] {
-            c.wrapped(91.,300.,"The heart of the lich has shattered. Living elves keep the roads. Search the halls for lost letters, free the remaining prisoners and hunt under the sun.",23.,587.,SILVER);
-            c.wrapped(91.,397.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over class, XP, gear and skills.",22.,586.,SILVER);
+        if g.run.on_orders() {
+            c.label(91., 177., "LAST HEARTH     /     FIRST ORDERS", 17., GOLD);
+            c.heading(91., 237., g.run.opening.title(), 34., IVORY);
+            let now = g.run.opening.order();
+            for (index, title) in ORDERS.iter().enumerate() {
+                let y = 289. + index as f32 * 39.;
+                let (status, tint) = if index < now {
+                    ("Complete", TEAL)
+                } else if index == now {
+                    ("In progress", GOLD)
+                } else {
+                    ("Pending", GREY)
+                };
+                c.icon(
+                    if index == now {
+                        Glyph::Quill
+                    } else if index < now {
+                        Glyph::Star
+                    } else {
+                        Glyph::Lock
+                    },
+                    v(106., y),
+                    11.,
+                    tint,
+                );
+                c.bold(137., y, title, 22., if index == now { IVORY } else { tint });
+                c.right(657., y, status, 20., tint);
+            }
         } else {
-            c.wrapped(91.,300.,"Santa returned as a lich and bound the elves of the North Pole to twelve soul bells. His four wardens guard the road to the Crown of Midnight.",23.,587.,SILVER);
-            c.wrapped(91.,397.,"Cut each alarm before the horn sounds. Kill the garrison, then sever the bell at the centre. Three freed towns expose a warden.",22.,586.,SILVER);
+            c.label(91., 177., "THE LONGEST NIGHT", 17., GOLD);
+            c.heading(
+                91.,
+                237.,
+                if g.run.free[CITADEL] { "A new dawn" } else { "Break the four seals" },
+                34.,
+                IVORY,
+            );
+            if g.run.free[CITADEL] {
+                c.wrapped(91.,300.,"The heart of the lich has shattered. Living elves keep the roads. Search the halls for lost letters, free the remaining prisoners and hunt under the sun.",23.,587.,SILVER);
+                c.wrapped(91.,397.,"Choose Campaigns at the title screen. Start New Game + in an empty slot to keep this world and carry over class, XP, gear and skills.",22.,586.,SILVER);
+            } else {
+                c.wrapped(91.,300.,"Santa returned as a lich and bound the elves of the North Pole to twelve soul bells. His four wardens guard the road to the Crown of Midnight.",23.,587.,SILVER);
+                c.wrapped(91.,397.,"Cut each alarm before the horn sounds. Kill the garrison, then sever the bell at the centre. Three freed towns expose a warden.",22.,586.,SILVER);
+            }
         }
-        let label = if g.run.driving_from(w, HOME) {
+        let label = if g.run.on_orders() {
+            format!("Track    /    {}", g.run.order_goal())
+        } else if g.run.driving_from(w, HOME) {
             "Mark Last Hearth motor pool".to_string()
         } else if g.run.cold_start.complete() {
             "Mark Last Hearth snowmobile".to_string()
@@ -722,13 +760,12 @@ impl Ui {
                 _ => recipe.effect,
             };
             c.text(257., y + 37., effect, 21., if can { SILVER } else { GREY });
-            c.right(
-                1398.,
-                y + 17.,
-                &format!("{} meat     /     {} redwort", recipe.meat, recipe.herbs),
-                22.,
-                if can { GOLD } else { GREY },
-            );
+            let cost = if g.run.crew_meal(i) {
+                "Hot Rations    /    Edda's ingredients".to_owned()
+            } else {
+                format!("{} meat     /     {} redwort", recipe.meat, recipe.herbs)
+            };
+            c.right(1398., y + 17., &cost, 22., if can { GOLD } else { GREY });
             c.edge(168., y + 65., 1271., alpha(FAINT, 0.58));
         }
         c.right(
@@ -837,7 +874,7 @@ impl Ui {
                 [
                     (
                         "Last Hearth",
-                        "Take the green supply chest. Speak to Rune near the forge and complete Cold Start to unlock snowmobiles. Track the quest from your journal.",
+                        "Repel the ambush and escort both elves through the south gate. Follow Yrsa's orders through Cold Start. Track the next step in the journal.",
                     ),
                     (
                         "The four regions",

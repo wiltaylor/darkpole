@@ -197,6 +197,7 @@ impl Kind {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Group {
+    Ambush(usize),
     Guard(usize),
     Escort(usize, usize),
     Road(usize),
@@ -548,5 +549,6 @@ pub fn populate(world: &World, run: &Run) -> Vec<Actor> {
             result.push(a);
         }
     }
+    run.add_raiders(world, &mut result, &mut rng);
     result
 }

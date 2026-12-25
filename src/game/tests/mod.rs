@@ -5,6 +5,7 @@ mod campaign;
 mod fittings;
 mod legends;
 mod levels;
+mod opening;
 mod quests;
 mod snowmobile;
 mod stealth;

@@ -20,7 +20,7 @@ stage_docs() {
     local folder=$1 triple=$2
     mkdir -p "$folder/notices" "$folder/shots"
     cp docs/{PLAY.txt,FIELD_GUIDE.md} "$folder"
-    cp docs/shots/{marksman,cold_start,reaver,foe_leviathan,counter,town_quests,coal_gate}.jpg "$folder/shots/"
+    cp docs/shots/{truck,gate,watch_lit,marksman,cold_start,reaver,foe_leviathan,counter,town_quests,coal_gate}.jpg "$folder/shots/"
     cp assets/fonts/*-OFL.txt "$folder/notices"
     if [[ -f "$rust_docs/COPYRIGHT-library.html" ]]; then
         cp "$rust_docs/COPYRIGHT-library.html" "$folder/notices/rust-standard-library.html"

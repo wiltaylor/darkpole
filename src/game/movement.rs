@@ -66,7 +66,7 @@ impl Game {
                 m.slide = 0.;
             } else if m.gliding {
                 m.gliding = false;
-            } else if self.run.pos.y > w.height(p) + 2.65 {
+            } else if !self.run.opening.convoy() && self.run.pos.y > w.height(p) + 2.65 {
                 m.gliding = true;
             }
         }
@@ -135,7 +135,7 @@ impl Game {
         let mut foot = self.run.pos.y;
         let mut impact = 0.;
         for _ in 0..steps {
-            let next = q + displacement / steps as f32;
+            let next = self.run.convoy_limit(q + displacement / steps as f32);
             let mut slid = w.slide(next, foot, r);
             if self.dungeon.is_none() {
                 let adjusted = self.run.avoid_machines(w, slid, foot, r);

@@ -70,6 +70,24 @@ pub fn capture(
         ("sign2", Page::Play),
         ("spoor", Page::Play),
         ("quarry_map", Page::Map),
+        ("truck", Page::Play),
+        ("volley", Page::Play),
+        ("crash", Page::Play),
+        ("skid", Page::Play),
+        ("bail", Page::Play),
+        ("landing", Page::Play),
+        ("raiders", Page::Play),
+        ("truck_wreck", Page::Play),
+        ("escort", Page::Play),
+        ("gate", Page::Play),
+        ("report", Page::Play),
+        ("dressings", Page::Play),
+        ("medic", Page::Play),
+        ("rations", Page::Cook),
+        ("first_watch", Page::Play),
+        ("first_orders", Page::Journal),
+        ("watch_lit", Page::Play),
+        ("convoy_handoff", Page::Play),
         ("fortress", Page::Play),
         ("stall", Page::Play),
         ("counter", Page::Play),
@@ -262,7 +280,7 @@ pub fn capture(
             "marksman" | "scoped_vigil" | "dead_calm" | "progression" => Class::Marksman,
             _ => Class::Soldier,
         };
-        let mut g = Game::new(&world, Run::new(&world, class));
+        let mut g = Game::new(&world, Run::stationed(&world, class));
         let mut ui = Ui::new(Default::default());
         ui.time = 6.;
         ui.in_game = !matches!(page, Page::Title | Page::Classes | Page::Campaigns);
@@ -274,6 +292,60 @@ pub fn capture(
             g.run.equip(id, 0);
         }
         match name {
+            "truck" | "volley" | "crash" | "skid" | "bail" | "landing" | "raiders" => {
+                g = Game::new(&world, Run::new(&world, class));
+                let duration = match name {
+                    "truck" => 2.1,
+                    "volley" => 5.25,
+                    "crash" => 6.72,
+                    "skid" => 7.64,
+                    "bail" => 8.19,
+                    "landing" => 8.56,
+                    _ => DISEMBARK + 0.59,
+                };
+                for _ in 0..(duration * 100.) as usize {
+                    g.update(&world, Controls::default(), 0.01);
+                }
+            }
+            "truck_wreck" | "escort" | "gate" | "report" | "dressings" | "medic" | "rations"
+            | "first_watch" | "first_orders" | "watch_lit" | "convoy_handoff" => {
+                use Opening::*;
+                let (phase, at, to, pitch) = match name {
+                    "truck_wreck" => (Escort { column: 205. }, vec2(3.7, 212.), LORRY_OFFSET, -0.066),
+                    "escort" => (Escort { column: 176. }, vec2(0., 179.), vec2(0., 47.), 0.066),
+                    "gate" => (Escort { column: 60. }, vec2(0., 63.), vec2(0., 47.), 0.045),
+                    "report" => (Captain, vec2(0., 17.), CAPTAIN_OFFSET, -0.076),
+                    "dressings" => (Supplies, vec2(-0.5, 10.), SUPPLIES_OFFSET, -0.159),
+                    "medic" => (Medic, vec2(1., 14.), Medic.crew_offset(0), -0.144),
+                    "rations" => (Broth, vec2(-2., 5.7), POT_OFFSET, -0.36),
+                    "first_watch" => (Watch { lit: 0 }, vec2(-0.14, -9.), vec2(0., -17.), -0.094),
+                    "convoy_handoff" => (Rune, vec2(0., -1.), vec2(0., -18.), -0.05),
+                    _ => (Watch { lit: 1 }, vec2(0., -12.), vec2(0., -17.), -0.086),
+                };
+                g.run.opening = phase;
+                g.run.seconds = if phase.convoy() { 18. } else { 57. };
+                g.run.pos = world.ground(SITES[HOME].pos + at);
+                g.run.yaw = bearing(to - at);
+                g.run.pitch = pitch;
+                if name == "convoy_handoff" {
+                    g.run.cold_start = ColdStart::Complete;
+                }
+                g = Game::new(&world, g.run);
+                if phase.convoy() && name != "truck_wreck" {
+                    g.motion.velocity.z = -5.6;
+                    g.motion.escort_pace = 1.;
+                    if name == "gate" {
+                        g.say(
+                            "Birke  /  Medic",
+                            "I can see the captain! Meet us inside the gate, by the torches.",
+                        );
+                    }
+                }
+                if name == "report" {
+                    g.say("Halvor  /  Rifleman", "We made it. Tell Captain Yrsa what happened on the road.");
+                }
+                g.update_interactions(&world, false);
+            }
             "sentry" | "scoped_vigil" | "rally" => {
                 g.run.xp = 11 * XP_PER_LEVEL - 12;
                 g.run.hp = g.run.max_hp();

@@ -235,7 +235,11 @@ impl Run {
 
 impl Game {
     pub fn track_cold_start(&mut self) {
-        if !self.run.cold_start.complete() {
+        if !self.run.opening.rune_ready() {
+            self.run.waypoint = None;
+            self.message(format!("{}    /    {}", self.run.opening.title(), self.run.opening.goal()));
+            self.save_due = true;
+        } else if !self.run.cold_start.complete() {
             self.run.waypoint = Some(Waypoint::ColdStart);
             self.message(format!("Cold Start    /    {}", self.run.cold_start.goal()));
             self.save_due = true;
@@ -243,7 +247,10 @@ impl Game {
     }
 
     pub fn speak_machinist(&mut self, w: &World) -> bool {
-        if self.motion.air || self.run.hp <= 0. || self.interaction(w) != Some(Interaction::Talk(w.machinist()))
+        if !self.run.opening.rune_ready()
+            || self.motion.air
+            || self.run.hp <= 0.
+            || self.interaction(w) != Some(Interaction::Talk(w.machinist()))
         {
             return false;
         }
@@ -256,9 +263,17 @@ impl Game {
                 self.run.cold_start = ColdStart::Complete;
                 self.run.scrap += HIRE_PRICE;
                 self.xp(STARTER_XP);
-                self.run.waypoint = Some(Waypoint::Snowmobile(HOME, w.motor_pools[0].pos.flat()));
                 self.announce("Cold Start", "QUEST COMPLETE     /     SNOWMOBILES UNLOCKED");
-                self.message(format!("+{HIRE_PRICE} scrap    /    +{STARTER_XP} XP    /    Snowmobile marked"));
+                if self.run.opening == Opening::Rune {
+                    self.run.waypoint = None;
+                    self.message(format!("+{HIRE_PRICE} scrap    /    +{STARTER_XP} XP"));
+                    self.say("Rune  /  Machinist", "There's enough pay for a Rook across the road. Briar's End is north through the pines. Cut their alarm wire first.");
+                } else {
+                    self.run.waypoint = Some(Waypoint::Snowmobile(HOME, w.motor_pools[0].pos.flat()));
+                    self.message(format!(
+                        "+{HIRE_PRICE} scrap    /    +{STARTER_XP} XP    /    Snowmobile marked"
+                    ));
+                }
                 self.cue(Sound::Skill);
                 self.save_due = true;
             }

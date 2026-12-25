@@ -165,6 +165,11 @@ impl Game {
     /// Keep the overland pin for the atlas while the compass and floor plan
     /// point to the remaining objective, then back out through the arch.
     pub fn field_target(&self, w: &World) -> Vec2 {
+        if matches!(self.run.opening, Opening::Ambush { .. })
+            && let Some(id) = self.nearest_raider()
+        {
+            return self.actors[id].pos.flat();
+        }
         if let Some(id) = self.local_job(w) {
             if self.run.job_done(w, id) { job(id).location.entrance } else { self.job_target(w, id) }
         } else if let Some(n) = self.local_quest(w) {
