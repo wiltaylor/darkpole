@@ -1162,11 +1162,14 @@ async function introTest(page) {
   const arrived = await move("w", true, () => stage("Captain"));
   assert.ok(arrived.visited[0] && arrived.cold_start === "Available");
   assert.ok(arrived.snowmobiles.every(s => s === "InTown"));
-  await visit(0, 2171.3, "Supplies");
+  await visit(-1.55, 2171.3, "Supplies");
   await visit(4.5, 2169, "Medic");
+  // Walk back between the courtyard torches. Striding straight south
+  // from the chest can hit the eastern torch at lower frame rates.
+  await walk(0, 0);
   await walk(2, 2179.1);
   await visit(-2.6, 2179.1, "Cook");
-  await visit(-5.72, 2166.2, "Broth");
+  await visit(-5.12, 2166.2, "Broth");
   await use();
   await onScreen(page, "Cook");
   if (touch) await menuClick(page, 628, 482);
